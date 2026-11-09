@@ -18,7 +18,7 @@ dependencies {
     api(mn.micronaut.context)
 
     implementation(projects.micronautSerdeSupport)
-    implementation(libs.managed.jackson.dataformat.csv)
+    api(libs.managed.jackson.dataformat.csv)
 
     testCompileOnly(mn.micronaut.inject.groovy)
 
