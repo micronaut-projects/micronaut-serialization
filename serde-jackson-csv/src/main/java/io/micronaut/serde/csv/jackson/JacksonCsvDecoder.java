@@ -152,7 +152,7 @@ public class JacksonCsvDecoder extends AbstractCsvStreamDecoder {
                 }
             }
             Map<String, @Nullable String> propertyRow = CsvRecordMappings.toPropertyMap(config, row, CsvRecordMappings.mapping(config));
-            rowDecoder = CsvDecoder.forRow(propertyRow);
+            rowDecoder = CsvDecoder.forRow(propertyRow, config.nullOnEmpty());
         }
         if (inputStream == null) {
             currentRow = rowDecoder;

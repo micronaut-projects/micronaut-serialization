@@ -39,6 +39,7 @@ public abstract class CsvDecoder extends AbstractStreamDecoder implements CsvStr
 
     private final Map<String, @Nullable String> row;
     private final List<String> columns;
+    private final boolean nullOnEmpty;
     private int index = -1;
     private AbstractStreamDecoder.@Nullable TokenType token = AbstractStreamDecoder.TokenType.START_OBJECT;
     @Nullable
@@ -47,9 +48,14 @@ public abstract class CsvDecoder extends AbstractStreamDecoder implements CsvStr
     private String currentValue;
 
     protected CsvDecoder(Map<String, @Nullable String> row) {
+        this(row, true);
+    }
+
+    protected CsvDecoder(Map<String, @Nullable String> row, boolean nullOnEmpty) {
         super(LimitingStream.DEFAULT_LIMITS);
         this.row = row;
         this.columns = new ArrayList<>(row.keySet());
+        this.nullOnEmpty = nullOnEmpty;
     }
 
     /**
@@ -81,16 +87,14 @@ public abstract class CsvDecoder extends AbstractStreamDecoder implements CsvStr
                 index = 0;
                 advanceToKeyOrEnd();
             }
-            case KEY -> {
-                token = AbstractStreamDecoder.TokenType.STRING;
-            }
-            case STRING -> {
+            case KEY -> token = currentValue == null && nullOnEmpty
+                ? TokenType.NULL
+                : TokenType.STRING;
+            case STRING, NULL -> {
                 index++;
                 advanceToKeyOrEnd();
             }
-            case END_OBJECT -> {
-                token = null;
-            }
+            case END_OBJECT -> token = null;
             default -> {
                 // no-op
             }
@@ -140,12 +144,12 @@ public abstract class CsvDecoder extends AbstractStreamDecoder implements CsvStr
     }
 
     @Override
-    protected BigDecimal getBigDecimal() throws IOException {
+    protected BigDecimal getBigDecimal() {
         return new BigDecimal(currentValue == null ? "" : currentValue);
     }
 
     @Override
-    protected Number getBestNumber() throws IOException {
+    protected Number getBestNumber() {
         String v = currentValue == null ? "" : currentValue;
         try {
             return Integer.parseInt(v);
@@ -163,12 +167,12 @@ public abstract class CsvDecoder extends AbstractStreamDecoder implements CsvStr
     }
 
     @Override
-    protected String coerceScalarToString(AbstractStreamDecoder.TokenType currentToken) throws IOException {
+    protected String coerceScalarToString(AbstractStreamDecoder.TokenType currentToken) {
         return currentValue == null ? "" : currentValue;
     }
 
     @Override
-    protected void skipChildren() throws IOException {
+    protected void skipChildren() {
         // no-op: CSV cells are flat strings
     }
 
@@ -178,12 +182,16 @@ public abstract class CsvDecoder extends AbstractStreamDecoder implements CsvStr
     }
 
     @Override
-    public Decoder decodeBuffer() throws IOException {
+    public Decoder decodeBuffer() {
         return this;
     }
 
     public static CsvDecoder forRow(Map<String, @Nullable String> row) {
-        return new CsvDecoder(row) {
+        return forRow(row, true);
+    }
+
+    public static CsvDecoder forRow(Map<String, @Nullable String> row, boolean nullOnEmpty) {
+        return new CsvDecoder(row, nullOnEmpty) {
             @Override
             public void close() {
                 // no-op

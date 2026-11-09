@@ -121,6 +121,19 @@ public @interface CsvFormat {
     String nullValue() default "";
 
     /**
+     * Whether empty or missing column values are deserialized as {@code null}.
+     *
+     * <p>Defaults to {@code true}: an empty cell (or a cell matching {@link #nullValue()})
+     * is treated as {@code null}, and a column missing from a short row is also treated
+     * as {@code null}. When {@code false}, such cells are exposed as empty strings
+     * instead, restoring the lenient behaviour where a missing cell decodes to {@code ""}.</p>
+     *
+     * @return Whether empty or missing column values are treated as null
+     * @since 3.3.0
+     */
+    boolean nullOnEmpty() default true;
+
+    /**
      * Whether empty lines are skipped while reading. Defaults to {@code true}.
      *
      * @return Whether empty lines are skipped

@@ -37,6 +37,7 @@ import java.util.Map;
  * @param escape          The escape character
  * @param lineSeparator   The line separator
  * @param nullValue       The value representing {@code null}
+ * @param nullOnEmpty     Whether empty or missing column values are deserialized as {@code null}
  * @param allowComments  Whether lines starting with {@code #} are treated as comments while reading
  * @param skipEmptyLines  Whether empty lines are skipped while reading
  * @param trim            Whether column values are trimmed
@@ -55,6 +56,7 @@ public record CsvFormatConfig(
     char escape,
     String lineSeparator,
     String nullValue,
+    boolean nullOnEmpty,
     boolean allowComments,
     boolean skipEmptyLines,
     boolean trim,
@@ -76,6 +78,7 @@ public record CsvFormatConfig(
         '"',
         "\n",
         "",
+        true,
         false,
         true,
         false,
@@ -114,6 +117,7 @@ public record CsvFormatConfig(
             format.contains("escape") ? format.charValue("escape").orElse(nested.escape()) : nested.escape(),
             format.contains("lineSeparator") ? format.stringValue("lineSeparator").orElse(nested.lineSeparator()) : nested.lineSeparator(),
             format.contains("nullValue") ? format.stringValue("nullValue").orElse(nested.nullValue()) : nested.nullValue(),
+            format.contains("nullOnEmpty") ? format.booleanValue("nullOnEmpty").orElse(nested.nullOnEmpty()) : nested.nullOnEmpty(),
             format.contains("allowComments") ? format.booleanValue("allowComments").orElse(nested.allowComments()) : nested.allowComments(),
             format.contains("skipEmptyLines") ? format.booleanValue("skipEmptyLines").orElse(nested.skipEmptyLines()) : nested.skipEmptyLines(),
             format.contains("trim") ? format.booleanValue("trim").orElse(nested.trim()) : nested.trim(),
@@ -171,6 +175,7 @@ public record CsvFormatConfig(
             escape,
             lineSeparator,
             nullValue,
+            nullOnEmpty,
             allowComments,
             skipEmptyLines,
             trim,
@@ -197,6 +202,7 @@ public record CsvFormatConfig(
             escape,
             lineSeparator,
             nullValue,
+            nullOnEmpty,
             allowComments,
             skipEmptyLines,
             trim,

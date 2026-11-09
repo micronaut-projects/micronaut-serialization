@@ -147,7 +147,7 @@ public class CommonsCsvDecoder extends AbstractCsvStreamDecoder {
                 : config.columns();
             Map<String, @Nullable String> row = CsvRecords.toMap(record, columns);
             Map<String, @Nullable String> propertyRow = CsvRecordMappings.toPropertyMap(config, row, CsvRecordMappings.mapping(config));
-            rowDecoder = CsvDecoder.forRow(propertyRow);
+            rowDecoder = CsvDecoder.forRow(propertyRow, config.nullOnEmpty());
         }
         if (inputStream == null) {
             currentRow = rowDecoder;

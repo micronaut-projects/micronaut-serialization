@@ -16,6 +16,8 @@ dependency:micronaut-serde-jackson-csv[groupId="io.micronaut.serde",scope="imple
 
 NOTE: This backend honors Jackson annotations rather than Micronaut Serialization's build-time serializers. Column names, order, empty-line handling, trimming, and null values follow `@CsvFormat` and `@CsvProperty`, the same as the Apache Commons CSV backend.
 
+Jackson parses the header row natively and strictly enforces the column count derived from it: a data row with more cells than the header is rejected. Use the Apache Commons CSV backend when you need lenient extra-column handling.
+
 TIP: Add only one backend to an application. Both modules depend on `micronaut-serde-csv`, which provides the api:serde.csv.CsvObjectMapper[] bean contract, the ann:serde.csv.annotation.CsvFormat[] and ann:serde.csv.annotation.CsvProperty[] annotations, and the HTTP message body handler.
 
 With a backend in place you can define an object to be serialized:

@@ -425,6 +425,108 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         values == [new Person("Alice", 30), new Person("Bob", 25)]
     }
 
+    void "reads short row missing trailing field into nullable field"() {
+        when:
+        def values = mapper.readAll("name,nickname,age\nAlice,\nBob,,30", CsvNullableFields).toList()
+
+        then:
+        values == [
+            new CsvNullableFields("Alice", null, null),
+            new CsvNullableFields("Bob", null, 30)
+        ]
+    }
+
+    void "reads empty middle cell as null with default nullValue"() {
+        when:
+        def values = mapper.readAll("name,nickname,age\nAlice,,30", CsvNullableFields).toList()
+
+        then:
+        values == [new CsvNullableFields("Alice", null, 30)]
+    }
+
+    void "writes nullable field as empty string and reads back as null"() {
+        given:
+        def value = new CsvNullableFields("Alice", null, 30)
+
+        when:
+        def csv = mapper.writeToString([value])
+        def values = mapper.readAll(csv, CsvNullableFields).toList()
+
+        then:
+        csv.trim() == "name,nickname,age\nAlice,,30"
+        values == [value]
+    }
+
+    void "reads empty middle cell as empty string when nullOnEmpty is false"() {
+        when:
+        def values = mapper.readAll("name,nickname,age\nAlice,,30", CsvNoNullOnEmpty).toList()
+
+        then:
+        values == [new CsvNoNullOnEmpty("Alice", "", 30)]
+    }
+
+    void "writes null and reads back as empty string when nullOnEmpty is false"() {
+        given:
+        def value = new CsvNoNullOnEmpty("Alice", null, 30)
+
+        when:
+        def csv = mapper.writeToString([value])
+        def values = mapper.readAll(csv, CsvNoNullOnEmpty).toList()
+
+        then:
+        csv.trim() == "name,nickname,age\nAlice,,30"
+        values == [new CsvNoNullOnEmpty("Alice", "", 30)]
+    }
+
+    void "reads custom nullValue NULL back to null"() {
+        when:
+        def values = mapper.readAll("name,age\nAlice,NULL\nBob,25", CsvWithNullAndTrim).toList()
+
+        then:
+        values == [
+            new CsvWithNullAndTrim("Alice", null),
+            new CsvWithNullAndTrim("Bob", 25)
+        ]
+    }
+
+    void "writes null with custom nullValue as NULL"() {
+        given:
+        def value = new CsvWithNullAndTrim("Alice", null)
+
+        when:
+        def csv = mapper.writeToString([value])
+
+        then:
+        csv.trim() == "name,age\nAlice,NULL"
+    }
+
+    void "reads extra columns into map keys"() {
+        when:
+        def values = mapper.readAll("name,age,city\nAlice,30,London\nBob,25,Paris", Map).toList()
+
+        then:
+        values == [
+            [name: "Alice", age: "30", city: "London"],
+            [name: "Bob", age: "25", city: "Paris"]
+        ]
+    }
+
+    void "reads empty csv returns no records"() {
+        when:
+        def values = mapper.readAll("", Person).toList()
+
+        then:
+        values == []
+    }
+
+    void "reads header only returns no records"() {
+        when:
+        def values = mapper.readAll("name,age\n", Person).toList()
+
+        then:
+        values == []
+    }
+
     void "reads from InputStream with charset"() {
         given:
         def csvString = "name,age\nAlice,30\nBob,25\n"
