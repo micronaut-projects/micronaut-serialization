@@ -2,15 +2,14 @@ package io.micronaut.serde.csv.apache.commons
 
 import io.micronaut.core.type.Argument
 import io.micronaut.serde.csv.CsvDecoder
-import io.micronaut.serde.csv.apache.commons.CommonsCsvDecoder
-import io.micronaut.serde.csv.apache.commons.CsvSemiColon
-import java.io.ByteArrayInputStream
 import io.micronaut.serde.csv.apache.commons.decoder.DefaultCsvDecoder
 import io.micronaut.serde.csv.error.CsvException
 import io.micronaut.serde.csv.introspection.CsvFormatConfig
 import io.micronaut.test.extensions.spock.annotation.MicronautTest
 import jakarta.inject.Inject
 import spock.lang.Specification
+
+import java.nio.charset.StandardCharsets
 
 @MicronautTest
 class CommonsCsvDecoderSpec extends Specification {
@@ -60,7 +59,7 @@ class CommonsCsvDecoderSpec extends Specification {
     void "hasNextRow uses resolved format not default"() {
         given:
         def csv = "id;name\n1;Alice\n2;Bob\n"
-        def input = new ByteArrayInputStream(csv.getBytes(java.nio.charset.StandardCharsets.UTF_8))
+        def input = new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8))
         def decoder = new CommonsCsvDecoder(input)
 
         expect:
@@ -71,5 +70,25 @@ class CommonsCsvDecoderSpec extends Specification {
         then:
         rowDecoder.row().get("name") == "Alice"
         rowDecoder.row().get("id") == "1"
+    }
+
+    void "decode csv without trailing newline returns the last row"() {
+        when:
+        def records = defaultDecoder.decode("name,age\nAlice,30\nBob,25", DEFAULT_CONFIG)
+
+        then:
+        records.count { true } == 2
+        records[0] == [name: "Alice", age: "30"]
+        records[1] == [name: "Bob", age: "25"]
+    }
+
+    void "decode csv without trailing newline from input stream returns the last row"() {
+        when:
+        def csv = "name,age\nAlice,30\nBob,25"
+        def input = new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8))
+        def records = defaultDecoder.decode(input, StandardCharsets.UTF_8, DEFAULT_CONFIG) as List
+
+        then:
+        records == [[name: "Alice", age: "30"], [name: "Bob", age: "25"]]
     }
 }

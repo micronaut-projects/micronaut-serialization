@@ -16,14 +16,10 @@
 package io.micronaut.serde.csv
 
 import io.micronaut.serde.csv.error.CsvException
-import io.micronaut.serde.csv.CsvObjectMapper
 import io.micronaut.test.extensions.spock.annotation.MicronautTest
 import jakarta.inject.Inject
-import spock.lang.Ignore
 import spock.lang.Specification
 
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
 
 @MicronautTest
@@ -399,6 +395,34 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         then:
         consumed == 1
         first == new Person("Alice", 30)
+    }
+
+    void "reads all rows when the last line has no trailing newline"() {
+        when:
+        def values = mapper.readAll("name,age\nAlice,30\nBob,25", Person).toList()
+
+        then:
+        values == [new Person("Alice", 30), new Person("Bob", 25)]
+    }
+
+    void "reads a single row when the only line has no trailing newline"() {
+        when:
+        def values = mapper.readAll("name,age\nAlice,30", Person).toList()
+
+        then:
+        values == [new Person("Alice", 30)]
+    }
+
+    void "reads all rows from InputStream when the last line has no trailing newline"() {
+        given:
+        def csv = "name,age\nAlice,30\nBob,25"
+        def input = new ByteArrayInputStream(csv.bytes)
+
+        when:
+        def values = mapper.read(input, "UTF-8", Person).toList()
+
+        then:
+        values == [new Person("Alice", 30), new Person("Bob", 25)]
     }
 
     void "reads from InputStream with charset"() {
