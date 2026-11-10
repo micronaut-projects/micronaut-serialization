@@ -16,9 +16,11 @@ dependencies {
     api(projects.micronautSerdeCsv)
     api(mn.micronaut.jackson.core)
     api(mn.micronaut.context)
+    api(libs.managed.jackson.dataformat.csv) {
+        exclude(group = "tools.jackson.core", module = "jackson-databind")
+    }
 
     implementation(projects.micronautSerdeSupport)
-    api(libs.managed.jackson.dataformat.csv)
 
     testCompileOnly(mn.micronaut.inject.groovy)
 

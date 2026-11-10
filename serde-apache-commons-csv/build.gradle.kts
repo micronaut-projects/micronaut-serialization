@@ -1,3 +1,5 @@
+import jdk.internal.vm.vector.VectorSupport.test
+
 plugins {
     id("io.micronaut.build.internal.serde-module")
 }
@@ -15,9 +17,9 @@ dependencies {
 
     api(projects.micronautSerdeCsv)
     api(mn.micronaut.context)
+    api(libs.managed.commons.csv)
 
     implementation(projects.micronautSerdeSupport)
-    implementation(libs.managed.commons.csv)
 
     testAnnotationProcessor(mn.micronaut.inject.java)
     testAnnotationProcessor(projects.micronautSerdeProcessor)
