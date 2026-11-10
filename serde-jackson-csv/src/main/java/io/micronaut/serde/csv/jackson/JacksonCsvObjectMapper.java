@@ -23,34 +23,38 @@ import io.micronaut.serde.csv.CsvObjectMapper;
 import io.micronaut.serde.csv.introspection.CsvFormatConfig;
 import jakarta.inject.Singleton;
 import org.jspecify.annotations.Nullable;
-import tools.jackson.dataformat.csv.CsvMapper;
+import tools.jackson.core.JsonToken;
+import tools.jackson.dataformat.csv.CsvFactory;
+import tools.jackson.dataformat.csv.CsvGenerator;
+import tools.jackson.dataformat.csv.CsvParser;
+import tools.jackson.dataformat.csv.CsvReadFeature;
 import tools.jackson.dataformat.csv.CsvSchema;
+import tools.jackson.dataformat.csv.CsvWriteFeature;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.StringReader;
 import java.nio.charset.Charset;
-import java.util.LinkedHashMap;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 @Singleton
 @Secondary
 @Internal
 public class JacksonCsvObjectMapper extends CsvObjectMapper {
 
-    private final CsvMapper csvMapper = new CsvMapper();
-
     public JacksonCsvObjectMapper(SerdeRegistry registry,
-                                 @Nullable SerdeConfiguration serdeConfiguration,
-                                 @Nullable Class<?> view) {
+                                  @Nullable SerdeConfiguration serdeConfiguration,
+                                  @Nullable Class<?> view) {
         super(registry, serdeConfiguration, view);
     }
 
     @Override
     protected CsvObjectMapper newCsvObjectMapper(SerdeRegistry registry,
-                                                @Nullable SerdeConfiguration configuration,
-                                                @Nullable Class<?> view) {
+                                                 @Nullable SerdeConfiguration configuration,
+                                                 @Nullable Class<?> view) {
         return new JacksonCsvObjectMapper(registry, configuration, view);
     }
 
@@ -66,25 +70,54 @@ public class JacksonCsvObjectMapper extends CsvObjectMapper {
 
     @Override
     protected String encodeCsvLine(CsvFormatConfig format, List<@Nullable String> cells) throws IOException {
-        CsvSchema.Builder builder = JacksonCsvFormats.builder(format, false);
-        Map<String, @Nullable String> record = new LinkedHashMap<>(cells.size());
-        for (int i = 0; i < cells.size(); i++) {
-            String name = "c" + i;
-            builder.addColumn(name);
-            record.put(name, cells.get(i));
+        CsvSchema schema = JacksonCsvFormats.lineSchema(format);
+        CsvFactory factory = CsvFactory.builder()
+            .configure(CsvWriteFeature.STRICT_CHECK_FOR_QUOTING, true)
+            .build();
+        try (ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
+            try (CsvGenerator gen = (CsvGenerator) factory.createGenerator(
+                    JacksonCsvFormats.writeContext(schema, factory), baos)) {
+                gen.writeStartArray();
+                for (String cell : cells) {
+                    if (cell == null) {
+                        gen.writeNull();
+                    } else {
+                        gen.writeString(cell);
+                    }
+                }
+                gen.writeEndArray();
+                gen.flush();
+            }
+            String csv = baos.toString(CsvObjectMapper.DEFAULT_CHARSET);
+            return JacksonCsvFormats.stripLineSeparator(csv, format.lineSeparator());
         }
-        String csv = csvMapper.writer(builder.build())
-            .with(tools.jackson.dataformat.csv.CsvWriteFeature.STRICT_CHECK_FOR_QUOTING)
-            .writeValueAsString(record);
-        return JacksonCsvFormats.stripLineSeparator(csv, format.lineSeparator());
     }
 
     @Override
-    protected List<@Nullable String> decodeCsvLine(CsvFormatConfig format, String line) throws IOException {
+    protected List<@Nullable String> decodeCsvLine(CsvFormatConfig format, String line) {
         if (line.isEmpty()) {
             return List.of();
         }
         CsvSchema schema = JacksonCsvFormats.lineSchema(format);
-        return csvMapper.readerForListOf(String.class).with(schema).readValue(line);
+        CsvFactory factory = CsvFactory.builder()
+            .configure(CsvReadFeature.SKIP_EMPTY_LINES, format.skipEmptyLines())
+            .configure(CsvReadFeature.ALLOW_COMMENTS, format.allowComments())
+            .configure(CsvReadFeature.TRIM_SPACES, format.trim())
+            .build();
+        try (CsvParser parser = (CsvParser) factory.createParser(
+                JacksonCsvFormats.readContext(schema, factory), new StringReader(line))) {
+            JsonToken t = parser.nextToken();
+            if (t == null) {
+                return List.of();
+            }
+            List<@Nullable String> cells = new ArrayList<>();
+            if (t != JsonToken.START_ARRAY) {
+                cells.add(parser.getString());
+            }
+            while ((t = parser.nextToken()) != null && t != JsonToken.END_ARRAY) {
+                cells.add(parser.getString());
+            }
+            return cells;
+        }
     }
 }

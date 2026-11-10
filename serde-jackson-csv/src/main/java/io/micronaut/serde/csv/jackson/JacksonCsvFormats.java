@@ -17,6 +17,11 @@ package io.micronaut.serde.csv.jackson;
 
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.serde.csv.introspection.CsvFormatConfig;
+import tools.jackson.core.FormatSchema;
+import tools.jackson.core.ObjectReadContext;
+import tools.jackson.core.ObjectWriteContext;
+import tools.jackson.core.TokenStreamFactory;
+import tools.jackson.dataformat.csv.CsvFactory;
 import tools.jackson.dataformat.csv.CsvSchema;
 
 /**
@@ -41,6 +46,10 @@ final class JacksonCsvFormats {
             .setAllowComments(config.allowComments());
     }
 
+    static CsvSchema schema(CsvFormatConfig config, boolean useHeader) {
+        return builder(config, useHeader).build();
+    }
+
     static CsvSchema lineSchema(CsvFormatConfig config) {
         return builder(config, false).build();
     }
@@ -49,5 +58,43 @@ final class JacksonCsvFormats {
         return csv.endsWith(lineSeparator)
             ? csv.substring(0, csv.length() - lineSeparator.length())
             : csv;
+    }
+
+    /**
+     * Creates an {@link ObjectWriteContext} whose {@link ObjectWriteContext#getSchema()}
+     * returns the given {@link CsvSchema}, so that schema settings (delimiter, quote,
+     * null value, etc.) are applied to generators created by {@link CsvFactory}.
+     */
+    static ObjectWriteContext writeContext(CsvSchema schema, TokenStreamFactory factory) {
+        return new ObjectWriteContext.Base() {
+            @Override
+            public FormatSchema getSchema() {
+                return schema;
+            }
+
+            @Override
+            public TokenStreamFactory tokenStreamFactory() {
+                return factory;
+            }
+        };
+    }
+
+    /**
+     * Creates an {@link ObjectReadContext} whose {@link ObjectReadContext#getSchema()}
+     * returns the given {@link CsvSchema}, so that schema settings are applied to
+     * parsers created by {@link CsvFactory}.
+     */
+    static ObjectReadContext readContext(CsvSchema schema, TokenStreamFactory factory) {
+        return new ObjectReadContext.Base() {
+            @Override
+            public FormatSchema getSchema() {
+                return schema;
+            }
+
+            @Override
+            public TokenStreamFactory tokenStreamFactory() {
+                return factory;
+            }
+        };
     }
 }
