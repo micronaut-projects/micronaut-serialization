@@ -26,6 +26,9 @@ import io.micronaut.serde.csv.introspection.CsvIntrospection;
 import io.micronaut.serde.csv.mapper.CsvRecordMappings;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.MappingIterator;
+import tools.jackson.dataformat.csv.CsvMapper;
+import tools.jackson.dataformat.csv.CsvReadFeature;
+import tools.jackson.dataformat.csv.CsvSchema;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -40,7 +43,7 @@ public class JacksonCsvDecoder extends AbstractCsvStreamDecoder {
 
     @Nullable
     private final InputStream inputStream;
-    private final tools.jackson.dataformat.csv.CsvMapper csvMapper;
+    private final CsvMapper csvMapper;
     private final Charset charset;
     @Nullable
     private volatile MappingIterator<Map<String, @Nullable String>> iterator = null;
@@ -59,7 +62,7 @@ public class JacksonCsvDecoder extends AbstractCsvStreamDecoder {
         this(inputStream, csvMapper, CsvObjectMapper.DEFAULT_CHARSET);
     }
 
-    public JacksonCsvDecoder(InputStream inputStream, tools.jackson.dataformat.csv.CsvMapper csvMapper, Charset charset) {
+    public JacksonCsvDecoder(InputStream inputStream, CsvMapper csvMapper, Charset charset) {
         this.inputStream = inputStream;
         this.csvMapper = csvMapper;
         this.charset = charset;
@@ -68,7 +71,7 @@ public class JacksonCsvDecoder extends AbstractCsvStreamDecoder {
     public JacksonCsvDecoder(Map<String, @Nullable String> row) {
         super(row);
         this.inputStream = null;
-        this.csvMapper = new tools.jackson.dataformat.csv.CsvMapper();
+        this.csvMapper = new CsvMapper();
         this.charset = CsvObjectMapper.DEFAULT_CHARSET;
     }
 
@@ -85,20 +88,20 @@ public class JacksonCsvDecoder extends AbstractCsvStreamDecoder {
                 return;
             }
             try {
-                tools.jackson.dataformat.csv.CsvSchema.Builder builder = JacksonCsvFormats.builder(config, config.hasHeader());
+                CsvSchema.Builder builder = JacksonCsvFormats.builder(config, config.hasHeader());
                 List<String> columns = config.columns();
                 if (!columns.isEmpty()) {
-                    builder.addColumns(columns, tools.jackson.dataformat.csv.CsvSchema.ColumnType.STRING);
+                    builder.addColumns(columns, CsvSchema.ColumnType.STRING);
                 }
                 tools.jackson.databind.ObjectReader reader = csvMapper.readerForMapOf(String.class).with(builder.build());
                 if (config.skipEmptyLines()) {
-                    reader = reader.with(tools.jackson.dataformat.csv.CsvReadFeature.SKIP_EMPTY_LINES);
+                    reader = reader.with(CsvReadFeature.SKIP_EMPTY_LINES);
                 }
                 if (config.allowComments()) {
-                    reader = reader.with(tools.jackson.dataformat.csv.CsvReadFeature.ALLOW_COMMENTS);
+                    reader = reader.with(CsvReadFeature.ALLOW_COMMENTS);
                 }
                 if (config.trim()) {
-                    reader = reader.with(tools.jackson.dataformat.csv.CsvReadFeature.TRIM_SPACES);
+                    reader = reader.with(CsvReadFeature.TRIM_SPACES);
                 }
                 iterator = reader.readValues(new InputStreamReader(inputStream, charset));
             } catch (Exception e) {
@@ -117,7 +120,7 @@ public class JacksonCsvDecoder extends AbstractCsvStreamDecoder {
     }
 
     @Override
-    public boolean hasNextRow(Argument<?> type) throws IOException {
+    public boolean hasNextRow(Argument<?> type) {
         if (inputStream == null) {
             return false;
         }
