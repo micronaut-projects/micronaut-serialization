@@ -4,7 +4,7 @@ managed-commons-csv = "1.14.1"
 # Keep aligned with tools.jackson.core from the Micronaut platform (jackson-bom).
 # Bump when the platform Jackson line moves; do not jump major without testing.
 managed-jackson-dataformat-cbor = "3.3.0"
-managed-jackson-dataformat-csv = "3.2.3"
+managed-jackson-dataformat-csv = "3.3.0"
 managed-jakarta-json-api = "2.1.3"
 managed-jakarta-json-bindApi = "3.0.4"
 managed-jakarta-xml-bindApi = "4.0.5"
