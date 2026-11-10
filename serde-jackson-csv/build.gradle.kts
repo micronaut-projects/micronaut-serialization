@@ -17,7 +17,7 @@ dependencies {
     api(mn.micronaut.jackson.core)
     api(mn.micronaut.context)
     api(libs.managed.jackson.dataformat.csv) {
-        exclude(group = "tools.jackson.core", module = "jackson-databind")
+        // exclude(group = "tools.jackson.core", module = "jackson-databind")
     }
 
     implementation(projects.micronautSerdeSupport)
