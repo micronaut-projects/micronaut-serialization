@@ -17,13 +17,21 @@ package io.micronaut.serde.csv.body;
 
 import io.micronaut.context.annotation.BootstrapContextCompatible;
 import io.micronaut.core.annotation.Internal;
+import io.micronaut.core.annotation.Order;
 import io.micronaut.core.type.Argument;
 import io.micronaut.core.type.Headers;
 import io.micronaut.core.type.MutableHeaders;
+import io.micronaut.http.HttpHeaders;
+import io.micronaut.http.HttpRequest;
+import io.micronaut.http.HttpResponse;
 import io.micronaut.http.MediaType;
 import io.micronaut.http.annotation.Consumes;
 import io.micronaut.http.annotation.Produces;
+import io.micronaut.http.body.ByteBodyFactory;
+import io.micronaut.http.body.CloseableByteBody;
 import io.micronaut.http.body.MessageBodyHandler;
+import io.micronaut.http.body.ResponseBodyWriter;
+import io.micronaut.http.codec.CodecException;
 import io.micronaut.serde.csv.CsvObjectMapper;
 import jakarta.inject.Singleton;
 import org.jspecify.annotations.Nullable;
@@ -47,11 +55,17 @@ import java.util.LinkedHashSet;
  * @param <T> The handled type
  * @since 3.2.5
  */
+@Order(CsvMessageHandler.ORDER)
 @Singleton
 @CsvMessageHandler.ProducesCsv
 @CsvMessageHandler.ConsumesCsv
 @BootstrapContextCompatible
-public final class CsvMessageHandler<T> implements MessageBodyHandler<T> {
+public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, ResponseBodyWriter<T> {
+
+    /**
+     * Prefer JSON handlers for generic negotiation; CSV is selected by media type.
+     */
+    public static final int ORDER = 10;
 
     private final CsvObjectMapper csvObjectMapper;
 
@@ -66,7 +80,21 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T> {
 
     @Override
     public boolean isReadable(Argument<T> type, @Nullable MediaType mediaType) {
-        Class<?> rawType = type.getType();
+        return isCsv(mediaType) && isReadableType(type.getType());
+    }
+
+    @Override
+    public boolean isWriteable(Argument<T> type, @Nullable MediaType mediaType) {
+        return isCsv(mediaType);
+    }
+
+    private static boolean isCsv(@Nullable MediaType mediaType) {
+        return mediaType != null
+            && "text".equals(mediaType.getType())
+            && "csv".equals(mediaType.getSubtype());
+    }
+
+    private static boolean isReadableType(Class<?> rawType) {
         return !Iterable.class.isAssignableFrom(rawType) || isSupportedCollection(rawType);
     }
 
@@ -140,20 +168,49 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T> {
                         @Nullable MediaType mediaType,
                         @Nullable T object,
                         @Nullable MutableHeaders outgoingHeaders,
-                        @Nullable OutputStream outputStream) {
+                        @Nullable OutputStream outputStream) throws CodecException {
         if (outputStream == null || object == null) {
             return;
         }
-        Charset charset = charset(mediaType);
-        try {
-            if (Iterable.class.isAssignableFrom(type != null ? type.getType() : object.getClass())) {
-                csvObjectMapper.writeValues(outputStream, (Iterable<?>) object, charset);
-            } else {
-                csvObjectMapper.writeValue(outputStream, object, charset);
-            }
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to encode CSV: " + e.getMessage(), e);
+        if (outgoingHeaders != null) {
+            outgoingHeaders.set(HttpHeaders.CONTENT_TYPE, mediaType != null ? mediaType : new MediaType("text", "csv"));
         }
+        try {
+            write(outputStream, type, mediaType, object);
+        } catch (Exception e) {
+            throw new CodecException("Failed to encode CSV: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public CloseableByteBody writePiece(ByteBodyFactory bodyFactory,
+                                        HttpRequest<?> request,
+                                        HttpResponse<?> response,
+                                        Argument<T> type,
+                                        MediaType mediaType,
+                                        T object) throws CodecException {
+        try {
+            return bodyFactory.buffer(outputStream -> write(outputStream, type, mediaType, object));
+        } catch (IOException e) {
+            throw new CodecException("Failed to encode CSV: " + e.getMessage(), e);
+        }
+    }
+
+    private void write(OutputStream outputStream,
+                       @Nullable Argument<T> type,
+                       @Nullable MediaType mediaType,
+                       T object) throws IOException {
+        Charset charset = charset(mediaType);
+        if (Iterable.class.isAssignableFrom(type != null ? type.getType() : object.getClass())) {
+            csvObjectMapper.writeValues(outputStream, (Iterable<?>) object, charset);
+        } else {
+            csvObjectMapper.writeValue(outputStream, object, charset);
+        }
+    }
+
+    @Override
+    public CsvMessageHandler<T> createSpecific(Argument<T> type) {
+        return new CsvMessageHandler<>((CsvObjectMapper) csvObjectMapper.createSpecific(type));
     }
 
     /**
@@ -166,7 +223,7 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T> {
     @Retention(RetentionPolicy.RUNTIME)
     @Target(ElementType.TYPE)
     @Inherited
-    @Produces({MediaType.TEXT_CSV, MediaType.TEXT_PLAIN})
+    @Produces({MediaType.TEXT_CSV})
     public @interface ProducesCsv {
     }
 
@@ -180,7 +237,7 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T> {
     @Retention(RetentionPolicy.RUNTIME)
     @Target(ElementType.TYPE)
     @Inherited
-    @Consumes({MediaType.TEXT_CSV, MediaType.TEXT_PLAIN})
+    @Consumes({MediaType.TEXT_CSV})
     public @interface ConsumesCsv {
     }
 

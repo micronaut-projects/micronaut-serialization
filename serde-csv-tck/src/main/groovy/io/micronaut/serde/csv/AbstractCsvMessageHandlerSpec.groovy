@@ -21,6 +21,7 @@ import io.micronaut.http.HttpStatus
 import io.micronaut.http.MediaType
 import io.micronaut.http.annotation.Body
 import io.micronaut.http.annotation.Controller
+import io.micronaut.http.annotation.Header
 import io.micronaut.http.annotation.Post
 import io.micronaut.http.client.HttpClient
 import io.micronaut.http.client.annotation.Client
@@ -29,7 +30,6 @@ import io.micronaut.test.extensions.spock.annotation.MicronautTest
 import jakarta.inject.Inject
 import spock.lang.Specification
 
-import java.io.ByteArrayOutputStream
 import java.nio.charset.Charset
 import java.nio.charset.StandardCharsets
 
@@ -49,6 +49,11 @@ abstract class AbstractCsvMessageHandlerSpec extends Specification {
         @Post(uri = "/echo", consumes = MediaType.TEXT_CSV, produces = MediaType.TEXT_CSV)
         Person echo(@Body Person person) {
             return person
+        }
+
+        @Post(uri = "/content-type", consumes = MediaType.TEXT_CSV, produces = MediaType.TEXT_CSV)
+        byte[] contentType(@Body byte[] body, @Header("content-type") String contentType) {
+            return (contentType + ":" + new String(body, StandardCharsets.UTF_8)).getBytes(StandardCharsets.UTF_8)
         }
     }
 
@@ -156,5 +161,42 @@ abstract class AbstractCsvMessageHandlerSpec extends Specification {
         // encoded the response using the same charset. 'é' is 0xE9 in ISO-8859-1.
         new String(body, StandardCharsets.ISO_8859_1) == "Zoé,42\n"
         body.any { b -> b == (byte) 0xE9 }
+    }
+
+    def "server generates content type header on csv response"() {
+        given:
+        def csv = "name,age\nAlice,30\n"
+
+        when:
+        def exchange = client.toBlocking().exchange(
+                HttpRequest.POST("/csv/echo", csv.getBytes(StandardCharsets.UTF_8))
+                        .contentType(MediaType.TEXT_CSV)
+                        .accept(MediaType.TEXT_CSV),
+                byte[]
+        )
+
+        then:
+        exchange.status() == HttpStatus.OK
+        exchange.contentType.isPresent()
+        exchange.contentType.get().toString().startsWith(MediaType.TEXT_CSV)
+        new String(exchange.body(), StandardCharsets.UTF_8).contains("Alice")
+    }
+
+    def "client generates content type header on csv request body"() {
+        given:
+        def person = new Person("Bob", 25)
+
+        when:
+        def result = new String(client.toBlocking().retrieve(
+                HttpRequest.POST("/csv/content-type", person)
+                        .contentType(MediaType.TEXT_CSV),
+                byte[]
+        ), StandardCharsets.UTF_8)
+
+        then:
+        // CsvMessageHandler encoded the Person body and the request carried the CSV content type.
+        result.startsWith(MediaType.TEXT_CSV + ":")
+        result.contains("Bob")
+        result.contains("25")
     }
 }
