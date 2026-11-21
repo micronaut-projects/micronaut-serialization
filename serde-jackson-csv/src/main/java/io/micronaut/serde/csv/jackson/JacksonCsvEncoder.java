@@ -26,6 +26,8 @@ import tools.jackson.dataformat.csv.CsvSchema;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.nio.charset.Charset;
 import java.util.List;
 
@@ -60,9 +62,9 @@ public class JacksonCsvEncoder extends CsvEncoder {
     }
 
     @Override
-    protected void flushRow() throws IOException {
+    protected void flushRow() {
         List<String> names = columnNames();
-        List<@Nullable String> values = columnValues();
+        List<@Nullable Object> values = columnValues();
         List<String> columns;
         boolean writeHeader;
         synchronized (this) {
@@ -91,12 +93,7 @@ public class JacksonCsvEncoder extends CsvEncoder {
 
         gen.writeStartArray();
         for (int i = 0; i < names.size(); i++) {
-            String value = i < values.size() ? values.get(i) : null;
-            if (value == null) {
-                gen.writeString(nullValue());
-            } else {
-                gen.writeString(value);
-            }
+            writeCell(gen, i < values.size() ? values.get(i) : null);
         }
         gen.writeEndArray();
         gen.flush();
@@ -106,7 +103,31 @@ public class JacksonCsvEncoder extends CsvEncoder {
         }
     }
 
-    private CsvGenerator createGenerator() throws IOException {
+    /**
+     * Writes a single cell value to the generator using a typed write whenever the Jackson
+     * CSV generator supports it, avoiding the per-cell {@link String} allocation that
+     * {@code writeString(String.valueOf(...))} would otherwise require. Nulls are rendered
+     * using the configured null value.
+     */
+    private void writeCell(CsvGenerator gen, @Nullable Object value) {
+        switch (value) {
+            case null -> gen.writeString(nullValue());
+            case String s -> gen.writeString(s);
+            case Integer i -> gen.writeNumber(i);
+            case Long l -> gen.writeNumber(l);
+            case Double d -> gen.writeNumber(d);
+            case Float f -> gen.writeNumber(f);
+            case Boolean b -> gen.writeBoolean(b);
+            case Short s -> gen.writeNumber(s.intValue());
+            case Byte b -> gen.writeNumber(b.intValue());
+            case Character c -> gen.writeString(String.valueOf(c));
+            case BigInteger bi -> gen.writeString(bi.toString());
+            case BigDecimal bd -> gen.writeString(bd.toString());
+            default -> gen.writeString(String.valueOf(value));
+        }
+    }
+
+    private CsvGenerator createGenerator() {
         CsvSchema schema = CsvSchema.builder()
             .setUseHeader(false)
             .setColumnSeparator(delimiter())

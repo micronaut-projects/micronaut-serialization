@@ -27,6 +27,7 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -42,9 +43,12 @@ public abstract class CsvEncoder implements Encoder, KeysAwareEncoder {
     private char escapeChar = CsvFormatConfig.DEFAULT.escape();
     private String nullValue = CsvFormatConfig.DEFAULT.nullValue();
     private final List<String> columnNames = new ArrayList<>();
-    private final List<@Nullable String> columnValues = new ArrayList<>();
-    private List<@Nullable String> lastRow = List.of();
-    private String currentKey = "";
+    private final List<@Nullable Object> bufferA = new ArrayList<>();
+    private final List<@Nullable Object> bufferB = new ArrayList<>();
+    private List<@Nullable Object> columnValues = bufferA;
+    private List<?> lastRow = List.of();
+    private boolean lastRowDirty = false;
+    protected String currentKey = "";
     private int objectDepth;
 //    private final Map<String, CsvEncoder> nestedEncoders = new LinkedHashMap<>();
 
@@ -119,7 +123,7 @@ public abstract class CsvEncoder implements Encoder, KeysAwareEncoder {
      */
     public abstract void writeHeader(List<String> header) throws IOException;
 
-    public List<@Nullable String> columnValues() {
+    public List<@Nullable Object> columnValues() {
         return columnValues;
     }
 
@@ -127,10 +131,23 @@ public abstract class CsvEncoder implements Encoder, KeysAwareEncoder {
      * Returns the logical cell values of the last flushed row. Nulls are preserved; the backend
      * is responsible for rendering them using the configured null value.
      *
+     * <p>The underlying cell objects are only materialized as {@link String} values when this
+     * method is actually called, so no per-row copy is made while flushing rows.
+     *
      * @return The last row's cell values
      */
     public List<@Nullable String> lastRow() {
-        return lastRow;
+        if (lastRowDirty) {
+            List<@Nullable String> materialized = new ArrayList<>(lastRow.size());
+            for (Object value : lastRow) {
+                materialized.add(value == null ? null : String.valueOf(value));
+            }
+            lastRow = Collections.unmodifiableList(materialized);
+            lastRowDirty = false;
+        }
+        @SuppressWarnings("unchecked")
+        List<@Nullable String> result = (List<@Nullable String>) lastRow;
+        return result;
     }
 
     @Override
@@ -148,11 +165,16 @@ public abstract class CsvEncoder implements Encoder, KeysAwareEncoder {
     public void finishStructure() throws IOException {
         objectDepth--;
         if (objectDepth == 0) {
-            lastRow = java.util.Collections.unmodifiableList(new ArrayList<>(columnValues));
             flushRow();
+            // Hand the current cell buffer over to lastRow() and swap to the other reusable
+            // buffer for the next row. The per-row unmodifiable copy is only made when
+            // lastRow() is actually called, not on every row. lastRow is overwritten each
+            // row so the buffer it previously referenced is free to be reused.
+            lastRow = columnValues;
+            columnValues = (columnValues == bufferA) ? bufferB : bufferA;
+            ((ArrayList<@Nullable Object>) columnValues).clear();
+            lastRowDirty = true;
             columnNames.clear();
-            columnValues.clear();
-//            nestedEncoders.clear();
         }
     }
 
@@ -178,52 +200,52 @@ public abstract class CsvEncoder implements Encoder, KeysAwareEncoder {
 
     @Override
     public void encodeBoolean(boolean value) throws IOException {
-        addColumn(currentKey, String.valueOf(value));
+        addColumn(currentKey, value);
     }
 
     @Override
     public void encodeByte(byte value) {
-        addColumn(currentKey, String.valueOf(value));
+        addColumn(currentKey, value);
     }
 
     @Override
     public void encodeShort(short value) {
-        addColumn(currentKey, String.valueOf(value));
+        addColumn(currentKey, value);
     }
 
     @Override
     public void encodeChar(char value) {
-        addColumn(currentKey, String.valueOf(value));
+        addColumn(currentKey, value);
     }
 
     @Override
     public void encodeInt(int value) throws IOException {
-        addColumn(currentKey, String.valueOf(value));
+        addColumn(currentKey, value);
     }
 
     @Override
     public void encodeLong(long value) throws IOException {
-        addColumn(currentKey, String.valueOf(value));
+        addColumn(currentKey, value);
     }
 
     @Override
     public void encodeFloat(float value) {
-        addColumn(currentKey, String.valueOf(value));
+        addColumn(currentKey, value);
     }
 
     @Override
     public void encodeDouble(double value) throws IOException {
-        addColumn(currentKey, String.valueOf(value));
+        addColumn(currentKey, value);
     }
 
     @Override
     public void encodeBigInteger(BigInteger value) {
-        addColumn(currentKey, value.toString());
+        addColumn(currentKey, value);
     }
 
     @Override
     public void encodeBigDecimal(BigDecimal value) {
-        addColumn(currentKey, value.toString());
+        addColumn(currentKey, value);
     }
 
     @Override
@@ -242,7 +264,7 @@ public abstract class CsvEncoder implements Encoder, KeysAwareEncoder {
         return new NestedCsvEncoder(prefix);
     }
 
-    private void addColumn(String key, @Nullable String value) {
+    protected void addColumn(String key, @Nullable Object value) {
         columnNames.add(key);
         columnValues.add(value);
     }

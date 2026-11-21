@@ -71,6 +71,8 @@ public abstract class CsvObjectMapper implements ObjectMapper {
      */
     public static final Charset DEFAULT_CHARSET = StandardCharsets.UTF_8;
 
+    private static final ThreadLocal<ByteArrayOutputStream> BUFFER = ThreadLocal.withInitial(() -> new ByteArrayOutputStream(256));
+
     protected final SerdeRegistry registry;
     @Nullable
     protected final SerdeConfiguration serdeConfiguration;
@@ -367,20 +369,31 @@ public abstract class CsvObjectMapper implements ObjectMapper {
 
     @Override
     public byte[] writeValueAsBytes(@Nullable Object object) throws IOException {
-        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        ByteArrayOutputStream output = buffer();
+        output.reset();
         writeValue(output, object);
         return output.toByteArray();
     }
 
     @Override
     public <T> byte[] writeValueAsBytes(Argument<T> type, @Nullable T object) throws IOException {
-        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        ByteArrayOutputStream output = buffer();
+        output.reset();
         writeValue(output, type, object);
         return output.toByteArray();
     }
 
+    /**
+     * Returns a reusable {@link ByteArrayOutputStream} for {@link #writeValueAsBytes}.
+     * Reusing the buffer across calls avoids allocating a fresh {@code ByteArrayOutputStream}
+     * and its backing array on every call, which matters on the serialization hot path.
+     */
+    private ByteArrayOutputStream buffer() {
+        return BUFFER.get();
+    }
+
     @Override
-    public void updateValueFromTree(Object value, JsonNode tree) throws IOException {
+    public void updateValueFromTree(Object value, JsonNode tree) {
         throw new UnsupportedOperationException("CSV does not support updating from a JSON tree");
     }
 

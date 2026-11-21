@@ -65,24 +65,37 @@ public final class CsvBeanSerializer implements Serializer<Object> {
         if (introspection == null) {
             throw new IOException("No bean introspection for " + this.type);
         }
-        List<@Nullable String> cells = renderCells(value, fmt, introspection, columns, propNames);
-        encoder.encodeObject(type);
-        for (int i = 0; i < columns.size(); i++) {
-            String col = columns.get(i);
-            encoder.encodeKey(col);
-            String cell = cells.get(i);
-            if (cell == null) {
-                encoder.encodeNull();
-            } else {
-                encoder.encodeString(cell);
+        CsvEncoder csvEncoder = (CsvEncoder) encoder;
+        csvEncoder.encodeObject(type);
+        if (fmt.propertyFormats().isEmpty()) {
+            // Fast path: no nested property formats, write cells directly to the encoder
+            // without allocating a temporary cells list per row.
+            for (int i = 0; i < columns.size(); i++) {
+                String propName = (i < propNames.size()) ? propNames.get(i) : columns.get(i);
+                @SuppressWarnings("unchecked")
+                BeanProperty<Object, Object> prop = (BeanProperty<Object, Object>) introspection.getProperty(propName).orElse(null);
+                Object v = null;
+                if (prop != null) {
+                    try {
+                        v = prop.get(value);
+                    } catch (UnsupportedOperationException ignored) {
+                        // write-only property: skip
+                    }
+                }
+                csvEncoder.addColumn(columns.get(i), v);
+            }
+        } else {
+            List<@Nullable Object> cells = renderCells(value, fmt, introspection, columns, propNames);
+            for (int i = 0; i < columns.size(); i++) {
+                csvEncoder.addColumn(columns.get(i), cells.get(i));
             }
         }
-        encoder.finishStructure();
+        csvEncoder.finishStructure();
     }
 
-    private List<@Nullable String> renderCells(Object value, CsvFormatConfig fmt, BeanIntrospection<?> introspection,
+    private List<@Nullable Object> renderCells(Object value, CsvFormatConfig fmt, BeanIntrospection<?> introspection,
                                                List<String> columns, List<String> propNames) throws IOException {
-        List<@Nullable String> cells = new ArrayList<>(columns.size());
+        List<@Nullable Object> cells = new ArrayList<>(columns.size());
         for (int i = 0; i < columns.size(); i++) {
             String propName = (i < propNames.size()) ? propNames.get(i) : columns.get(i);
             @SuppressWarnings("unchecked")
@@ -104,13 +117,22 @@ public final class CsvBeanSerializer implements Serializer<Object> {
                     cells.add(String.valueOf(v));
                 } else {
                     List<String> nestedColumns = CsvColumnResolution.resolveColumns(pf.config(), bi);
-                    cells.add(codec.encodeLine(pf.config(), renderCells(v, pf.config(), bi, nestedColumns,
-                        CsvColumnResolution.resolvePropNames(pf.config(), bi, nestedColumns))));
+                    List<@Nullable Object> nestedCells = renderCells(v, pf.config(), bi, nestedColumns,
+                        CsvColumnResolution.resolvePropNames(pf.config(), bi, nestedColumns));
+                    cells.add(codec.encodeLine(pf.config(), toStrings(nestedCells)));
                 }
             } else {
-                cells.add(String.valueOf(v));
+                cells.add(v);
             }
         }
         return cells;
+    }
+
+    private static List<@Nullable String> toStrings(List<@Nullable Object> values) {
+        List<@Nullable String> strings = new ArrayList<>(values.size());
+        for (Object value : values) {
+            strings.add(value == null ? null : String.valueOf(value));
+        }
+        return strings;
     }
 }

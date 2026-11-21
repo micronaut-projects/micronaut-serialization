@@ -25,6 +25,8 @@ import org.jspecify.annotations.Nullable;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.nio.charset.Charset;
 import java.util.List;
 
@@ -51,6 +53,63 @@ public class CommonsCsvEncoder extends CsvEncoder {
         this.outputStream = outputStream;
         this.header = header;
         this.charset = charset;
+    }
+
+    // Commons CSV needs String cells; storing them directly avoids both boxing the primitive
+    // (which the base CsvEncoder does) and CSVPrinter's internal toString() call on every flush.
+    @Override
+    public void encodeString(String value) throws IOException {
+        addColumn(currentKey, value);
+    }
+
+    @Override
+    public void encodeBoolean(boolean value) throws IOException {
+        addColumn(currentKey, Boolean.toString(value));
+    }
+
+    @Override
+    public void encodeByte(byte value) {
+        addColumn(currentKey, Byte.toString(value));
+    }
+
+    @Override
+    public void encodeShort(short value) {
+        addColumn(currentKey, Short.toString(value));
+    }
+
+    @Override
+    public void encodeChar(char value) {
+        addColumn(currentKey, Character.toString(value));
+    }
+
+    @Override
+    public void encodeInt(int value) throws IOException {
+        addColumn(currentKey, Integer.toString(value));
+    }
+
+    @Override
+    public void encodeLong(long value) throws IOException {
+        addColumn(currentKey, Long.toString(value));
+    }
+
+    @Override
+    public void encodeFloat(float value) {
+        addColumn(currentKey, Float.toString(value));
+    }
+
+    @Override
+    public void encodeDouble(double value) throws IOException {
+        addColumn(currentKey, Double.toString(value));
+    }
+
+    @Override
+    public void encodeBigInteger(BigInteger value) {
+        addColumn(currentKey, value.toString());
+    }
+
+    @Override
+    public void encodeBigDecimal(BigDecimal value) {
+        addColumn(currentKey, value.toString());
     }
 
     private CSVPrinter printer() throws IOException {
