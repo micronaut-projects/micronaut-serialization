@@ -6,6 +6,7 @@ import io.micronaut.serde.SerdeRegistry
 import io.micronaut.serde.Serializer
 import io.micronaut.serde.config.SerializationConfiguration
 import io.micronaut.serde.jackson.JsonCompileSpec
+import io.micronaut.serde.support.util.JsonNodeEncoder
 import io.micronaut.serde.util.BuiltInScalarSerializerLookup
 import io.micronaut.serde.util.DocumentContextTracker
 import io.micronaut.serde.util.GeneratedSerdeFallbackUtil
@@ -333,7 +334,12 @@ $serializers
         and: 'asking for the serializers binds no serializer to the document, only a serializer of the application that writes a property does'
         DocumentContextTracker.isDocumentBound(encoderContext) == bound
 
-        and: 'the serializer it answers writes the record as the runtime serializer does'
+        when: 'the serializer it answers writes the record'
+        def encoder = JsonNodeEncoder.create()
+        specific.serialize(encoder, encoderContext, type, newInstance(context, 'test.Test', ['a'] as Object[]))
+
+        then: 'as the runtime serializers do'
+        writeJson(jsonMapper, encoder.completedValue) == json
         writtenByBoth('test.Test', source) { ApplicationContext ctx -> newInstance(ctx, 'test.Test', ['a'] as Object[]) } == [json, json]
 
         cleanup:
@@ -345,8 +351,37 @@ $serializers
         'a serializer of String'                         | textSerializer('String')  | false | true  | '{"name":"text a"}'
         'a serializer of Integer'                        | textSerializer('Integer') | false | false | '{"name":"a"}'
         'two serializers of Float and none comes first'  | TWO_FLOAT_SERIALIZERS     | false | false | '{"name":"a"}'
+        'a serializer of Float that cannot be created'   | FAILING_FLOAT_SERIALIZER  | false | false | '{"name":"a"}'
 
         outcome = keeps ? 'writes the bean' : 'leaves the bean to the runtime serializer'
+    }
+
+    void "a record with a component of a scalar type whose serializer cannot be created fails as it does with the runtime serializers"() {
+        given:
+        String source = """
+package test;
+$IMPORTS
+@Serdeable
+record Test(String name, float value) {
+}
+$FAILING_FLOAT_SERIALIZER
+"""
+
+        expect: 'the generated serializer leaves the record to the runtime serializer, which reports the serializer'
+        [[:], RUNTIME].collect { Map<String, Object> properties ->
+            def context = buildContext('test.Test', source, true, properties)
+            try {
+                writeJson(jsonMapper, newInstance(context, 'test.Test', ['a', 7.5f] as Object[]))
+            } catch (Exception e) {
+                Throwable root = e
+                while (root.cause != null) {
+                    root = root.cause
+                }
+                root.message == 'not created' ? 'not created' : e.toString()
+            } finally {
+                context.close()
+            }
+        } == ['not created', 'not created']
     }
 
     void "a record with a component of a scalar type that has two serializers and none comes first fails as it does with the runtime serializers"() {
@@ -377,7 +412,7 @@ $TWO_FLOAT_SERIALIZERS
         } == ['two serializers', 'two serializers']
     }
 
-    void "the registry resolves the serializer of a scalar type once for the generated serializers"() {
+    void "a context of the registry answers for the generated serializers and another context is asked for the serializers"() {
         given:
         def context = buildContext('test.Test', """
 package test;
@@ -408,6 +443,21 @@ record Test(String name, int count) {
         cleanup:
         context.close()
     }
+
+    private static final String FAILING_FLOAT_SERIALIZER = '''
+@Singleton
+@Primary
+class FailingSerializer implements Serializer<Float> {
+    FailingSerializer() {
+        throw new IllegalStateException("not created");
+    }
+
+    @Override
+    public void serialize(Encoder encoder, EncoderContext context, Argument<? extends Float> type, Float value) throws IOException {
+        encoder.encodeString("failing " + value);
+    }
+}
+'''
 
     private static final String TWO_FLOAT_SERIALIZERS = '''
 @Singleton

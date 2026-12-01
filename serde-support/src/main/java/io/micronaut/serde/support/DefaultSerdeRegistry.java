@@ -60,6 +60,7 @@ import io.micronaut.serde.support.serializers.CoreSerializers;
 import io.micronaut.serde.support.serializers.ObjectSerializer;
 import io.micronaut.serde.support.util.ContextBoundSerdes;
 import io.micronaut.serde.support.util.TypeKey;
+import io.micronaut.serde.util.BuiltInScalarSerializer;
 import io.micronaut.serde.util.CustomizableDeserializer;
 import io.micronaut.serde.util.CustomizableSerializer;
 import io.micronaut.serde.util.DocumentContextTracker;
@@ -366,18 +367,7 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
             return (Serializer<? super T>) objectArraySerde;
         }
 
-        Collection<BeanDefinition<Serializer>> beanDefinitions = MatchArgumentQualifier.contravariant(Serializer.class, type)
-            .filter(Serializer.class, serializers);
-        beanDefinitions = withoutSpecificSerdesForOtherTypes(beanDefinitions, Serializer.class, type, this::createSpecificSerializerConstructor);
-        beanDefinitions = withoutSpecificSerdesReplacedForType(beanDefinitions, Serializer.class, type, this::createSpecificSerializerConstructor);
-        BeanDefinition<Serializer> serializerBeanDefinition;
-        if (beanDefinitions.size() == 1) {
-            serializerBeanDefinition = beanDefinitions.iterator().next();
-        } else if (!beanDefinitions.isEmpty()) {
-            serializerBeanDefinition = lastChanceResolveSerializer(type, beanDefinitions);
-        } else {
-            serializerBeanDefinition = null;
-        }
+        BeanDefinition<Serializer> serializerBeanDefinition = selectSerializer(type);
         if (serializerBeanDefinition != null) {
             Serializer<?> ser;
             if (serializerBeanDefinition instanceof InternalSerdeBeanDefinition<?> internalSerdeBeanDefinition) {
@@ -400,6 +390,28 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
     }
 
     /**
+     * The bean definition of the serializer that is selected for a type, which is not created here.
+     *
+     * @param type The type
+     * @return The bean definition, or {@code null} for a type that the object or the array serializer writes
+     * @throws SerdeException If several serializers are registered for the type and none comes first
+     */
+    @Nullable
+    private BeanDefinition<Serializer> selectSerializer(Argument<?> type) throws SerdeException {
+        Collection<BeanDefinition<Serializer>> beanDefinitions = MatchArgumentQualifier.contravariant(Serializer.class, type)
+            .filter(Serializer.class, serializers);
+        beanDefinitions = withoutSpecificSerdesForOtherTypes(beanDefinitions, Serializer.class, type, this::createSpecificSerializerConstructor);
+        beanDefinitions = withoutSpecificSerdesReplacedForType(beanDefinitions, Serializer.class, type, this::createSpecificSerializerConstructor);
+        if (beanDefinitions.size() == 1) {
+            return beanDefinitions.iterator().next();
+        }
+        if (!beanDefinitions.isEmpty()) {
+            return lastChanceResolveSerializer(type, beanDefinitions);
+        }
+        return null;
+    }
+
+    /**
      * Whether the serializers selected for scalar types are the built-in ones, for a generated serializer, which
      * asks each time it is specialized. The serializer selected for a type does not change, so each scalar type is
      * resolved once. The lookup is not made through a context: it tells which serializer is selected and keeps
@@ -412,12 +424,32 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
         long state = scalarSerializers;
         int unresolved = scalars & ~(int) state;
         if (unresolved != 0) {
-            int builtIn = GeneratedSerdeWholeFloatsUtil.builtInSerializers(this, unresolved);
+            int builtIn = GeneratedSerdeWholeFloatsUtil.builtInSerializers(unresolved, this::selectsBuiltInScalarSerializer);
             // Two threads that resolve different types can lose one of the updates, which is resolved again
             state = scalarSerializers | Integer.toUnsignedLong(unresolved) | (long) builtIn << Integer.SIZE;
             scalarSerializers = state;
         }
         return ((int) (state >>> Integer.SIZE) & scalars) == scalars;
+    }
+
+    /**
+     * Whether the serializer selected for a scalar type is a built-in one. The bean definition that is selected
+     * tells: a serializer of the application is not created to answer, so one that cannot be created does not
+     * stop a bean that has no property of its type from being written. A type with several serializers of which
+     * none comes first counts as one with a serializer of the application: the runtime serializer, which then
+     * writes the bean, reports them for a bean with a property of the type.
+     *
+     * @param type The scalar type
+     * @return Whether the serializer selected for it is built in
+     */
+    // Not private: a test counts the calls
+    boolean selectsBuiltInScalarSerializer(Argument<?> type) {
+        try {
+            return selectSerializer(type) instanceof InternalSerdeBeanDefinition<?> internal
+                && internal.value instanceof BuiltInScalarSerializer;
+        } catch (SerdeException _) {
+            return false;
+        }
     }
 
     /**
