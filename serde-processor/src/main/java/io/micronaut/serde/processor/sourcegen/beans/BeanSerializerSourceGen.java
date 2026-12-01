@@ -114,7 +114,7 @@ public final class BeanSerializerSourceGen {
         Serializer.EncoderContext.class,
         Argument.class,
         boolean.class,
-        boolean.class
+        int.class
     );
     private static final Method KEYS_CREATE_METHOD = ReflectionUtils.getRequiredMethod(Keys.class, "create", String[].class);
     private static final Method KEYS_CREATE_WITH_METADATA_METHOD = ReflectionUtils.getRequiredMethod(Keys.class, "createWithMetadata", KeyDescriptor[].class);
@@ -144,8 +144,8 @@ public final class BeanSerializerSourceGen {
     );
 
     private SerdeWholeFloatsSourceGen.Mode wholeFloats = SerdeWholeFloatsSourceGen.Mode.CONTEXT;
-    private boolean doubleProperties;
-    private boolean floatProperties;
+    // The scalar types of the properties the serializer writes itself
+    private int scalars;
 
     private static String required(Map<String, String> names, String key) {
         return Objects.requireNonNull(names.get(key));
@@ -216,9 +216,15 @@ public final class BeanSerializerSourceGen {
         }
         // Whether whole floats are written as integers is resolved once per serializer as well, and only when
         // the type does not decide it and has a property that the serializer writes itself
-        doubleProperties = beanSerdeShape.serializationProperties().stream().anyMatch(item -> SerdeWholeFloatsSourceGen.isDouble(item.serializationType()));
-        floatProperties = beanSerdeShape.serializationProperties().stream().anyMatch(item -> SerdeWholeFloatsSourceGen.isFloat(item.serializationType()));
-        boolean wholeFloatsAware = wholeFloats == SerdeWholeFloatsSourceGen.Mode.CONTEXT && (doubleProperties || floatProperties);
+        scalars = 0;
+        boolean floatingPointProperties = false;
+        for (var item : beanSerdeShape.serializationProperties()) {
+            if (scalarEncoderMethod(item.serializationType()) != null) {
+                scalars |= SerdeWholeFloatsSourceGen.scalar(item.serializationType());
+                floatingPointProperties |= SerdeWholeFloatsSourceGen.isFloatingPoint(item.serializationType());
+            }
+        }
+        boolean wholeFloatsAware = wholeFloats == SerdeWholeFloatsSourceGen.Mode.CONTEXT && floatingPointProperties;
         if (wholeFloatsAware) {
             fields.add(SerdeWholeFloatsSourceGen.field());
         }
@@ -310,8 +316,8 @@ public final class BeanSerializerSourceGen {
                             aThis,
                             propertyContext,
                             argumentExpression,
-                            SerdeWholeFloatsSourceGen.checksSerializer(wholeFloats, aThis, doubleProperties),
-                            SerdeWholeFloatsSourceGen.checksSerializer(wholeFloats, aThis, floatProperties)
+                            SerdeWholeFloatsSourceGen.setsFeature(wholeFloats),
+                            ExpressionDef.constant(scalars)
                         );
                 } else if (isIndirectlyRecursiveProperty(recursion, beanSerdeShape, propertyName)) {
                     serializerExpression = ClassTypeDef.of(GeneratedSerdeLazyUtil.class).invokeStatic(LAZY_SERIALIZER_METHOD, propertyContext, argumentExpression);
@@ -342,8 +348,8 @@ public final class BeanSerializerSourceGen {
                         aThis,
                         context,
                         type,
-                        SerdeWholeFloatsSourceGen.checksSerializer(wholeFloats, aThis, doubleProperties),
-                        SerdeWholeFloatsSourceGen.checksSerializer(wholeFloats, aThis, floatProperties)
+                        SerdeWholeFloatsSourceGen.setsFeature(wholeFloats),
+                        ExpressionDef.constant(scalars)
                     )
                     .cast(TypeDef.parameterized(Serializer.class, beanTypeDef))
                     .returning();

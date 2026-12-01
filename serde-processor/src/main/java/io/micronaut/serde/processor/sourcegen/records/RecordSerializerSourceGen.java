@@ -114,7 +114,7 @@ public final class RecordSerializerSourceGen {
         Serializer.EncoderContext.class,
         Argument.class,
         boolean.class,
-        boolean.class
+        int.class
     );
     private static final Method KEYS_CREATE_METHOD = ReflectionUtils.getRequiredMethod(Keys.class, "create", String[].class);
     private static final Method KEYS_CREATE_WITH_METADATA_METHOD = ReflectionUtils.getRequiredMethod(Keys.class, "createWithMetadata", KeyDescriptor[].class);
@@ -144,8 +144,8 @@ public final class RecordSerializerSourceGen {
     );
 
     private SerdeWholeFloatsSourceGen.Mode wholeFloats = SerdeWholeFloatsSourceGen.Mode.CONTEXT;
-    private boolean doubleProperties;
-    private boolean floatProperties;
+    // The scalar types of the properties the serializer writes itself
+    private int scalars;
 
     public ClassDef generate(ClassElement element, RecordSerdeShape recordSerdeShape) {
         wholeFloats = SerdeWholeFloatsSourceGen.mode(element.getAnnotationMetadata());
@@ -212,9 +212,15 @@ public final class RecordSerializerSourceGen {
         }
         // Whether whole floats are written as integers is resolved once per serializer as well, and only when
         // the type does not decide it and has a property that the serializer writes itself
-        doubleProperties = recordSerdeShape.components().stream().anyMatch(item -> SerdeWholeFloatsSourceGen.isDouble(item.type()));
-        floatProperties = recordSerdeShape.components().stream().anyMatch(item -> SerdeWholeFloatsSourceGen.isFloat(item.type()));
-        boolean wholeFloatsAware = wholeFloats == SerdeWholeFloatsSourceGen.Mode.CONTEXT && (doubleProperties || floatProperties);
+        scalars = 0;
+        boolean floatingPointProperties = false;
+        for (var item : recordSerdeShape.components()) {
+            if (scalarEncoderMethod(item.type()) != null) {
+                scalars |= SerdeWholeFloatsSourceGen.scalar(item.type());
+                floatingPointProperties |= SerdeWholeFloatsSourceGen.isFloatingPoint(item.type());
+            }
+        }
+        boolean wholeFloatsAware = wholeFloats == SerdeWholeFloatsSourceGen.Mode.CONTEXT && floatingPointProperties;
         if (wholeFloatsAware) {
             fields.add(SerdeWholeFloatsSourceGen.field());
         }
@@ -298,8 +304,8 @@ public final class RecordSerializerSourceGen {
                             aThis,
                             propertyContext,
                             argumentExpression,
-                            SerdeWholeFloatsSourceGen.checksSerializer(wholeFloats, aThis, doubleProperties),
-                            SerdeWholeFloatsSourceGen.checksSerializer(wholeFloats, aThis, floatProperties)
+                            SerdeWholeFloatsSourceGen.setsFeature(wholeFloats),
+                            ExpressionDef.constant(scalars)
                         );
                 } else if (isIndirectlyRecursiveComponent(recursion, recordSerdeShape, componentName)) {
                     serializerExpression = ClassTypeDef.of(GeneratedSerdeLazyUtil.class).invokeStatic(LAZY_SERIALIZER_METHOD, propertyContext, argumentExpression);
@@ -332,8 +338,8 @@ public final class RecordSerializerSourceGen {
                         aThis,
                         context,
                         type,
-                        SerdeWholeFloatsSourceGen.checksSerializer(wholeFloats, aThis, doubleProperties),
-                        SerdeWholeFloatsSourceGen.checksSerializer(wholeFloats, aThis, floatProperties)
+                        SerdeWholeFloatsSourceGen.setsFeature(wholeFloats),
+                        ExpressionDef.constant(scalars)
                     )
                     .cast(TypeDef.parameterized(Serializer.class, recordTypeDef))
                     .returning();

@@ -22,13 +22,13 @@ import io.micronaut.serde.Decoder;
 import io.micronaut.serde.Encoder;
 import io.micronaut.serde.support.SerdeRegistrar;
 import io.micronaut.serde.support.util.DecoderValueKind;
-import io.micronaut.serde.util.BuiltInFloatingPointSerializer;
+import io.micronaut.serde.util.BuiltInScalarSerializer;
 
 import java.io.IOException;
 import java.util.Arrays;
 
 @Internal
-final class DoubleSerde implements SerdeRegistrar<Double>, NumberSerde<Double>, DecoderValueKind.Provider, BuiltInFloatingPointSerializer {
+final class DoubleSerde implements SerdeRegistrar<Double>, NumberSerde<Double>, DecoderValueKind.Provider, BuiltInScalarSerializer {
 
     @Override
     public Double deserialize(Decoder decoder,

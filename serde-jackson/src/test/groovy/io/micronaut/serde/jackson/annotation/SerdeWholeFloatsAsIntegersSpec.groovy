@@ -6,6 +6,7 @@ import io.micronaut.serde.SerdeRegistry
 import io.micronaut.serde.config.SerializationConfiguration
 import io.micronaut.serde.jackson.JsonCompileSpec
 import io.micronaut.serde.jackson.features.WholeFloatsBean
+import io.micronaut.serde.util.GeneratedSerdeWholeFloatsUtil
 import spock.lang.Unroll
 
 /**
@@ -509,7 +510,9 @@ record Test(String name, double value, Double boxed, float single, Float boxedSi
         generated.count('GeneratedSerdeWholeFloatsUtil.encodeFloat(encoder, ') == 2
         generated.count('encoder.encodeDouble(') == 2
         generated.count('encoder.encodeFloat(') == 2
-        generated.contains('GeneratedSerdeFallbackUtil.withWholeFloatsRuntimeObjectFallback(this, context, type, this.wholeFloats, this.wholeFloats)')
+        // The bean does not set the feature, and the serializer writes a String, two doubles and two floats itself
+        generated.contains('GeneratedSerdeFallbackUtil.withWholeFloatsRuntimeObjectFallback(this, context, type, false, ' +
+            (GeneratedSerdeWholeFloatsUtil.STRING | GeneratedSerdeWholeFloatsUtil.DOUBLE | GeneratedSerdeWholeFloatsUtil.FLOAT) + ')')
 
         cleanup:
         context.close()
@@ -767,6 +770,116 @@ class TextSerializer implements Serializer<Double> {
 
         cleanup:
         context.close()
+    }
+
+    @Unroll
+    void "a serializer of #type that the application registered writes the #property property of a bean with #other when #where"() {
+        given: 'a serializer of the application that the registry selects for a scalar type'
+        String source = """
+package test;
+$IMPORTS
+import io.micronaut.context.annotation.Primary;
+import io.micronaut.core.type.Argument;
+import io.micronaut.serde.Encoder;
+import io.micronaut.serde.Serializer;
+import jakarta.inject.Singleton;
+import java.io.IOException;
+import java.math.BigInteger;
+
+@Serdeable
+$typeAnnotation
+record Test($other, $property id) {
+}
+
+@Singleton
+@Primary
+class TextSerializer implements Serializer<$type> {
+    @Override
+    public void serialize(Encoder encoder, EncoderContext context, Argument<? extends $type> type, $type value) throws IOException {
+        encoder.encodeString("text " + value);
+    }
+}
+"""
+        Closure<Object> bean = { ApplicationContext ctx -> newInstance(ctx, 'test.Test', [first, value] as Object[]) }
+
+        when:
+        def context = buildContext('test.Test', source, true, configuration)
+
+        then: 'the generated serializer, which writes the property itself, leaves the bean to the runtime serializer'
+        specificSerializer(context, 'test.Test').class.name != 'test.SerdeTestSerializer'
+
+        and: 'the same is written with the generated serializers on and off'
+        writtenByBoth('test.Test', source, configuration, bean) == [json, json]
+
+        cleanup:
+        context.close()
+
+        where:
+        type         | property     | value       | other           | first | typeAnnotation  | configuration | json
+        'Integer'    | 'Integer'    | 7           | 'double weight' | 900d  | ''              | ON            | '{"weight":900,"id":"text 7"}'
+        'Integer'    | 'Integer'    | 7           | 'double weight' | 900d  | WITH_FEATURE    | [:]           | '{"weight":900,"id":"text 7"}'
+        'Integer'    | 'Integer'    | 7           | 'double weight' | 900d  | WITHOUT_FEATURE | ON            | '{"weight":900.0,"id":"text 7"}'
+        'Integer'    | 'Integer'    | 7           | 'double weight' | 900d  | WITHOUT_FEATURE | [:]           | '{"weight":900.0,"id":"text 7"}'
+        'Integer'    | 'int'        | 7           | 'double weight' | 900d  | ''              | ON            | '{"weight":900,"id":"text 7"}'
+        'Integer'    | 'Integer'    | 7           | 'List<Double> list' | [900d] | ''         | ON            | '{"list":[900],"id":"text 7"}'
+        'Long'       | 'long'       | 7L          | 'double weight' | 900d  | ''              | ON            | '{"weight":900,"id":"text 7"}'
+        'Short'      | 'Short'      | 7 as short  | 'double weight' | 900d  | ''              | ON            | '{"weight":900,"id":"text 7"}'
+        'Byte'       | 'byte'       | 7 as byte   | 'double weight' | 900d  | ''              | ON            | '{"weight":900,"id":"text 7"}'
+        'Boolean'    | 'boolean'    | true        | 'double weight' | 900d  | ''              | ON            | '{"weight":900,"id":"text true"}'
+        'Character'  | 'char'       | 'c' as char | 'double weight' | 900d  | ''              | ON            | '{"weight":900,"id":"text c"}'
+        'String'     | 'String'     | 'x'         | 'double weight' | 900d  | ''              | ON            | '{"weight":900,"id":"text x"}'
+        'String'     | 'String'     | 'x'         | 'double weight' | 900d  | WITH_FEATURE    | [:]           | '{"weight":900,"id":"text x"}'
+        'BigInteger' | 'BigInteger' | 7G          | 'double weight' | 900d  | ''              | ON            | '{"weight":900,"id":"text 7"}'
+        'BigDecimal' | 'BigDecimal' | 7.5G        | 'double weight' | 900d  | ''              | ON            | '{"weight":900,"id":"text 7.5"}'
+
+        where = configuration ? (typeAnnotation ? 'the bean disables the feature that is on by configuration' : 'the feature is on by configuration')
+            : (typeAnnotation == WITH_FEATURE ? 'the bean enables the feature' : 'the bean disables the feature')
+    }
+
+    @Unroll
+    void "a bean of every scalar type keeps its generated serializer when #where"() {
+        given: 'a property of each type that a generated serializer writes itself, and the serializers of Micronaut Serialization'
+        String source = """
+package test;
+$IMPORTS
+import java.math.BigInteger;
+
+@Serdeable
+$typeAnnotation
+record Test(boolean flag, Boolean boxedFlag, byte tiny, Byte boxedTiny, short small, Short boxedSmall,
+            char letter, Character boxedLetter, int count, Integer boxedCount, long total, Long boxedTotal,
+            float single, Float boxedSingle, double weight, Double boxedWeight,
+            String name, BigInteger big, BigDecimal exact) {
+}
+"""
+        Closure<Object> bean = { ApplicationContext ctx ->
+            newInstance(ctx, 'test.Test', [
+                true, true, 1 as byte, 1 as byte, 2 as short, 2 as short,
+                'c' as char, 'c' as char, 3, 3, 4L, 4L,
+                900f, 900f, 900d, 900d,
+                'a', 5G, 6.5G
+            ] as Object[])
+        }
+        String json = '{"flag":true,"boxedFlag":true,"tiny":1,"boxedTiny":1,"small":2,"boxedSmall":2,' +
+            '"letter":99,"boxedLetter":99,"count":3,"boxedCount":3,"total":4,"boxedTotal":4,' +
+            '"single":900,"boxedSingle":900,"weight":900,"boxedWeight":900,"name":"a","big":5,"exact":6.5}'
+
+        when:
+        def context = buildContext('test.Test', source, true, configuration)
+
+        then: 'the serializers the registry selects are the built-in ones'
+        specificSerializer(context, 'test.Test').class.name == 'test.SerdeTestSerializer'
+
+        and:
+        writtenByBoth('test.Test', source, configuration, bean) == [json, json]
+
+        cleanup:
+        context.close()
+
+        where:
+        typeAnnotation | configuration | where
+        ''             | ON            | 'the feature is on by configuration'
+        WITH_FEATURE   | [:]           | 'the bean enables the feature'
     }
 
     @Unroll

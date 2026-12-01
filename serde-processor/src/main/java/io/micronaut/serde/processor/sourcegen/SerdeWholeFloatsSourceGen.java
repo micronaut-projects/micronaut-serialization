@@ -143,19 +143,11 @@ public final class SerdeWholeFloatsSourceGen {
         return isDouble(type) || isFloat(type);
     }
 
-    /**
-     * @param type The type of a property
-     * @return Whether the property is a {@code double}, primitive or boxed
-     */
-    public static boolean isDouble(ClassElement type) {
+    private static boolean isDouble(ClassElement type) {
         return !type.isArray() && (type.getName().equals("double") || type.getName().equals("java.lang.Double"));
     }
 
-    /**
-     * @param type The type of a property
-     * @return Whether the property is a {@code float}, primitive or boxed
-     */
-    public static boolean isFloat(ClassElement type) {
+    private static boolean isFloat(ClassElement type) {
         return !type.isArray() && (type.getName().equals("float") || type.getName().equals("java.lang.Float"));
     }
 
@@ -182,21 +174,40 @@ public final class SerdeWholeFloatsSourceGen {
     }
 
     /**
-     * Whether the serializer registered for a floating-point type has to be the built-in one for the generated
-     * serializer to write the bean, for the runtime fallback. It has to where the runtime serializer wrote the bean
-     * before the generated serializers knew the feature: for a type that sets the feature, either way, and for any
-     * other type while the feature is on in its context.
+     * Whether the bean sets the feature, for the runtime fallback. The runtime serializer wrote such a bean before
+     * the generated serializers knew the feature, as it wrote any other bean while the feature is on in its
+     * context, which the fallback reads itself. In both cases the serializers registered for the scalar types
+     * that the generated serializer writes itself have to be the built-in ones, see {@link #scalar(ClassElement)}.
      *
-     * @param mode       The mode of the bean
-     * @param aThis      The serializer instance
-     * @param properties Whether the serializer writes a property of the floating-point type itself
+     * @param mode The mode of the bean
      * @return The generated expression
      */
-    public static ExpressionDef checksSerializer(Mode mode, VariableDef.This aThis, boolean properties) {
-        if (!properties) {
-            return ExpressionDef.falseValue();
-        }
-        return mode == Mode.CONTEXT ? aThis.field(WHOLE_FLOATS_FIELD, TypeDef.Primitive.BOOLEAN) : ExpressionDef.trueValue();
+    public static ExpressionDef setsFeature(Mode mode) {
+        return mode == Mode.CONTEXT ? ExpressionDef.falseValue() : ExpressionDef.trueValue();
+    }
+
+    /**
+     * The scalar type of a property that a generated serializer writes itself, with a method of the encoder and
+     * without a property serializer, as the runtime fallback takes it.
+     *
+     * @param type The type of the property
+     * @return The bit of the scalar type
+     */
+    public static int scalar(ClassElement type) {
+        return switch (type.getName()) {
+            case "boolean", "java.lang.Boolean" -> GeneratedSerdeWholeFloatsUtil.BOOLEAN;
+            case "byte", "java.lang.Byte" -> GeneratedSerdeWholeFloatsUtil.BYTE;
+            case "short", "java.lang.Short" -> GeneratedSerdeWholeFloatsUtil.SHORT;
+            case "char", "java.lang.Character" -> GeneratedSerdeWholeFloatsUtil.CHAR;
+            case "int", "java.lang.Integer" -> GeneratedSerdeWholeFloatsUtil.INT;
+            case "long", "java.lang.Long" -> GeneratedSerdeWholeFloatsUtil.LONG;
+            case "float", "java.lang.Float" -> GeneratedSerdeWholeFloatsUtil.FLOAT;
+            case "double", "java.lang.Double" -> GeneratedSerdeWholeFloatsUtil.DOUBLE;
+            case "java.lang.String" -> GeneratedSerdeWholeFloatsUtil.STRING;
+            case "java.math.BigInteger" -> GeneratedSerdeWholeFloatsUtil.BIG_INTEGER;
+            case "java.math.BigDecimal" -> GeneratedSerdeWholeFloatsUtil.BIG_DECIMAL;
+            default -> throw new IllegalStateException("Not a scalar type that a generated serializer writes itself: " + type.getName());
+        };
     }
 
     /**

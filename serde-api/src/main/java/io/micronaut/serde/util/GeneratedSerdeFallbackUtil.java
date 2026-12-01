@@ -105,17 +105,18 @@ public final class GeneratedSerdeFallbackUtil {
      * itself. A serializer generated before the feature calls
      * {@link #withRuntimeObjectFallback(Serializer, Serializer.EncoderContext, Argument)} and steps aside for it.
      *
-     * <p>Such a serializer also steps aside when the application registered a serializer of its own for a
-     * floating-point type that the generated serializer writes itself, where the feature is on or the bean sets
-     * it: the runtime serializer writes each property with the serializer the registry selects.</p>
+     * <p>Where the feature is on in the context or the bean sets it, the runtime serializer wrote the bean before
+     * the generated serializers knew the feature, each property with the serializer the registry selects. There
+     * the generated serializer also steps aside when the application registered a serializer of its own for a
+     * scalar type that the generated serializer writes itself.</p>
      *
      * @param generatedSerializer The generated serializer
      * @param context             The encoder context
      * @param type                The target type
-     * @param doubles             Whether the serializer registered for {@code double} has to be the built-in
-     *                            one: the generated serializer writes a {@code double} property itself, and the
-     *                            feature is on or the bean sets it
-     * @param floats              The same for {@code float}
+     * @param setsFeature         Whether the bean sets the feature, on or off
+     * @param scalars             The scalar types of the properties the generated serializer writes itself, as
+     *                            {@link GeneratedSerdeWholeFloatsUtil#hasBuiltInSerializers(Serializer.EncoderContext, int)}
+     *                            takes them
      * @param <T>                 The type the generated serializer writes
      * @return The generated serializer or a runtime object serializer
      * @throws SerdeException If no serializer can be resolved
@@ -125,14 +126,15 @@ public final class GeneratedSerdeFallbackUtil {
     public static <T> Serializer<T> withWholeFloatsRuntimeObjectFallback(Serializer<T> generatedSerializer,
                                                                          Serializer.EncoderContext context,
                                                                          Argument<?> type,
-                                                                         boolean doubles,
-                                                                         boolean floats) throws SerdeException {
+                                                                         boolean setsFeature,
+                                                                         int scalars) throws SerdeException {
         Set<SerializationConfiguration.Feature> features = context.getFeatures();
-        if ((SUPPORTED_SER_FEATURES.equals(features) || SUPPORTED_SER_FEATURES_WITH_WHOLE_FLOATS.equals(features))
+        boolean wholeFloats = SUPPORTED_SER_FEATURES_WITH_WHOLE_FLOATS.equals(features);
+        if ((wholeFloats || SUPPORTED_SER_FEATURES.equals(features))
             && !hasRuntimeNamingStrategy(context.getSerdeConfiguration().orElse(null))
             && !sortsPropertiesAlphabetically(context.getSerializationConfiguration().orElse(null))
             && !isCustomised(type)
-            && (!(doubles || floats) || GeneratedSerdeWholeFloatsUtil.hasBuiltInSerializers(context, doubles, floats))) {
+            && (!(setsFeature || wholeFloats) || GeneratedSerdeWholeFloatsUtil.hasBuiltInSerializers(context, scalars))) {
             return generatedSerializer;
         }
         Serializer<?> objectSerializer = context.findSerializer(Argument.OBJECT_ARGUMENT);

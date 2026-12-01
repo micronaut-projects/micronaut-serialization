@@ -24,6 +24,8 @@ import io.micronaut.serde.config.SerializationConfiguration;
 import io.micronaut.serde.exceptions.SerdeException;
 
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.Set;
 
 /**
@@ -38,6 +40,23 @@ import java.util.Set;
 public final class GeneratedSerdeWholeFloatsUtil {
 
     /**
+     * The scalar types a generated serializer writes itself, one bit each, for
+     * {@link #hasBuiltInSerializers(Serializer.EncoderContext, int)}. A bit stands for the primitive type and its
+     * wrapper.
+     */
+    public static final int BOOLEAN = 1;
+    public static final int BYTE = 1 << 1;
+    public static final int SHORT = 1 << 2;
+    public static final int CHAR = 1 << 3;
+    public static final int INT = 1 << 4;
+    public static final int LONG = 1 << 5;
+    public static final int FLOAT = 1 << 6;
+    public static final int DOUBLE = 1 << 7;
+    public static final int STRING = 1 << 8;
+    public static final int BIG_INTEGER = 1 << 9;
+    public static final int BIG_DECIMAL = 1 << 10;
+
+    /**
      * Every whole number of this magnitude or less is a {@code double}. It is {@code Number.MAX_SAFE_INTEGER + 1}
      * of JavaScript.
      */
@@ -46,8 +65,20 @@ public final class GeneratedSerdeWholeFloatsUtil {
     private static final Set<SerializationConfiguration.Feature> FEATURE =
         Set.of(SerializationConfiguration.Feature.WRITE_WHOLE_FLOATS_AS_INTEGERS);
 
-    private static final Argument<Double> BOXED_DOUBLE = Argument.of(Double.class);
-    private static final Argument<Float> BOXED_FLOAT = Argument.of(Float.class);
+    // Indexed by the bit of the scalar type
+    private static final Argument<?>[][] SCALAR_TYPES = {
+        {Argument.BOOLEAN, Argument.of(Boolean.class)},
+        {Argument.BYTE, Argument.of(Byte.class)},
+        {Argument.SHORT, Argument.of(Short.class)},
+        {Argument.CHAR, Argument.of(Character.class)},
+        {Argument.INT, Argument.of(Integer.class)},
+        {Argument.LONG, Argument.of(Long.class)},
+        {Argument.FLOAT, Argument.of(Float.class)},
+        {Argument.DOUBLE, Argument.of(Double.class)},
+        {Argument.STRING},
+        {Argument.of(BigInteger.class)},
+        {Argument.of(BigDecimal.class)}
+    };
 
     private GeneratedSerdeWholeFloatsUtil() {
     }
@@ -61,27 +92,30 @@ public final class GeneratedSerdeWholeFloatsUtil {
     }
 
     /**
-     * Whether the serializers the context resolves for the floating-point types a generated serializer writes
-     * itself are the built-in ones, see {@link BuiltInFloatingPointSerializer}. A generated serializer decides this
-     * once, when it is specialized, and leaves the bean to the runtime serializer otherwise, which writes each
-     * property with the serializer the application registered. Only the types asked for are resolved: a bean
-     * that writes no {@code float} is not affected by how a serializer of {@code float} is registered.
+     * Whether the serializers the context resolves for the scalar types a generated serializer writes itself are
+     * the built-in ones, see {@link BuiltInScalarSerializer}. A generated serializer decides this once, when it is
+     * specialized, and leaves the bean to the runtime serializer otherwise, which writes each property with the
+     * serializer the application registered. Only the types asked for are resolved: a bean that writes no
+     * {@code float} is not affected by how a serializer of {@code float} is registered.
      *
      * @param context The encoder context
-     * @param doubles Whether to resolve the serializer of {@code double}
-     * @param floats  Whether to resolve the serializer of {@code float}
+     * @param scalars The scalar types to resolve the serializers of, the sum of {@link #BOOLEAN}, {@link #BYTE},
+     *                {@link #SHORT}, {@link #CHAR}, {@link #INT}, {@link #LONG}, {@link #FLOAT}, {@link #DOUBLE},
+     *                {@link #STRING}, {@link #BIG_INTEGER} and {@link #BIG_DECIMAL}
      * @return Whether the serializers resolved are built in
      * @throws SerdeException If a serializer cannot be resolved
      */
-    public static boolean hasBuiltInSerializers(Serializer.EncoderContext context, boolean doubles, boolean floats) throws SerdeException {
-        if (doubles && !(isBuiltIn(context, Argument.DOUBLE) && isBuiltIn(context, BOXED_DOUBLE))) {
-            return false;
+    public static boolean hasBuiltInSerializers(Serializer.EncoderContext context, int scalars) throws SerdeException {
+        for (int i = 0; i < SCALAR_TYPES.length; i++) {
+            if ((scalars & 1 << i) != 0) {
+                for (Argument<?> type : SCALAR_TYPES[i]) {
+                    if (!(context.findSerializer(type) instanceof BuiltInScalarSerializer)) {
+                        return false;
+                    }
+                }
+            }
         }
-        return !floats || isBuiltIn(context, Argument.FLOAT) && isBuiltIn(context, BOXED_FLOAT);
-    }
-
-    private static boolean isBuiltIn(Serializer.EncoderContext context, Argument<?> type) throws SerdeException {
-        return context.findSerializer(type) instanceof BuiltInFloatingPointSerializer;
+        return true;
     }
 
     /**
