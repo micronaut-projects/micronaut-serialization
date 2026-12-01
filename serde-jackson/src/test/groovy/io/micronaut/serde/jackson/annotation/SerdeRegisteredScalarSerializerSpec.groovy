@@ -3,8 +3,13 @@ package io.micronaut.serde.jackson.annotation
 import io.micronaut.context.ApplicationContext
 import io.micronaut.core.type.Argument
 import io.micronaut.serde.SerdeRegistry
+import io.micronaut.serde.Serializer
+import io.micronaut.serde.config.SerializationConfiguration
 import io.micronaut.serde.jackson.JsonCompileSpec
+import io.micronaut.serde.util.BuiltInScalarSerializerLookup
+import io.micronaut.serde.util.DocumentContextTracker
 import io.micronaut.serde.util.GeneratedSerdeFallbackUtil
+import io.micronaut.serde.util.GeneratedSerdeWholeFloatsUtil
 import spock.lang.Unroll
 
 /**
@@ -325,6 +330,9 @@ $serializers
         then:
         specific.is(generated) == keeps
 
+        and: 'asking for the serializers binds no serializer to the document, only a serializer of the application that writes a property does'
+        DocumentContextTracker.isDocumentBound(encoderContext) == bound
+
         and: 'the serializer it answers writes the record as the runtime serializer does'
         writtenByBoth('test.Test', source) { ApplicationContext ctx -> newInstance(ctx, 'test.Test', ['a'] as Object[]) } == [json, json]
 
@@ -332,13 +340,73 @@ $serializers
         context.close()
 
         where:
-        what                                             | serializers               | keeps | json
-        'no serializer'                                  | ''                        | true  | '{"name":"a"}'
-        'a serializer of String'                         | textSerializer('String')  | false | '{"name":"text a"}'
-        'a serializer of Integer'                        | textSerializer('Integer') | false | '{"name":"a"}'
-        'two serializers of Float and none comes first'  | TWO_FLOAT_SERIALIZERS     | false | '{"name":"a"}'
+        what                                             | serializers               | keeps | bound | json
+        'no serializer'                                  | ''                        | true  | false | '{"name":"a"}'
+        'a serializer of String'                         | textSerializer('String')  | false | true  | '{"name":"text a"}'
+        'a serializer of Integer'                        | textSerializer('Integer') | false | false | '{"name":"a"}'
+        'two serializers of Float and none comes first'  | TWO_FLOAT_SERIALIZERS     | false | false | '{"name":"a"}'
 
         outcome = keeps ? 'writes the bean' : 'leaves the bean to the runtime serializer'
+    }
+
+    void "a record with a component of a scalar type that has two serializers and none comes first fails as it does with the runtime serializers"() {
+        given:
+        String source = """
+package test;
+$IMPORTS
+@Serdeable
+record Test(String name, float value) {
+}
+$TWO_FLOAT_SERIALIZERS
+"""
+
+        expect: 'the generated serializer leaves the record to the runtime serializer, which reports the two serializers'
+        [[:], RUNTIME].collect { Map<String, Object> properties ->
+            def context = buildContext('test.Test', source, true, properties)
+            try {
+                writeJson(jsonMapper, newInstance(context, 'test.Test', ['a', 7.5f] as Object[]))
+            } catch (Exception e) {
+                Throwable root = e
+                while (root.cause != null) {
+                    root = root.cause
+                }
+                root.message.contains('Multiple possible serializers found for type') ? 'two serializers' : e.toString()
+            } finally {
+                context.close()
+            }
+        } == ['two serializers', 'two serializers']
+    }
+
+    void "the registry resolves the serializer of a scalar type once for the generated serializers"() {
+        given:
+        def context = buildContext('test.Test', """
+package test;
+$IMPORTS
+@Serdeable
+record Test(String name, int count) {
+}
+""", true, [:])
+        def lookups = []
+        def registry = context.getBean(SerdeRegistry)
+        def encoderContext = registry.newEncoderContext(Object)
+        def other = Stub(Serializer.EncoderContext) {
+            findSerializer(_ as Argument) >> { Argument<?> argument ->
+                lookups << argument.type
+                registry.findSerializer(argument)
+            }
+        }
+
+        expect: 'the context of the registry answers from what the registry resolved, for the features of a bean as well'
+        encoderContext instanceof BuiltInScalarSerializerLookup
+        encoderContext.withFeatures([SerializationConfiguration.Feature.WRITE_WHOLE_FLOATS_AS_INTEGERS] as Set, [] as Set) instanceof BuiltInScalarSerializerLookup
+        GeneratedSerdeWholeFloatsUtil.hasBuiltInSerializers(encoderContext, GeneratedSerdeWholeFloatsUtil.EVERY_SCALAR)
+
+        and: 'a context of another kind is asked for the serializers'
+        GeneratedSerdeWholeFloatsUtil.hasBuiltInSerializers(other, GeneratedSerdeWholeFloatsUtil.STRING | GeneratedSerdeWholeFloatsUtil.INT)
+        lookups == [int, Integer, String]
+
+        cleanup:
+        context.close()
     }
 
     private static final String TWO_FLOAT_SERIALIZERS = '''

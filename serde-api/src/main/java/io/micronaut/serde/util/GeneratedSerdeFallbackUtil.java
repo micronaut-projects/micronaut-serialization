@@ -98,7 +98,7 @@ public final class GeneratedSerdeFallbackUtil {
             && !hasRuntimeNamingStrategy(context.getSerdeConfiguration().orElse(null))
             && !sortsPropertiesAlphabetically(context.getSerializationConfiguration().orElse(null))
             && !isCustomised(type)
-            && hasBuiltInSerializersOfEveryScalarType(context)) {
+            && GeneratedSerdeWholeFloatsUtil.hasBuiltInSerializers(context, GeneratedSerdeWholeFloatsUtil.EVERY_SCALAR)) {
             return generatedSerializer;
         }
         Serializer<?> objectSerializer = context.findSerializer(Argument.OBJECT_ARGUMENT);
@@ -238,20 +238,6 @@ public final class GeneratedSerdeFallbackUtil {
 
     private static boolean supportsFeatures(Serializer.EncoderContext context) {
         return SUPPORTED_SER_FEATURES.equals(context.getFeatures());
-    }
-
-    /**
-     * A scalar type whose serializer cannot be resolved, because the application registered several and none
-     * comes first, counts as one with a serializer of the application. The runtime serializer then resolves
-     * the serializers of the types the bean has and reports the failure only for a bean with a property of
-     * that type.
-     */
-    private static boolean hasBuiltInSerializersOfEveryScalarType(Serializer.EncoderContext context) {
-        try {
-            return GeneratedSerdeWholeFloatsUtil.hasBuiltInSerializers(context, GeneratedSerdeWholeFloatsUtil.EVERY_SCALAR);
-        } catch (SerdeException e) {
-            return false;
-        }
     }
 
     /**

@@ -64,6 +64,7 @@ import io.micronaut.serde.util.CustomizableDeserializer;
 import io.micronaut.serde.util.CustomizableSerializer;
 import io.micronaut.serde.util.DocumentContextTracker;
 import io.micronaut.serde.util.GeneratedSerde;
+import io.micronaut.serde.util.GeneratedSerdeWholeFloatsUtil;
 import io.micronaut.serde.util.UserSerdes;
 import jakarta.inject.Singleton;
 import org.jspecify.annotations.Nullable;
@@ -116,6 +117,9 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
     private final Optional<DeserializationConfiguration> optionalDeserializationConfiguration;
     private final Set<SerializationConfiguration.Feature> serializationFeatures;
     private final Set<DeserializationConfiguration.Feature> deserializationFeatures;
+    // The scalar types whose serializers the generated serializers asked for, in the low half, and those of them
+    // with a built-in serializer, in the high half. See hasBuiltInScalarSerializers.
+    private volatile long scalarSerializers;
 
     /**
      * Default constructor.
@@ -393,6 +397,27 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
         }
         serializerMap.put(key, new SerializerWrapper(objectSerializer));
         return objectSerializer;
+    }
+
+    /**
+     * Whether the serializers selected for scalar types are the built-in ones, for a generated serializer, which
+     * asks each time it is specialized. The serializer selected for a type does not change, so each scalar type is
+     * resolved once. The lookup is not made through a context: it tells which serializer is selected and keeps
+     * none, so it does not bind the serializers of a document to it.
+     *
+     * @param scalars The scalar types, as {@link GeneratedSerdeWholeFloatsUtil#builtInSerializers} takes them
+     * @return Whether the serializers of all of them are built in
+     */
+    final boolean hasBuiltInScalarSerializers(int scalars) {
+        long state = scalarSerializers;
+        int unresolved = scalars & ~(int) state;
+        if (unresolved != 0) {
+            int builtIn = GeneratedSerdeWholeFloatsUtil.builtInSerializers(this, unresolved);
+            // Two threads that resolve different types can lose one of the updates, which is resolved again
+            state = scalarSerializers | Integer.toUnsignedLong(unresolved) | (long) builtIn << Integer.SIZE;
+            scalarSerializers = state;
+        }
+        return ((int) (state >>> Integer.SIZE) & scalars) == scalars;
     }
 
     /**
