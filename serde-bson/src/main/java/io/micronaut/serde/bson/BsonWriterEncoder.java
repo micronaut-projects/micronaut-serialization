@@ -193,6 +193,11 @@ public final class BsonWriterEncoder extends LimitingStream implements KeysAware
     }
 
     @Override
+    public boolean allowsWholeFloatsAsIntegers() {
+        return true;
+    }
+
+    @Override
     public void encodeDouble(double value) {
         bsonWriter.writeDouble(value);
         postEncodeValue();

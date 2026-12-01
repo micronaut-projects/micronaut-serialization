@@ -491,6 +491,11 @@ public final class XmlStaxEncoder implements KeysAwareEncoder, XmlEncoder {
     }
 
     @Override
+    public boolean allowsWholeFloatsAsIntegers() {
+        return true;
+    }
+
+    @Override
     public void encodeDouble(double value) throws IOException {
         writeScalar(Double.toString(value));
     }
