@@ -100,6 +100,8 @@ public final class GeneratedSerdeWholeFloatsUtil {
     /**
      * Writes a whole value of magnitude at most 2<sup>53</sup> as an integer and any other value as it is.
      * The comparison is false for {@code NaN}, an infinity and a fraction; negative zero is written as {@code 0}.
+     * A format whose encoding follows the declared type of a field keeps the value as it is, see
+     * {@link Encoder#allowsWholeFloatsAsIntegers()}.
      *
      * @param encoder The encoder
      * @param value   The value
@@ -107,7 +109,7 @@ public final class GeneratedSerdeWholeFloatsUtil {
      */
     public static void encodeDouble(Encoder encoder, double value) throws IOException {
         long whole = (long) value;
-        if (whole == value && whole >= -MAX_WHOLE && whole <= MAX_WHOLE) {
+        if (whole == value && whole >= -MAX_WHOLE && whole <= MAX_WHOLE && encoder.allowsWholeFloatsAsIntegers()) {
             encoder.encodeLong(whole);
         } else {
             encoder.encodeDouble(value);
@@ -123,7 +125,7 @@ public final class GeneratedSerdeWholeFloatsUtil {
      */
     public static void encodeFloat(Encoder encoder, float value) throws IOException {
         long whole = (long) value;
-        if (whole == value && whole >= -MAX_WHOLE && whole <= MAX_WHOLE) {
+        if (whole == value && whole >= -MAX_WHOLE && whole <= MAX_WHOLE && encoder.allowsWholeFloatsAsIntegers()) {
             encoder.encodeLong(whole);
         } else {
             encoder.encodeFloat(value);

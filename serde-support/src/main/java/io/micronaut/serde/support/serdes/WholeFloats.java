@@ -114,18 +114,37 @@ final class WholeFloats {
      */
     static final class NumberSerializer<N extends Number> implements Serializer<N> {
         private final Serializer<N> serializer;
+        private final boolean mapKey;
 
-        NumberSerializer(Serializer<N> serializer) {
+        /**
+         * @param serializer The serde of the property
+         * @param mapKey     Whether the number is the key of a map. A map can hold {@code 0.0} and {@code -0.0}
+         *                   as two keys, so negative zero keeps its own spelling there
+         */
+        NumberSerializer(Serializer<N> serializer, boolean mapKey) {
             this.serializer = serializer;
+            this.mapKey = mapKey;
         }
 
         @Override
         public void serialize(Encoder encoder, EncoderContext context, Argument<? extends N> type, N value) throws IOException {
+            if (mapKey && isNegativeZero(value)) {
+                serializer.serialize(encoder, context, type, value);
+                return;
+            }
             switch (value) {
                 case Double aDouble -> encode(encoder, aDouble.doubleValue());
                 case Float aFloat -> encode(encoder, aFloat.floatValue());
                 default -> serializer.serialize(encoder, context, type, value);
             }
+        }
+
+        private static boolean isNegativeZero(Number value) {
+            return switch (value) {
+                case Double aDouble -> Double.doubleToRawLongBits(aDouble) == Long.MIN_VALUE;
+                case Float aFloat -> Float.floatToRawIntBits(aFloat) == Integer.MIN_VALUE;
+                default -> false;
+            };
         }
 
         @Override

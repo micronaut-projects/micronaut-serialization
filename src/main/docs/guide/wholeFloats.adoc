@@ -43,7 +43,7 @@ The setting is off by default. It corresponds to the feature api:serde.config.Se
 |unchanged
 |===
 
-2^53^ is the range in which every whole number is a `double`. The setting applies to `double`, `Double`, `float` and `Float`, to `double[]` and `float[]`, to `OptionalDouble`, to a `Number` or an `Object` that holds a `Double` or a `Float`, to the elements of collections and arrays of these, and to the keys and the values of maps. A `BigDecimal` is written with the scale it has.
+2^53^ is the range in which every whole number is a `double`. The setting applies to `double`, `Double`, `float` and `Float`, to `double[]` and `float[]`, to `OptionalDouble`, to a `Number` or an `Object` that holds a `Double` or a `Float`, to the elements of collections and arrays of these, and to the keys and the values of maps. A map can hold `0.0` and `-0.0` as two keys, so a negative zero that is a key keeps its spelling, `-0.0`. A `BigDecimal` is written with the scale it has.
 
 A property with a pattern or a string shape, for example `@JsonFormat(pattern = "0.00")` or `@JsonFormat(shape = JsonFormat.Shape.STRING)`, keeps its format.
 
@@ -76,4 +76,6 @@ The shape applies to a floating-point property, to the elements of an array or a
 
 The generated serializers write the feature themselves, for the setting and for a bean that enables or disables it: they read it once, when they are created. A bean with a property that sets the feature, or a number shape, is written by the runtime serializer, as a bean with any other format on a property is.
 
-The feature acts before the format. In a binary format it changes the type of what is stored: with BSON a whole `double` is written as an `int64`. A property with `@BsonRepresentation` is not affected.
+The feature acts before the format. In a binary format that writes each value with its type it changes the type of what is stored: with BSON a whole `double` is written as an `int64`. A property with `@BsonRepresentation` is not affected.
+
+It does not apply to Protocol Buffers, where the encoding of a field follows its declared type: a `double` field stays a `double` on the wire. A custom api:serde.Encoder[] for such a format answers `false` from `allowsWholeFloatsAsIntegers()`.
