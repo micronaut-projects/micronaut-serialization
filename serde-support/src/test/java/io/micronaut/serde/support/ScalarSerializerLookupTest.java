@@ -89,6 +89,12 @@ class ScalarSerializerLookupTest {
         }
 
         @Override
+        boolean selectsSerializersByTypeAlone() {
+            // It selects as the default registry does
+            return true;
+        }
+
+        @Override
         boolean selectsBuiltInScalarSerializer(Argument<?> type) {
             resolved.add(type.getType());
             return type.getType() != notBuiltIn && super.selectsBuiltInScalarSerializer(type);

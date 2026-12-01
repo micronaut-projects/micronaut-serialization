@@ -444,7 +444,7 @@ record Test(String name, int count) {
         context.close()
     }
 
-    void "a registry that replaces the default one and answers a serializer of its own for a scalar type writes the same with the generated serializers on and off"() {
+    void "a registry that replaces the default one and answers a serializer of its own for #selects writes the same with the generated serializers on and off"() {
         given: 'a registry that extends the default one and selects a serializer of String that is no bean'
         String source = """
 package test;
@@ -485,7 +485,7 @@ class TextRegistry extends DefaultSerdeRegistry {
     @Override
     @SuppressWarnings("unchecked")
     public <T> Serializer<? super T> findSerializer(Argument<? extends T> type) throws SerdeException {
-        if (type.getType() == String.class) {
+        if (type.getType() == String.class && $selected) {
             return (Serializer<? super T>) TEXT;
         }
         return super.findSerializer(type);
@@ -509,6 +509,11 @@ class TextRegistry extends DefaultSerdeRegistry {
 
         cleanup:
         context.close()
+
+        where: 'the registry is asked for the serializer of a property with the argument of the property'
+        selects                     | selected
+        'a scalar type'             | 'true'
+        'a property of scalar type' | 'type.getName().equals("name")'
     }
 
     private static final String FAILING_FLOAT_SERIALIZER = '''

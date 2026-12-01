@@ -440,24 +440,38 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
      * none comes first counts as one with a serializer of the application: the runtime serializer, which then
      * writes the bean, reports them for a bean with a property of the type.
      *
-     * <p>A registry that extends this one can answer another serializer from
-     * {@link #findSerializer(Argument)} than the bean definitions tell. It is asked for the serializer, as the
-     * runtime serializer asks it, and a serializer that cannot be created counts as one of the application.</p>
+     * <p>A registry that extends this one has no built-in serializer of a scalar type for the generated
+     * serializers, see {@link #selectsSerializersByTypeAlone()}.</p>
      *
      * @param type The scalar type
      * @return Whether the serializer selected for it is built in
      */
     // Not private: a test counts the calls
     boolean selectsBuiltInScalarSerializer(Argument<?> type) {
+        if (!selectsSerializersByTypeAlone()) {
+            return false;
+        }
         try {
-            if (getClass() != DefaultSerdeRegistry.class) {
-                return findSerializer(type) instanceof BuiltInScalarSerializer;
-            }
             return selectSerializer(type) instanceof InternalSerdeBeanDefinition<?> internal
                 && internal.value instanceof BuiltInScalarSerializer;
         } catch (SerdeException | BeanContextException _) {
             return false;
         }
+    }
+
+    /**
+     * Whether the serializer of a property depends on the type of the property alone, which is what lets a
+     * generated serializer ask once for a scalar type and then write every property of the type itself. This
+     * registry selects by the type. A registry that extends it can answer another serializer from
+     * {@link #findSerializer(Argument)}, and the runtime serializer asks it with the argument of the property,
+     * so it can answer by the name or by the annotations of one property. Asking it for the type would not
+     * tell: a bean with a property of a scalar type is left to the runtime serializer.
+     *
+     * @return Whether this registry is the default one
+     */
+    // Not private: a test that counts the lookups extends the registry
+    boolean selectsSerializersByTypeAlone() {
+        return getClass() == DefaultSerdeRegistry.class;
     }
 
     /**
