@@ -78,4 +78,4 @@ A bean is written by the runtime serializer, not by its generated serializer, wh
 
 The feature acts before the format. In a binary format that writes each value with its type it changes the type of what is stored: with BSON a whole `double` is written as an `int64`. A property with `@BsonRepresentation` is not affected.
 
-It does not apply to Protocol Buffers, where the encoding of a field follows its declared type: a `double` field stays a `double` on the wire. A custom api:serde.Encoder[] for such a format answers `false` from `allowsWholeFloatsAsIntegers()`.
+It does not apply to Protocol Buffers, where the encoding of a field follows its declared type: a `double` field stays a `double` on the wire. An encoder says whether its format takes an integer for a floating-point value: the encoders of JSON, YAML, XML, BSON and the other formats of Micronaut Serialization that write a number as text or with its own type answer `true` from `allowsWholeFloatsAsIntegers()`. The default of api:serde.Encoder[] is `false`, so the feature does not apply to a custom encoder until it answers `true`, and an encoder that forwards to another answers what that encoder answers.
