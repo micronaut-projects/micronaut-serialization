@@ -474,7 +474,7 @@ public class YamlEncoder extends LimitingStream implements Encoder {
 
         @Override
         public boolean allowsWholeFloatsAsIntegers() {
-            return true;
+            return YamlEncoder.this.allowsWholeFloatsAsIntegers();
         }
 
         @Override
