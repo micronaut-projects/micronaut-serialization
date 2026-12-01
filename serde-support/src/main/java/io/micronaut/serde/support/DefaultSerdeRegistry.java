@@ -23,6 +23,7 @@ import io.micronaut.context.annotation.BootstrapContextCompatible;
 import io.micronaut.context.annotation.DependsOn;
 import io.micronaut.context.annotation.Secondary;
 import io.micronaut.context.event.BeanCreatedEventListener;
+import io.micronaut.context.exceptions.BeanContextException;
 import io.micronaut.context.exceptions.ConfigurationException;
 import io.micronaut.core.annotation.AnnotationMetadata;
 import io.micronaut.core.annotation.Internal;
@@ -439,15 +440,22 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
      * none comes first counts as one with a serializer of the application: the runtime serializer, which then
      * writes the bean, reports them for a bean with a property of the type.
      *
+     * <p>A registry that extends this one can answer another serializer from
+     * {@link #findSerializer(Argument)} than the bean definitions tell. It is asked for the serializer, as the
+     * runtime serializer asks it, and a serializer that cannot be created counts as one of the application.</p>
+     *
      * @param type The scalar type
      * @return Whether the serializer selected for it is built in
      */
     // Not private: a test counts the calls
     boolean selectsBuiltInScalarSerializer(Argument<?> type) {
         try {
+            if (getClass() != DefaultSerdeRegistry.class) {
+                return findSerializer(type) instanceof BuiltInScalarSerializer;
+            }
             return selectSerializer(type) instanceof InternalSerdeBeanDefinition<?> internal
                 && internal.value instanceof BuiltInScalarSerializer;
-        } catch (SerdeException _) {
+        } catch (SerdeException | BeanContextException _) {
             return false;
         }
     }

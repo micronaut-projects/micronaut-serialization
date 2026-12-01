@@ -444,6 +444,73 @@ record Test(String name, int count) {
         context.close()
     }
 
+    void "a registry that replaces the default one and answers a serializer of its own for a scalar type writes the same with the generated serializers on and off"() {
+        given: 'a registry that extends the default one and selects a serializer of String that is no bean'
+        String source = """
+package test;
+$IMPORTS
+import io.micronaut.context.BeanContext;
+import io.micronaut.context.annotation.Replaces;
+import io.micronaut.core.convert.ConversionService;
+import io.micronaut.serde.SerdeIntrospections;
+import io.micronaut.serde.config.DeserializationConfiguration;
+import io.micronaut.serde.config.SerdeConfiguration;
+import io.micronaut.serde.config.SerializationConfiguration;
+import io.micronaut.serde.exceptions.SerdeException;
+import io.micronaut.serde.support.DefaultSerdeRegistry;
+
+@Serdeable
+record Test(String name, int count) {
+}
+
+@Singleton
+@Replaces(DefaultSerdeRegistry.class)
+class TextRegistry extends DefaultSerdeRegistry {
+    private static final Serializer<String> TEXT = new Serializer<>() {
+        @Override
+        public void serialize(Encoder encoder, EncoderContext context, Argument<? extends String> type, String value) throws IOException {
+            encoder.encodeString("text " + value);
+        }
+    };
+
+    TextRegistry(BeanContext beanContext,
+                 SerdeIntrospections introspections,
+                 ConversionService conversionService,
+                 SerdeConfiguration serdeConfiguration,
+                 SerializationConfiguration serializationConfiguration,
+                 DeserializationConfiguration deserializationConfiguration) {
+        super(beanContext, introspections, conversionService, serdeConfiguration, serializationConfiguration, deserializationConfiguration);
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public <T> Serializer<? super T> findSerializer(Argument<? extends T> type) throws SerdeException {
+        if (type.getType() == String.class) {
+            return (Serializer<? super T>) TEXT;
+        }
+        return super.findSerializer(type);
+    }
+}
+"""
+        Closure<Object> bean = { ApplicationContext ctx -> newInstance(ctx, 'test.Test', ['a', 7] as Object[]) }
+        String json = '{"name":"text a","count":7}'
+
+        when:
+        def context = buildContext('test.Test', source, true, [:])
+
+        then: 'the registry is the one of the application'
+        context.getBean(SerdeRegistry).class.name == 'test.TextRegistry'
+
+        and: 'the generated serializer, which writes a String itself, leaves the record to the runtime serializer'
+        specificSerializer(context, 'test.Test') != GENERATED
+
+        and:
+        writtenByBoth('test.Test', source, bean) == [json, json]
+
+        cleanup:
+        context.close()
+    }
+
     private static final String FAILING_FLOAT_SERIALIZER = '''
 @Singleton
 @Primary
