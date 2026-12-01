@@ -2,10 +2,12 @@ package io.micronaut.serde.jackson.annotation
 
 import io.micronaut.context.ApplicationContext
 import io.micronaut.core.type.Argument
+import io.micronaut.serde.Encoder
 import io.micronaut.serde.SerdeRegistry
 import io.micronaut.serde.config.SerializationConfiguration
 import io.micronaut.serde.jackson.JsonCompileSpec
 import io.micronaut.serde.jackson.features.WholeFloatsBean
+import io.micronaut.serde.support.util.JsonNodeEncoder
 import io.micronaut.serde.util.GeneratedSerdeWholeFloatsUtil
 import spock.lang.Unroll
 
@@ -965,6 +967,72 @@ record Inner(double value) {
 
         cleanup:
         context.close()
+    }
+
+    void "an encoder that does not say it allows it is written a whole value as it is"() {
+        given: 'the serializers of a context that has the feature'
+        def context = ApplicationContext.run(ON)
+        def registry = context.getBean(SerdeRegistry)
+        def encoderContext = registry.newEncoderContext(Object)
+        def doubles = registry.findSerializer(Argument.DOUBLE).createSpecific(encoderContext, Argument.DOUBLE)
+        def floats = registry.findSerializer(Argument.FLOAT).createSpecific(encoderContext, Argument.FLOAT)
+        Argument<double[]> arrayType = Argument.of(double[])
+        def arrays = registry.findSerializer(arrayType).createSpecific(encoderContext, arrayType)
+
+        when: 'the encoder of a format that allows it, and an encoder that forwards to it and inherits the default'
+        def allowed = JsonNodeEncoder.create()
+        def target = JsonNodeEncoder.create()
+        def forwarding = new ForwardingEncoder(delegate: target)
+
+        then:
+        allowed.allowsWholeFloatsAsIntegers()
+        !forwarding.allowsWholeFloatsAsIntegers()
+
+        when:
+        doubles.serialize(allowed, encoderContext, Argument.DOUBLE, 900d)
+        doubles.serialize(forwarding, encoderContext, Argument.DOUBLE, 900d)
+
+        then: 'the forwarding encoder is called with the double'
+        allowed.completedValue.value instanceof Long
+        allowed.completedValue.value == 900L
+        target.completedValue.value instanceof Double
+        target.completedValue.value == 900d
+
+        when:
+        target = JsonNodeEncoder.create()
+        floats.serialize(new ForwardingEncoder(delegate: target), encoderContext, Argument.FLOAT, 900f)
+
+        then:
+        target.completedValue.value instanceof Float
+
+        when:
+        target = JsonNodeEncoder.create()
+        arrays.serialize(new ForwardingEncoder(delegate: target), encoderContext, arrayType, [900d, 0.5d] as double[])
+
+        then:
+        target.completedValue.values().collect { it.value.class } == [Double, Double]
+
+        cleanup:
+        context.close()
+    }
+
+    /**
+     * An encoder written before the feature that forwards every call to another encoder: it does not say whether
+     * a whole floating-point value can be written as an integer.
+     */
+    static class ForwardingEncoder implements Encoder {
+        @Delegate(excludes = ['allowsWholeFloatsAsIntegers', 'encodeArray', 'encodeObject'])
+        Encoder delegate
+
+        @Override
+        Encoder encodeArray(Argument<?> type) throws IOException {
+            new ForwardingEncoder(delegate: delegate.encodeArray(type))
+        }
+
+        @Override
+        Encoder encodeObject(Argument<?> type) throws IOException {
+            new ForwardingEncoder(delegate: delegate.encodeObject(type))
+        }
     }
 
     /**
