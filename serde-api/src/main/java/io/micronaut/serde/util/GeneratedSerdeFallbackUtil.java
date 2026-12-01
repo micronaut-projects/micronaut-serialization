@@ -105,15 +105,15 @@ public final class GeneratedSerdeFallbackUtil {
      * itself. A serializer generated before the feature calls
      * {@link #withRuntimeObjectFallback(Serializer, Serializer.EncoderContext, Argument)} and steps aside for it.
      *
-     * <p>Where the feature is on in the context or the bean sets it, the runtime serializer wrote the bean before
-     * the generated serializers knew the feature, each property with the serializer the registry selects. There
-     * the generated serializer also steps aside when the application registered a serializer of its own for a
-     * scalar type that the generated serializer writes itself.</p>
+     * <p>The generated serializer writes a property of a scalar type with the method of the encoder for the type
+     * and asks the registry for no serializer. It therefore also steps aside when the application registered a
+     * serializer of its own for a scalar type that it writes that way, so that the runtime serializer writes the
+     * bean, each property with the serializer the registry selects. This is decided here, once for a serializer,
+     * and not for a value.</p>
      *
      * @param generatedSerializer The generated serializer
      * @param context             The encoder context
      * @param type                The target type
-     * @param setsFeature         Whether the bean sets the feature, on or off
      * @param scalars             The scalar types of the properties the generated serializer writes itself, as
      *                            {@link GeneratedSerdeWholeFloatsUtil#hasBuiltInSerializers(Serializer.EncoderContext, int)}
      *                            takes them
@@ -126,15 +126,13 @@ public final class GeneratedSerdeFallbackUtil {
     public static <T> Serializer<T> withWholeFloatsRuntimeObjectFallback(Serializer<T> generatedSerializer,
                                                                          Serializer.EncoderContext context,
                                                                          Argument<?> type,
-                                                                         boolean setsFeature,
                                                                          int scalars) throws SerdeException {
         Set<SerializationConfiguration.Feature> features = context.getFeatures();
-        boolean wholeFloats = SUPPORTED_SER_FEATURES_WITH_WHOLE_FLOATS.equals(features);
-        if ((wholeFloats || SUPPORTED_SER_FEATURES.equals(features))
+        if ((SUPPORTED_SER_FEATURES.equals(features) || SUPPORTED_SER_FEATURES_WITH_WHOLE_FLOATS.equals(features))
             && !hasRuntimeNamingStrategy(context.getSerdeConfiguration().orElse(null))
             && !sortsPropertiesAlphabetically(context.getSerializationConfiguration().orElse(null))
             && !isCustomised(type)
-            && (!(setsFeature || wholeFloats) || GeneratedSerdeWholeFloatsUtil.hasBuiltInSerializers(context, scalars))) {
+            && GeneratedSerdeWholeFloatsUtil.hasBuiltInSerializers(context, scalars)) {
             return generatedSerializer;
         }
         Serializer<?> objectSerializer = context.findSerializer(Argument.OBJECT_ARGUMENT);

@@ -74,7 +74,7 @@ The shape applies to a floating-point property, to the elements of an array or a
 
 === Generated Serializers and Other Formats
 
-The generated serializers write the feature themselves, for the setting and for a bean that enables or disables it: they read it once, when they are created. A bean with a property that sets the feature, or a number shape, is written by the runtime serializer, as a bean with any other format on a property is. So is a bean, while the feature is on or where the bean sets it, when the application registered a serializer of its own for a type that a generated serializer writes itself: a primitive type or its wrapper, `String`, `BigInteger` or `BigDecimal`. The registered serializer then writes the property.
+The generated serializers write the feature themselves, for the setting and for a bean that enables or disables it: they read it once, when they are created. A bean with a property that sets the feature, or a number shape, is written by the runtime serializer, as a bean with any other format on a property is. So is a bean, whatever the feature is set to, when the application registered a serializer of its own for a type that a generated serializer writes itself, see <<serdes, Serializer Selection>>. The registered serializer then writes the property.
 
 The feature acts before the format. In a binary format that writes each value with its type it changes the type of what is stored: with BSON a whole `double` is written as an `int64`. A property with `@BsonRepresentation` is not affected.
 

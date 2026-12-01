@@ -510,8 +510,8 @@ record Test(String name, double value, Double boxed, float single, Float boxedSi
         generated.count('GeneratedSerdeWholeFloatsUtil.encodeFloat(encoder, ') == 2
         generated.count('encoder.encodeDouble(') == 2
         generated.count('encoder.encodeFloat(') == 2
-        // The bean does not set the feature, and the serializer writes a String, two doubles and two floats itself
-        generated.contains('GeneratedSerdeFallbackUtil.withWholeFloatsRuntimeObjectFallback(this, context, type, false, ' +
+        // The serializer writes a String, two doubles and two floats itself
+        generated.contains('GeneratedSerdeFallbackUtil.withWholeFloatsRuntimeObjectFallback(this, context, type, ' +
             (GeneratedSerdeWholeFloatsUtil.STRING | GeneratedSerdeWholeFloatsUtil.DOUBLE | GeneratedSerdeWholeFloatsUtil.FLOAT) + ')')
 
         cleanup:
