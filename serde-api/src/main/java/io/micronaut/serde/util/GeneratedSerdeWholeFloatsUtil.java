@@ -150,7 +150,7 @@ public final class GeneratedSerdeWholeFloatsUtil {
                 }
             }
             return true;
-        } catch (SerdeException e) {
+        } catch (SerdeException _) {
             return false;
         }
     }
