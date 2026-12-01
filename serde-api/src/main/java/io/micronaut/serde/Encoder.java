@@ -130,6 +130,21 @@ public interface Encoder extends AutoCloseable {
     void encodeDouble(double value) throws IOException;
 
     /**
+     * Whether a {@code double} or a {@code float} that holds a whole number can be written with
+     * {@link #encodeLong(long)} and still be read as the same value, which
+     * {@link io.micronaut.serde.config.SerializationConfiguration.Feature#WRITE_WHOLE_FLOATS_AS_INTEGERS} relies
+     * on. It is so for a format that writes a number as text or with its own type. A format whose encoding of a
+     * value follows the declared type of its field, such as Protocol Buffers, answers {@code false}, and the
+     * feature does not apply to it.
+     *
+     * @return Whether a whole floating-point value can be written as an integer
+     * @since 3.3.0
+     */
+    default boolean allowsWholeFloatsAsIntegers() {
+        return true;
+    }
+
+    /**
      * Encode a BigInteger.
      * @param value The BigInteger, never {@code null}
      * @throws IOException If an error occurs

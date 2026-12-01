@@ -25,6 +25,7 @@ import io.micronaut.serde.FormatConfiguration;
 import io.micronaut.serde.FormattedSerde;
 import io.micronaut.serde.Serde;
 import io.micronaut.serde.Serializer;
+import io.micronaut.serde.config.annotation.SerdeConfig;
 import io.micronaut.serde.exceptions.SerdeException;
 import io.micronaut.serde.support.util.SerdeFeatures;
 import org.jspecify.annotations.Nullable;
@@ -91,7 +92,7 @@ public interface NumberSerde<N extends Number> extends FormattedSerde<N>, Serde<
     default Serializer<N> createSpecific(EncoderContext context, Argument<? extends N> type) throws SerdeException {
         context = SerdeFeatures.withFeatures(context, type.getAnnotationMetadata());
         FormatConfiguration format = FormatConfiguration.from(type.getAnnotationMetadata());
-        return format == null ? createSpecificForFeatures(WholeFloats.enabled(context)) : createSpecific(context, type, format);
+        return format == null ? createSpecificForFeatures(WholeFloats.enabled(context), type) : createSpecific(context, type, format);
     }
 
     @Override
@@ -100,11 +101,14 @@ public interface NumberSerde<N extends Number> extends FormattedSerde<N>, Serde<
                                          FormatConfiguration format) throws SerdeException {
         Serde<N> formatted = createSpecificSerde(format);
         // a pattern or a string shape decides how the number is written, and wins over the features
-        return formatted == this ? createSpecificForFeatures(WholeFloats.enabled(context, format.shape())) : formatted;
+        return formatted == this ? createSpecificForFeatures(WholeFloats.enabled(context, format.shape()), type) : formatted;
     }
 
-    private Serializer<N> createSpecificForFeatures(boolean wholeFloatsAsIntegers) {
-        return wholeFloatsAsIntegers && writesFloatingPoint() ? new WholeFloats.NumberSerializer<>(this) : this;
+    private Serializer<N> createSpecificForFeatures(boolean wholeFloatsAsIntegers, Argument<? extends N> type) {
+        if (wholeFloatsAsIntegers && writesFloatingPoint()) {
+            return new WholeFloats.NumberSerializer<>(this, type.getAnnotationMetadata().hasAnnotation(SerdeConfig.SerKey.class));
+        }
+        return this;
     }
 
     private Serde<N> createSpecificSerde(FormatConfiguration format) {

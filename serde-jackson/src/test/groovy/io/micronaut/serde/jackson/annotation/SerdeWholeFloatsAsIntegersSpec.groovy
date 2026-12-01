@@ -407,23 +407,31 @@ record Test(@JsonFormat(pattern = "0.00") double pattern,
         context.close()
     }
 
-    void "a floating-point key of a map is written as the value is"() {
+    void "a floating-point key of a map is written as the value is, and negative zero keeps its spelling"() {
         given:
         def context = buildContext('test.Test', """
 package test;
 $IMPORTS
 @Serdeable
-record Test(Map<Double, String> keys, $WITHOUT_FEATURE Map<Double, String> fractions) {
+record Test(Map<Double, String> keys, Map<Float, String> singles, $WITHOUT_FEATURE Map<Double, String> fractions) {
 }
 """, true, ON)
-        def bean = newInstance(context, 'test.Test', [[(900d): 'a', (0.5d): 'b'], [(900d): 'a']] as Object[])
+        def bean = newInstance(context, 'test.Test', [
+            [(900d): 'a', (0.5d): 'b', (0d): 'zero', (-0d): 'negative zero'],
+            [(900f): 'a', (0f): 'zero', (-0f): 'negative zero'],
+            [(900d): 'a']
+        ] as Object[])
 
         when:
         String json = writeJson(jsonMapper, bean)
+        def read = jsonMapper.readValue(json, argumentOf(context, 'test.Test'))
 
-        then:
-        json == '{"keys":{"900":"a","0.5":"b"},"fractions":{"900.0":"a"}}'
-        jsonMapper.readValue(json, argumentOf(context, 'test.Test')) == bean
+        then: 'a map holds 0.0 and -0.0 as two keys, which stay two keys'
+        json == '{"keys":{"900":"a","0.5":"b","0":"zero","-0.0":"negative zero"},' +
+            '"singles":{"900":"a","0":"zero","-0.0":"negative zero"},"fractions":{"900.0":"a"}}'
+        read == bean
+        read.keys.size() == 4
+        read.singles.size() == 3
 
         cleanup:
         context.close()
