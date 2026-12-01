@@ -57,6 +57,11 @@ public final class GeneratedSerdeWholeFloatsUtil {
     public static final int BIG_DECIMAL = 1 << 10;
 
     /**
+     * Every scalar type, for a generated serializer that does not say which ones it writes itself.
+     */
+    public static final int EVERY_SCALAR = (BIG_DECIMAL << 1) - 1;
+
+    /**
      * Every whole number of this magnitude or less is a {@code double}. It is {@code Number.MAX_SAFE_INTEGER + 1}
      * of JavaScript.
      */
