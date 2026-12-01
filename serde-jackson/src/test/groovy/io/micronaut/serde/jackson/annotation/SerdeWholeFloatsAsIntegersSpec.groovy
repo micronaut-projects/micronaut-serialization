@@ -509,7 +509,7 @@ record Test(String name, double value, Double boxed, float single, Float boxedSi
         generated.count('GeneratedSerdeWholeFloatsUtil.encodeFloat(encoder, ') == 2
         generated.count('encoder.encodeDouble(') == 2
         generated.count('encoder.encodeFloat(') == 2
-        generated.contains('GeneratedSerdeFallbackUtil.withWholeFloatsRuntimeObjectFallback(this, context, type, this.wholeFloats)')
+        generated.contains('GeneratedSerdeFallbackUtil.withWholeFloatsRuntimeObjectFallback(this, context, type, this.wholeFloats, this.wholeFloats)')
 
         cleanup:
         context.close()
@@ -667,11 +667,71 @@ class TextSerializer implements Serializer<$type> {
         writtenByBoth('test.Test', source, configuration, bean) == [json, json]
 
         where:
-        type     | primitive | number | typeAnnotation | configuration | where
-        'Double' | 'double'  | 900d   | ''             | ON            | 'the feature is on by configuration'
-        'Double' | 'double'  | 900d   | WITH_FEATURE   | [:]           | 'the bean enables the feature'
-        'Float'  | 'float'   | 900f   | ''             | ON            | 'the feature is on by configuration'
-        'Float'  | 'float'   | 900f   | WITH_FEATURE   | [:]           | 'the bean enables the feature'
+        type     | primitive | number | typeAnnotation  | configuration | where
+        'Double' | 'double'  | 900d   | ''              | ON            | 'the feature is on by configuration'
+        'Double' | 'double'  | 900d   | WITH_FEATURE    | [:]           | 'the bean enables the feature'
+        'Double' | 'double'  | 900d   | WITHOUT_FEATURE | ON            | 'the bean disables the feature that is on by configuration'
+        'Double' | 'double'  | 900d   | WITHOUT_FEATURE | [:]           | 'the bean disables the feature'
+        'Float'  | 'float'   | 900f   | ''              | ON            | 'the feature is on by configuration'
+        'Float'  | 'float'   | 900f   | WITH_FEATURE    | [:]           | 'the bean enables the feature'
+        'Float'  | 'float'   | 900f   | WITHOUT_FEATURE | ON            | 'the bean disables the feature that is on by configuration'
+        'Float'  | 'float'   | 900f   | WITHOUT_FEATURE | [:]           | 'the bean disables the feature'
+    }
+
+    @Unroll
+    void "a bean that writes only #written is not affected by the serializers registered for #registered"() {
+        given: 'two serializers of the other floating-point type, neither of which is primary'
+        String source = """
+package test;
+$IMPORTS
+import io.micronaut.core.type.Argument;
+import io.micronaut.serde.Encoder;
+import io.micronaut.serde.Serializer;
+import jakarta.inject.Singleton;
+import java.io.IOException;
+
+@Serdeable
+$typeAnnotation
+record Test(String name, $written value) {
+}
+
+@Singleton
+class FirstSerializer implements Serializer<$registered> {
+    @Override
+    public void serialize(Encoder encoder, EncoderContext context, Argument<? extends $registered> type, $registered value) throws IOException {
+        encoder.encodeString("first " + value);
+    }
+}
+
+@Singleton
+class SecondSerializer implements Serializer<$registered> {
+    @Override
+    public void serialize(Encoder encoder, EncoderContext context, Argument<? extends $registered> type, $registered value) throws IOException {
+        encoder.encodeString("second " + value);
+    }
+}
+"""
+        Closure<Object> bean = { ApplicationContext ctx -> newInstance(ctx, 'test.Test', ['a', number] as Object[]) }
+
+        when:
+        def context = buildContext('test.Test', source, true, configuration)
+
+        then: 'the generated serializer writes the bean, without resolving a serializer of the other type'
+        specificSerializer(context, 'test.Test').class.name == 'test.SerdeTestSerializer'
+        writeJson(jsonMapper, bean(context)) == '{"name":"a","value":900}'
+
+        and: 'as the runtime serializers do'
+        writtenByBoth('test.Test', source, configuration, bean) == ['{"name":"a","value":900}', '{"name":"a","value":900}']
+
+        cleanup:
+        context.close()
+
+        where:
+        written  | registered | number | typeAnnotation | configuration
+        'double' | 'Float'    | 900d   | ''             | ON
+        'double' | 'Float'    | 900d   | WITH_FEATURE   | [:]
+        'float'  | 'Double'   | 900f   | ''             | ON
+        'Float'  | 'Double'   | 900f   | WITH_FEATURE   | [:]
     }
 
     void "a serializer of a floating-point type that the application registered leaves a bean without such a property to its generated serializer"() {

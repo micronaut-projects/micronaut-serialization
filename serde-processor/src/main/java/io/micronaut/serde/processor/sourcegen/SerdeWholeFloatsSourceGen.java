@@ -140,13 +140,23 @@ public final class SerdeWholeFloatsSourceGen {
      * writes without a property serializer
      */
     public static boolean isFloatingPoint(ClassElement type) {
-        if (type.isArray()) {
-            return false;
-        }
-        return switch (type.getName()) {
-            case "double", "java.lang.Double", "float", "java.lang.Float" -> true;
-            default -> false;
-        };
+        return isDouble(type) || isFloat(type);
+    }
+
+    /**
+     * @param type The type of a property
+     * @return Whether the property is a {@code double}, primitive or boxed
+     */
+    public static boolean isDouble(ClassElement type) {
+        return !type.isArray() && (type.getName().equals("double") || type.getName().equals("java.lang.Double"));
+    }
+
+    /**
+     * @param type The type of a property
+     * @return Whether the property is a {@code float}, primitive or boxed
+     */
+    public static boolean isFloat(ClassElement type) {
+        return !type.isArray() && (type.getName().equals("float") || type.getName().equals("java.lang.Float"));
     }
 
     /**
@@ -172,19 +182,21 @@ public final class SerdeWholeFloatsSourceGen {
     }
 
     /**
-     * Whether the serializer writes whole values of a property as integers itself, for the runtime fallback: it
-     * steps aside when the application registered a serializer of a floating-point type.
+     * Whether the serializer registered for a floating-point type has to be the built-in one for the generated
+     * serializer to write the bean, for the runtime fallback. It has to where the runtime serializer wrote the bean
+     * before the generated serializers knew the feature: for a type that sets the feature, either way, and for any
+     * other type while the feature is on in its context.
      *
-     * @param mode                    The mode of the bean
-     * @param aThis                   The serializer instance
-     * @param floatingPointProperties Whether the serializer writes a {@code double} or {@code float} property itself
+     * @param mode       The mode of the bean
+     * @param aThis      The serializer instance
+     * @param properties Whether the serializer writes a property of the floating-point type itself
      * @return The generated expression
      */
-    public static ExpressionDef writesWholeFloats(Mode mode, VariableDef.This aThis, boolean floatingPointProperties) {
-        if (!floatingPointProperties || mode == Mode.NEVER) {
+    public static ExpressionDef checksSerializer(Mode mode, VariableDef.This aThis, boolean properties) {
+        if (!properties) {
             return ExpressionDef.falseValue();
         }
-        return mode == Mode.ALWAYS ? ExpressionDef.trueValue() : aThis.field(WHOLE_FLOATS_FIELD, TypeDef.Primitive.BOOLEAN);
+        return mode == Mode.CONTEXT ? aThis.field(WHOLE_FLOATS_FIELD, TypeDef.Primitive.BOOLEAN) : ExpressionDef.trueValue();
     }
 
     /**
@@ -220,8 +232,7 @@ public final class SerdeWholeFloatsSourceGen {
         if (mode == Mode.NEVER) {
             return asItIs;
         }
-        boolean single = type.getName().equals("float") || type.getName().equals("java.lang.Float");
-        StatementDef whole = UTIL_TYPE.invokeStatic(single ? ENCODE_FLOAT_METHOD : ENCODE_DOUBLE_METHOD, encoder, value);
+        StatementDef whole = UTIL_TYPE.invokeStatic(isFloat(type) ? ENCODE_FLOAT_METHOD : ENCODE_DOUBLE_METHOD, encoder, value);
         if (mode == Mode.ALWAYS) {
             return whole;
         }

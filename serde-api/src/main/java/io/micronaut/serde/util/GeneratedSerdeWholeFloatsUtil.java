@@ -61,20 +61,27 @@ public final class GeneratedSerdeWholeFloatsUtil {
     }
 
     /**
-     * Whether the serializers the context resolves for {@code double} and {@code float} are the built-in ones, see
-     * {@link BuiltInFloatingPointSerializer}. A generated serializer that would write whole values as integers
-     * decides this once, when it is specialized, and leaves the bean to the runtime serializer otherwise, which
-     * writes each property with the serializer the application registered.
+     * Whether the serializers the context resolves for the floating-point types a generated serializer writes
+     * itself are the built-in ones, see {@link BuiltInFloatingPointSerializer}. A generated serializer decides this
+     * once, when it is specialized, and leaves the bean to the runtime serializer otherwise, which writes each
+     * property with the serializer the application registered. Only the types asked for are resolved: a bean
+     * that writes no {@code float} is not affected by how a serializer of {@code float} is registered.
      *
      * @param context The encoder context
-     * @return Whether the serializers of the floating-point types are built in
+     * @param doubles Whether to resolve the serializer of {@code double}
+     * @param floats  Whether to resolve the serializer of {@code float}
+     * @return Whether the serializers resolved are built in
      * @throws SerdeException If a serializer cannot be resolved
      */
-    public static boolean hasBuiltInSerializers(Serializer.EncoderContext context) throws SerdeException {
-        return context.findSerializer(Argument.DOUBLE) instanceof BuiltInFloatingPointSerializer
-            && context.findSerializer(BOXED_DOUBLE) instanceof BuiltInFloatingPointSerializer
-            && context.findSerializer(Argument.FLOAT) instanceof BuiltInFloatingPointSerializer
-            && context.findSerializer(BOXED_FLOAT) instanceof BuiltInFloatingPointSerializer;
+    public static boolean hasBuiltInSerializers(Serializer.EncoderContext context, boolean doubles, boolean floats) throws SerdeException {
+        if (doubles && !(isBuiltIn(context, Argument.DOUBLE) && isBuiltIn(context, BOXED_DOUBLE))) {
+            return false;
+        }
+        return !floats || isBuiltIn(context, Argument.FLOAT) && isBuiltIn(context, BOXED_FLOAT);
+    }
+
+    private static boolean isBuiltIn(Serializer.EncoderContext context, Argument<?> type) throws SerdeException {
+        return context.findSerializer(type) instanceof BuiltInFloatingPointSerializer;
     }
 
     /**
