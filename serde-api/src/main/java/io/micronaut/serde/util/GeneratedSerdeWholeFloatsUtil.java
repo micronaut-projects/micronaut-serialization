@@ -17,9 +17,11 @@ package io.micronaut.serde.util;
 
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.annotation.UsedByGeneratedCode;
+import io.micronaut.core.type.Argument;
 import io.micronaut.serde.Encoder;
 import io.micronaut.serde.Serializer;
 import io.micronaut.serde.config.SerializationConfiguration;
+import io.micronaut.serde.exceptions.SerdeException;
 
 import java.io.IOException;
 import java.util.Set;
@@ -44,6 +46,9 @@ public final class GeneratedSerdeWholeFloatsUtil {
     private static final Set<SerializationConfiguration.Feature> FEATURE =
         Set.of(SerializationConfiguration.Feature.WRITE_WHOLE_FLOATS_AS_INTEGERS);
 
+    private static final Argument<Double> BOXED_DOUBLE = Argument.of(Double.class);
+    private static final Argument<Float> BOXED_FLOAT = Argument.of(Float.class);
+
     private GeneratedSerdeWholeFloatsUtil() {
     }
 
@@ -53,6 +58,23 @@ public final class GeneratedSerdeWholeFloatsUtil {
      */
     public static boolean enabled(Serializer.EncoderContext context) {
         return context.getFeatures().contains(SerializationConfiguration.Feature.WRITE_WHOLE_FLOATS_AS_INTEGERS);
+    }
+
+    /**
+     * Whether the serializers the context resolves for {@code double} and {@code float} are the built-in ones, see
+     * {@link BuiltInFloatingPointSerializer}. A generated serializer that would write whole values as integers
+     * decides this once, when it is specialized, and leaves the bean to the runtime serializer otherwise, which
+     * writes each property with the serializer the application registered.
+     *
+     * @param context The encoder context
+     * @return Whether the serializers of the floating-point types are built in
+     * @throws SerdeException If a serializer cannot be resolved
+     */
+    public static boolean hasBuiltInSerializers(Serializer.EncoderContext context) throws SerdeException {
+        return context.findSerializer(Argument.DOUBLE) instanceof BuiltInFloatingPointSerializer
+            && context.findSerializer(BOXED_DOUBLE) instanceof BuiltInFloatingPointSerializer
+            && context.findSerializer(Argument.FLOAT) instanceof BuiltInFloatingPointSerializer
+            && context.findSerializer(BOXED_FLOAT) instanceof BuiltInFloatingPointSerializer;
     }
 
     /**

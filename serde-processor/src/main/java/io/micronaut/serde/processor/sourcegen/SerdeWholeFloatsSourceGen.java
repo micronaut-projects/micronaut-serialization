@@ -172,6 +172,22 @@ public final class SerdeWholeFloatsSourceGen {
     }
 
     /**
+     * Whether the serializer writes whole values of a property as integers itself, for the runtime fallback: it
+     * steps aside when the application registered a serializer of a floating-point type.
+     *
+     * @param mode                    The mode of the bean
+     * @param aThis                   The serializer instance
+     * @param floatingPointProperties Whether the serializer writes a {@code double} or {@code float} property itself
+     * @return The generated expression
+     */
+    public static ExpressionDef writesWholeFloats(Mode mode, VariableDef.This aThis, boolean floatingPointProperties) {
+        if (!floatingPointProperties || mode == Mode.NEVER) {
+            return ExpressionDef.falseValue();
+        }
+        return mode == Mode.ALWAYS ? ExpressionDef.trueValue() : aThis.field(WHOLE_FLOATS_FIELD, TypeDef.Primitive.BOOLEAN);
+    }
+
+    /**
      * The context that a bean which sets the feature creates the serializers of its properties with, so that the
      * values it holds are written as the bean is.
      *

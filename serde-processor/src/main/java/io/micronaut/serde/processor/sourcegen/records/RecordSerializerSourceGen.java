@@ -112,7 +112,8 @@ public final class RecordSerializerSourceGen {
         "withWholeFloatsRuntimeObjectFallback",
         Serializer.class,
         Serializer.EncoderContext.class,
-        Argument.class
+        Argument.class,
+        boolean.class
     );
     private static final Method KEYS_CREATE_METHOD = ReflectionUtils.getRequiredMethod(Keys.class, "create", String[].class);
     private static final Method KEYS_CREATE_WITH_METADATA_METHOD = ReflectionUtils.getRequiredMethod(Keys.class, "createWithMetadata", KeyDescriptor[].class);
@@ -142,6 +143,7 @@ public final class RecordSerializerSourceGen {
     );
 
     private SerdeWholeFloatsSourceGen.Mode wholeFloats = SerdeWholeFloatsSourceGen.Mode.CONTEXT;
+    private boolean floatingPointProperties;
 
     public ClassDef generate(ClassElement element, RecordSerdeShape recordSerdeShape) {
         wholeFloats = SerdeWholeFloatsSourceGen.mode(element.getAnnotationMetadata());
@@ -208,8 +210,8 @@ public final class RecordSerializerSourceGen {
         }
         // Whether whole floats are written as integers is resolved once per serializer as well, and only when
         // the type does not decide it and has a property that the serializer writes itself
-        boolean wholeFloatsAware = wholeFloats == SerdeWholeFloatsSourceGen.Mode.CONTEXT
-            && recordSerdeShape.components().stream().anyMatch(item -> SerdeWholeFloatsSourceGen.isFloatingPoint(item.type()));
+        floatingPointProperties = recordSerdeShape.components().stream().anyMatch(item -> SerdeWholeFloatsSourceGen.isFloatingPoint(item.type()));
+        boolean wholeFloatsAware = wholeFloats == SerdeWholeFloatsSourceGen.Mode.CONTEXT && floatingPointProperties;
         if (wholeFloatsAware) {
             fields.add(SerdeWholeFloatsSourceGen.field());
         }
@@ -288,7 +290,13 @@ public final class RecordSerializerSourceGen {
                 ExpressionDef serializerExpression;
                 if (isSelfReferentialComponent(element, recordSerdeShape, componentName)) {
                     serializerExpression = ClassTypeDef.of(GeneratedSerdeFallbackUtil.class)
-                        .invokeStatic(WITH_RUNTIME_FALLBACK_SERIALIZER_METHOD, aThis, propertyContext, argumentExpression);
+                        .invokeStatic(
+                            WITH_RUNTIME_FALLBACK_SERIALIZER_METHOD,
+                            aThis,
+                            propertyContext,
+                            argumentExpression,
+                            SerdeWholeFloatsSourceGen.writesWholeFloats(wholeFloats, aThis, floatingPointProperties)
+                        );
                 } else if (isIndirectlyRecursiveComponent(recursion, recordSerdeShape, componentName)) {
                     serializerExpression = ClassTypeDef.of(GeneratedSerdeLazyUtil.class).invokeStatic(LAZY_SERIALIZER_METHOD, propertyContext, argumentExpression);
                 } else {
@@ -319,7 +327,8 @@ public final class RecordSerializerSourceGen {
                         WITH_RUNTIME_FALLBACK_SERIALIZER_METHOD,
                         aThis,
                         context,
-                        type
+                        type,
+                        SerdeWholeFloatsSourceGen.writesWholeFloats(wholeFloats, aThis, floatingPointProperties)
                     )
                     .cast(TypeDef.parameterized(Serializer.class, recordTypeDef))
                     .returning();

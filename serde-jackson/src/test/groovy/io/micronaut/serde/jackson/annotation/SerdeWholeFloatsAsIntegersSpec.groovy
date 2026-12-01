@@ -501,7 +501,7 @@ record Test(String name, double value, Double boxed, float single, Float boxedSi
         generated.count('GeneratedSerdeWholeFloatsUtil.encodeFloat(encoder, ') == 2
         generated.count('encoder.encodeDouble(') == 2
         generated.count('encoder.encodeFloat(') == 2
-        generated.contains('GeneratedSerdeFallbackUtil.withWholeFloatsRuntimeObjectFallback(this, context, type)')
+        generated.contains('GeneratedSerdeFallbackUtil.withWholeFloatsRuntimeObjectFallback(this, context, type, this.wholeFloats)')
 
         cleanup:
         context.close()
@@ -621,6 +621,84 @@ class Held {
         'the feature is on by configuration'   | ''              | ON            | '900'
         'the class enables the feature'        | WITH_FEATURE    | [:]           | '900'
         'the class disables the feature'       | WITHOUT_FEATURE | ON            | '900.0'
+    }
+
+    @Unroll
+    void "a serializer of #type that the application registered writes the property when #where"() {
+        given: 'a serializer of the application that the registry selects for the floating-point type'
+        String source = """
+package test;
+$IMPORTS
+import io.micronaut.context.annotation.Primary;
+import io.micronaut.core.type.Argument;
+import io.micronaut.serde.Encoder;
+import io.micronaut.serde.Serializer;
+import jakarta.inject.Singleton;
+import java.io.IOException;
+
+@Serdeable
+$typeAnnotation
+record Test(String name, $primitive value, $type boxed, int count) {
+}
+
+@Singleton
+@Primary
+class TextSerializer implements Serializer<$type> {
+    @Override
+    public void serialize(Encoder encoder, EncoderContext context, Argument<? extends $type> type, $type value) throws IOException {
+        encoder.encodeString("text " + value);
+    }
+}
+"""
+        Closure<Object> bean = { ApplicationContext context ->
+            newInstance(context, 'test.Test', ['a', number, number, 900] as Object[])
+        }
+        String json = '{"name":"a","value":"text 900.0","boxed":"text 900.0","count":900}'
+
+        expect: 'the same with the generated serializers on and off'
+        writtenByBoth('test.Test', source, configuration, bean) == [json, json]
+
+        where:
+        type     | primitive | number | typeAnnotation | configuration | where
+        'Double' | 'double'  | 900d   | ''             | ON            | 'the feature is on by configuration'
+        'Double' | 'double'  | 900d   | WITH_FEATURE   | [:]           | 'the bean enables the feature'
+        'Float'  | 'float'   | 900f   | ''             | ON            | 'the feature is on by configuration'
+        'Float'  | 'float'   | 900f   | WITH_FEATURE   | [:]           | 'the bean enables the feature'
+    }
+
+    void "a serializer of a floating-point type that the application registered leaves a bean without such a property to its generated serializer"() {
+        given:
+        def context = buildContext('test.Test', """
+package test;
+$IMPORTS
+import io.micronaut.context.annotation.Primary;
+import io.micronaut.core.type.Argument;
+import io.micronaut.serde.Encoder;
+import io.micronaut.serde.Serializer;
+import jakarta.inject.Singleton;
+import java.io.IOException;
+
+@Serdeable
+record Test(String name, int count, List<Double> list) {
+}
+
+@Singleton
+@Primary
+class TextSerializer implements Serializer<Double> {
+    @Override
+    public void serialize(Encoder encoder, EncoderContext context, Argument<? extends Double> type, Double value) throws IOException {
+        encoder.encodeString("text " + value);
+    }
+}
+""", true, ON)
+
+        expect:
+        specificSerializer(context, 'test.Test').class.name == 'test.SerdeTestSerializer'
+        writeJson(jsonMapper, newInstance(context, 'test.Test', ['a', 900, [900d]] as Object[])) ==
+            '{"name":"a","count":900,"list":["text 900.0"]}'
+
+        cleanup:
+        context.close()
     }
 
     @Unroll
