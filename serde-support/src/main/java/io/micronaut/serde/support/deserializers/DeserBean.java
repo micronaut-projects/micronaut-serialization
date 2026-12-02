@@ -1234,6 +1234,7 @@ final class DeserBean<T> {
          * decode-and-set a plain scalar property with one branch instead of re-deriving the
          * same decision from five flags on every property of every object.
          */
+        private boolean directStringSet;
         private boolean directNullableSet;
         private boolean directPrimitiveKeepDefault;
 
@@ -1451,11 +1452,26 @@ final class DeserBean<T> {
                 && !merge
                 && !explicitlyRequired;
             directNullableSet = plain && !primitive && !rejectsNullValue;
+            directStringSet = directNullableSet && decoderValueKind == DecoderValueKind.STRING_CODE;
             directPrimitiveKeepDefault = plain && primitive && !failOnNullForPrimitives && !rejectsNullValue;
         }
 
-        @SuppressWarnings("NullAway")
+        @SuppressWarnings({"NullAway", "unchecked"})
         void deserializeAndSetSimplePropertyValue(Decoder objectDecoder, Deserializer.DecoderContext decoderContext, B beanInstance) throws IOException {
+            if (directStringSet) {
+                P value;
+                try {
+                    value = (P) objectDecoder.decodeStringNullable();
+                } catch (Exception e) {
+                    throw convertException(e, false);
+                }
+                try {
+                    beanProperty.setUnsafe(beanInstance, value);
+                } catch (Exception e) {
+                    throw convertException(e, true); // Only convert exceptions from `setUnsafe`
+                }
+                return;
+            }
             if (directNullableSet) {
                 P value;
                 try {
@@ -1464,21 +1480,14 @@ final class DeserBean<T> {
                     throw convertException(e, false);
                 }
                 try {
-                    setPropertyValue(beanInstance, value);
+                    beanProperty.setUnsafe(beanInstance, value);
                 } catch (Exception e) {
                     throw convertException(e, true); // Only convert exceptions from `setUnsafe`
                 }
                 return;
             }
             if (directPrimitiveKeepDefault) {
-                try {
-                    P value = deserializeDirectNullableValue(objectDecoder);
-                    if (value != null) {
-                        setPropertyValue(beanInstance, value);
-                    }
-                } catch (Exception e) {
-                    throw convertException(e, true); // Only convert exceptions from `setUnsafe`
-                }
+                deserializeAndSetDirectPrimitiveKeepDefault(objectDecoder, beanInstance);
                 return;
             }
             if (!rejectsNullValue || decoderValueKind == DecoderValueKind.NONE_CODE) {
@@ -1798,6 +1807,65 @@ final class DeserBean<T> {
                     }
                 }
                 default -> throw new IllegalStateException("Unsupported primitive decoder value kind: " + decoderValueKind);
+            }
+        }
+
+        @SuppressWarnings("NullAway")
+        private void deserializeAndSetDirectPrimitiveKeepDefault(Decoder objectDecoder, B beanInstance) throws IOException {
+            try {
+                switch (decoderValueKind) {
+                    case DecoderValueKind.INT_CODE -> {
+                        Integer value = objectDecoder.decodeIntNullable();
+                        if (value != null) {
+                            beanProperty.setIntUnsafe(beanInstance, value);
+                        }
+                    }
+                    case DecoderValueKind.LONG_CODE -> {
+                        Long value = objectDecoder.decodeLongNullable();
+                        if (value != null) {
+                            beanProperty.setLongUnsafe(beanInstance, value);
+                        }
+                    }
+                    case DecoderValueKind.BOOLEAN_CODE -> {
+                        Boolean value = objectDecoder.decodeBooleanNullable();
+                        if (value != null) {
+                            beanProperty.setBooleanUnsafe(beanInstance, value);
+                        }
+                    }
+                    case DecoderValueKind.DOUBLE_CODE -> {
+                        Double value = objectDecoder.decodeDoubleNullable();
+                        if (value != null) {
+                            beanProperty.setDoubleUnsafe(beanInstance, value);
+                        }
+                    }
+                    case DecoderValueKind.FLOAT_CODE -> {
+                        Float value = objectDecoder.decodeFloatNullable();
+                        if (value != null) {
+                            beanProperty.setFloatUnsafe(beanInstance, value);
+                        }
+                    }
+                    case DecoderValueKind.BYTE_CODE -> {
+                        Byte value = objectDecoder.decodeByteNullable();
+                        if (value != null) {
+                            beanProperty.setByteUnsafe(beanInstance, value);
+                        }
+                    }
+                    case DecoderValueKind.SHORT_CODE -> {
+                        Short value = objectDecoder.decodeShortNullable();
+                        if (value != null) {
+                            beanProperty.setShortUnsafe(beanInstance, value);
+                        }
+                    }
+                    case DecoderValueKind.CHAR_CODE -> {
+                        Character value = objectDecoder.decodeCharNullable();
+                        if (value != null) {
+                            beanProperty.setCharUnsafe(beanInstance, value);
+                        }
+                    }
+                    default -> throw new IllegalStateException("Unsupported primitive decoder value kind: " + decoderValueKind);
+                }
+            } catch (Exception e) {
+                throw convertException(e, false);
             }
         }
 

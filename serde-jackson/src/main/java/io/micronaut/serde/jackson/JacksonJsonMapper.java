@@ -110,6 +110,9 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
     private final JsonFactory jsonFactory;
     private final LimitingStream.RemainingLimits streamLimits;
     private final CoercionPolicy coercionPolicy;
+    private final boolean jsonViewEnabled;
+    private final boolean useDirectJsonEncoder;
+    private final boolean useDirectJsonDecoder;
     @Nullable
     private final Argument<?> specificType;
     @Nullable
@@ -142,6 +145,9 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         this.jsonFactory = buildJsonFactory(jacksonConfiguration);
         this.streamLimits = LimitingStream.limitsFromConfiguration(serdeConfiguration);
         this.coercionPolicy = CoercionPolicy.fromConfiguration(this.decoderContext.getDeserializationConfiguration().orElse(null));
+        this.jsonViewEnabled = serdeConfiguration.isJsonViewEnabled();
+        this.useDirectJsonEncoder = canUseDirectJsonEncoder(jacksonConfiguration);
+        this.useDirectJsonDecoder = canUseDirectJsonDecoder(jacksonConfiguration);
         this.specificType = specificType;
         this.specificDeserializer = specificDeserializer;
         this.specificSerializer = serializer;
@@ -236,6 +242,51 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         return builder.build();
     }
 
+    private static boolean canUseDirectJsonEncoder(SerdeJacksonConfiguration jacksonConfiguration) {
+        if (jacksonConfiguration.isPrettyPrint()) {
+            return false;
+        }
+        for (Map.Entry<TokenStreamFactory.Feature, Boolean> e : jacksonConfiguration.getJsonFactoryFeatures().entrySet()) {
+            if (e.getValue() != e.getKey().enabledByDefault()) {
+                return false;
+            }
+        }
+        for (Map.Entry<JsonWriteFeature, Boolean> e : jacksonConfiguration.getJsonWriteFeatures().entrySet()) {
+            if (e.getValue() != e.getKey().enabledByDefault()) {
+                return false;
+            }
+        }
+        for (Map.Entry<StreamWriteFeature, Boolean> e : jacksonConfiguration.getStreamWriteFeatures().entrySet()) {
+            if (e.getValue() != e.getKey().enabledByDefault()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean canUseDirectJsonDecoder(SerdeJacksonConfiguration jacksonConfiguration) {
+        for (Map.Entry<TokenStreamFactory.Feature, Boolean> e : jacksonConfiguration.getJsonFactoryFeatures().entrySet()) {
+            if (e.getValue() != e.getKey().enabledByDefault()) {
+                return false;
+            }
+        }
+        for (Map.Entry<JsonReadFeature, Boolean> e : jacksonConfiguration.getJsonReadFeatures().entrySet()) {
+            if (e.getValue() != e.getKey().enabledByDefault()) {
+                return false;
+            }
+        }
+        for (Map.Entry<StreamReadFeature, Boolean> e : jacksonConfiguration.getStreamReadFeatures().entrySet()) {
+            if (e.getValue() != e.getKey().enabledByDefault()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private @Nullable Class<?> resolveView(Argument<?> argument) {
+        return jsonViewEnabled ? JsonViewUtil.extractView(serdeConfiguration, argument, view) : view;
+    }
+
     @SuppressWarnings({"unchecked", "rawtypes"})
     private void writeValue0(JsonGenerator gen, Object value) throws IOException {
         writeValue0(gen, value, (Class) value.getClass());
@@ -248,7 +299,7 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
 
     private <T> void writeValue(JsonGenerator gen, T value, Argument<T> argument) throws IOException {
         // A context lives for one document: managed references and object identities do not leak between documents
-        try (var context = registry.newEncoderContext(JsonViewUtil.extractView(serdeConfiguration, argument, view))) {
+        try (var context = registry.newEncoderContext(resolveView(argument))) {
             Serializer<? super T> serializer;
             if (isSpecificType(argument)) {
                 serializer = (Serializer<? super T>) Objects.requireNonNull(specificSerializer);
@@ -260,6 +311,19 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         }
     }
 
+    private <T> void writeValueDirect(Utf8JsonByteEncoder encoder, T value, Argument<T> argument) throws IOException {
+        // A context lives for one document: managed references and object identities do not leak between documents
+        try (var context = registry.newEncoderContext(resolveView(argument))) {
+            Serializer<? super T> serializer;
+            if (isSpecificType(argument)) {
+                serializer = (Serializer<? super T>) Objects.requireNonNull(specificSerializer);
+            } else {
+                serializer = context.findSerializer(argument).createSpecific(context, argument);
+            }
+            serializer.serialize(encoder, context, argument, value);
+        }
+    }
+
     private <T> @Nullable T readValue(JsonParser parser, Argument<T> type) throws IOException {
         return readValue0(parser, type);
     }
@@ -267,7 +331,7 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
     @SuppressWarnings({"rawtypes", "unchecked"})
     private <T> @Nullable T readValue0(JsonParser parser, Argument<?> type) throws IOException {
         // A context lives for one document: managed references and object identities do not leak between documents
-        try (var context = registry.newDecoderContext(JsonViewUtil.extractView(serdeConfiguration, type, view))) {
+        try (var context = registry.newDecoderContext(resolveView(type))) {
             Deserializer deserializer;
             if (isSpecificType(type)) {
                 deserializer = Objects.requireNonNull(specificDeserializer);
@@ -315,10 +379,28 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
 
     @Override
     public <T> @Nullable T readValue(byte[] byteArray, Argument<T> type) throws IOException {
+        if (useDirectJsonDecoder && Utf8JsonByteDecoder.isUtf8Compatible(byteArray)) {
+            return readValueDirect(byteArray, type);
+        }
         try (JsonParser parser = jsonFactory.createParser(byteArray)) {
             return readValue(parser, type);
         } catch (StreamReadException pe) {
             throw new JsonSyntaxException(pe);
+        }
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private <T> @Nullable T readValueDirect(byte[] byteArray, Argument<?> type) throws IOException {
+        // A context lives for one document: managed references and object identities do not leak between documents
+        try (var context = registry.newDecoderContext(resolveView(type))) {
+            Deserializer deserializer;
+            if (isSpecificType(type)) {
+                deserializer = Objects.requireNonNull(specificDeserializer);
+            } else {
+                deserializer = context.findDeserializer(type).createSpecific(context, (Argument) type);
+            }
+            final Decoder decoder = Utf8JsonByteDecoder.create(byteArray, streamLimits, coercionPolicy);
+            return (T) deserializer.deserializeNullable(decoder, context, type);
         }
     }
 
@@ -332,7 +414,16 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
     }
 
     @Override
+    @SuppressWarnings({"unchecked", "rawtypes"})
     public void writeValue(OutputStream outputStream, @Nullable Object object) throws IOException {
+        if (useDirectJsonEncoder) {
+            if (object == null) {
+                outputStream.write(Utf8JsonByteEncoder.NULL_BYTES);
+                return;
+            }
+            writeValueDirectToStream(outputStream, (Argument) Argument.of(object.getClass()), object);
+            return;
+        }
         try (JsonGenerator generator = createGenerator(outputStream)) {
             if (object == null) {
                 generator.writeNull();
@@ -344,6 +435,14 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
 
     @Override
     public <T> void writeValue(OutputStream outputStream, Argument<T> type, @Nullable T object) throws IOException {
+        if (useDirectJsonEncoder) {
+            if (object == null) {
+                outputStream.write(Utf8JsonByteEncoder.NULL_BYTES);
+                return;
+            }
+            writeValueDirectToStream(outputStream, type, object);
+            return;
+        }
         try (JsonGenerator generator = createGenerator(outputStream)) {
             if (object == null) {
                 generator.writeNull();
@@ -353,8 +452,33 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         }
     }
 
+    private <T> void writeValueDirectToStream(OutputStream outputStream, Argument<T> type, T object) throws IOException {
+        BufferRecycler bufferRecycler = jsonFactory._getBufferRecycler();
+        byte[] initialBlock = bufferRecycler.allocByteBuffer(BufferRecycler.BYTE_WRITE_CONCAT_BUFFER, outputSizeHint);
+        byte[] releaseBlock = initialBlock;
+        try {
+            Utf8JsonByteEncoder encoder = new Utf8JsonByteEncoder(initialBlock, outputStream, streamLimits);
+            writeValueDirect(encoder, object, type);
+            encoder.flushToOutputStream();
+            byte[] finalBlock = encoder.buffer();
+            if (finalBlock.length <= MAX_OUTPUT_SIZE_HINT) {
+                releaseBlock = finalBlock;
+            }
+        } finally {
+            bufferRecycler.releaseByteBuffer(BufferRecycler.BYTE_WRITE_CONCAT_BUFFER, releaseBlock);
+            bufferRecycler.releaseToPool();
+        }
+    }
+
     @Override
+    @SuppressWarnings({"unchecked", "rawtypes"})
     public byte[] writeValueAsBytes(@Nullable Object object) throws IOException {
+        if (useDirectJsonEncoder) {
+            if (object == null) {
+                return Utf8JsonByteEncoder.NULL_BYTES.clone();
+            }
+            return writeValueAsBytesDirect((Argument) Argument.of(object.getClass()), object);
+        }
         BufferRecycler bufferRecycler = jsonFactory._getBufferRecycler();
         byte[] firstBlock = bufferRecycler.allocByteBuffer(BufferRecycler.BYTE_WRITE_CONCAT_BUFFER, outputSizeHint);
         try {
@@ -375,6 +499,12 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
 
     @Override
     public <T> byte[] writeValueAsBytes(Argument<T> type, @Nullable T object) throws IOException {
+        if (useDirectJsonEncoder) {
+            if (object == null) {
+                return Utf8JsonByteEncoder.NULL_BYTES.clone();
+            }
+            return writeValueAsBytesDirect(type, object);
+        }
         BufferRecycler bufferRecycler = jsonFactory._getBufferRecycler();
         byte[] firstBlock = bufferRecycler.allocByteBuffer(BufferRecycler.BYTE_WRITE_CONCAT_BUFFER, outputSizeHint);
         try {
@@ -389,6 +519,28 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
             return toByteArrayUpdatingSizeHint(bb, firstBlock);
         } finally {
             bufferRecycler.releaseByteBuffer(BufferRecycler.BYTE_WRITE_CONCAT_BUFFER, firstBlock);
+            bufferRecycler.releaseToPool();
+        }
+    }
+
+    private <T> byte[] writeValueAsBytesDirect(Argument<T> type, T object) throws IOException {
+        BufferRecycler bufferRecycler = jsonFactory._getBufferRecycler();
+        byte[] initialBlock = bufferRecycler.allocByteBuffer(BufferRecycler.BYTE_WRITE_CONCAT_BUFFER, outputSizeHint);
+        byte[] releaseBlock = initialBlock;
+        try {
+            Utf8JsonByteEncoder encoder = new Utf8JsonByteEncoder(initialBlock, streamLimits);
+            writeValueDirect(encoder, object, type);
+            byte[] result = encoder.toByteArray();
+            byte[] finalBlock = encoder.buffer();
+            if (result.length > initialBlock.length) {
+                outputSizeHint = Math.min(result.length + (result.length >> 1), MAX_OUTPUT_SIZE_HINT);
+            }
+            if (finalBlock.length <= MAX_OUTPUT_SIZE_HINT) {
+                releaseBlock = finalBlock;
+            }
+            return result;
+        } finally {
+            bufferRecycler.releaseByteBuffer(BufferRecycler.BYTE_WRITE_CONCAT_BUFFER, releaseBlock);
             bufferRecycler.releaseToPool();
         }
     }
@@ -485,11 +637,38 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         Objects.requireNonNull(valueToUpdate, VALUE_TO_UPDATE_NULL_MSG);
         Objects.requireNonNull(type, TYPE_NULL_MSG);
         Objects.requireNonNull(byteArray, "Byte array cannot be null");
+        if (useDirectJsonDecoder && Utf8JsonByteDecoder.isUtf8Compatible(byteArray)) {
+            return updateValueDirect(byteArray, valueToUpdate, type);
+        }
         try (JsonParser parser = jsonFactory.createParser(byteArray)) {
             return updateValue(parser, valueToUpdate, type);
         } catch (StreamReadException pe) {
             throw new JsonSyntaxException(pe);
         }
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private <T> T updateValueDirect(byte[] byteArray, T value, Argument<T> type) throws IOException {
+        try (var context = registry.newDecoderContext(resolveView(type))) {
+            Deserializer<T> deserializer;
+            if (isSpecificType(type)) {
+                deserializer = (Deserializer<T>) Objects.requireNonNull(specificDeserializer);
+            } else {
+                deserializer = (Deserializer<T>) context.findDeserializer(type).createSpecific(context, type);
+            }
+            if (!(deserializer instanceof UpdatingDeserializer<T>)) {
+                deserializer = context.findDeserializer(Argument.OBJECT_ARGUMENT)
+                    .createSpecific(context, (Argument) type);
+            }
+            if (!(deserializer instanceof UpdatingDeserializer<T> updatingDeserializer)) {
+                throw new UnsupportedOperationException("Updating existing value of type [" + type + "] is not supported");
+            }
+            final Decoder decoder = Utf8JsonByteDecoder.create(byteArray, streamLimits, coercionPolicy);
+            if (!decoder.decodeNull()) {
+                updatingDeserializer.deserializeInto(decoder, context, type, value);
+            }
+        }
+        return value;
     }
 
     @Override
@@ -537,7 +716,7 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
     }
 
     private boolean isSpecificType(Argument<?> type) {
-        return type == specificType || type.equalsType(specificType);
+        return specificType != null && (type == specificType || type.equalsType(specificType));
     }
 
     private JsonGenerator createGenerator(OutputStream outputStream) {

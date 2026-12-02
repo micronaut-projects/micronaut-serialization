@@ -1041,7 +1041,7 @@ final class SerBean<T> {
 
     static final class PropSerProperty<B, P> extends SerProperty<B, P> {
 
-        private final UnsafeBeanReadProperty<B, P> beanProperty;
+        final UnsafeBeanReadProperty<B, P> beanProperty;
 
         public PropSerProperty(SerBean<B> bean, String name, String originalName, Argument<P> argument, AnnotationMetadata annotationMetadata, BeanReadProperty<B, P> beanProperty) {
             super(bean, name, originalName, argument, annotationMetadata);

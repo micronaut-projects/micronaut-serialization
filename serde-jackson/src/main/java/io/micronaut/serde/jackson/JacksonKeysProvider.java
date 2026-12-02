@@ -39,6 +39,8 @@ public final class JacksonKeysProvider implements KeysProvider {
 
     static final int PROPERTY_NAME_MATCHER_INDEX = 0;
     static final int SERIALIZABLE_KEYS_INDEX = 1;
+    static final int ENCODED_UTF8_KEYS_INDEX = 2;
+    static final int RAW_KEY_MATCHER_INDEX = 3;
 
     private static final JsonFactory JSON_FACTORY = new JsonFactory();
 
@@ -56,36 +58,48 @@ public final class JacksonKeysProvider implements KeysProvider {
     public Object[] create(List<String> keys, boolean caseInsensitive) {
         List<Named> names = new ArrayList<>(keys.size());
         SerializableString[] serializableKeys = new SerializableString[keys.size()];
+        byte[][] encodedUtf8Keys = new byte[keys.size()][];
         int index = 0;
         for (String key : keys) {
             names.add(Named.fromString(key));
-            serializableKeys[index++] = new SerializedString(key);
+            serializableKeys[index] = new SerializedString(key);
+            encodedUtf8Keys[index] = Utf8JsonByteEncoder.encodeKeyWithCommaAndColon(key);
+            index++;
         }
-        return create(names, serializableKeys, caseInsensitive);
+        return create(names, serializableKeys, encodedUtf8Keys, Utf8JsonKeyMatcher.create(keys, caseInsensitive), caseInsensitive);
     }
 
     @Override
     public Object[] createWithMetadata(List<KeyDescriptor> keys, boolean caseInsensitive) {
         List<Named> names = new ArrayList<>(keys.size());
+        List<String> keyNames = new ArrayList<>(keys.size());
         SerializableString[] serializableKeys = new SerializableString[keys.size()];
+        byte[][] encodedUtf8Keys = new byte[keys.size()][];
         int index = 0;
         for (KeyDescriptor key : keys) {
             String name = key.name();
             names.add(Named.fromString(name));
-            serializableKeys[index++] = new SerializedString(name);
+            keyNames.add(name);
+            serializableKeys[index] = new SerializedString(name);
+            encodedUtf8Keys[index] = Utf8JsonByteEncoder.encodeKeyWithCommaAndColon(name);
+            index++;
         }
-        return create(names, serializableKeys, caseInsensitive);
+        return create(names, serializableKeys, encodedUtf8Keys, Utf8JsonKeyMatcher.create(keyNames, caseInsensitive), caseInsensitive);
     }
 
     private Object[] create(List<Named> names,
                             SerializableString[] serializableKeys,
+                            byte[][] encodedUtf8Keys,
+                            Utf8JsonKeyMatcher rawKeyMatcher,
                             boolean caseInsensitive) {
         PropertyNameMatcher propertyNameMatcher = caseInsensitive
             ? JSON_FACTORY.constructCINameMatcher(names, false, Locale.ROOT)
             : JSON_FACTORY.constructNameMatcher(names, false);
-        Object[] jacksonKeys = new Object[SERIALIZABLE_KEYS_INDEX + 1];
+        Object[] jacksonKeys = new Object[RAW_KEY_MATCHER_INDEX + 1];
         jacksonKeys[PROPERTY_NAME_MATCHER_INDEX] = propertyNameMatcher;
         jacksonKeys[SERIALIZABLE_KEYS_INDEX] = serializableKeys;
+        jacksonKeys[ENCODED_UTF8_KEYS_INDEX] = encodedUtf8Keys;
+        jacksonKeys[RAW_KEY_MATCHER_INDEX] = rawKeyMatcher;
         return jacksonKeys;
     }
 }
