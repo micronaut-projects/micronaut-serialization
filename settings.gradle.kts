@@ -95,28 +95,3 @@ configure<io.micronaut.build.MicronautBuildSettingsExtension> {
     importMicronautCatalog("micronaut-oracle-cloud")
     importMicronautCatalog("micronaut-validation")
 }
-
-// Micronaut core 5.3.0-SNAPSHOT, which carries the development-mode API, comes from the Central snapshots
-// repository; only io.micronaut snapshots are resolved from it. Projects declare their own repositories, which
-// replace the settings ones, so it is added to each project too.
-// Remove once the build moves to a core release.
-fun micronautSnapshotRepositories(repositories: RepositoryHandler) {
-    repositories.maven {
-        url = uri("https://central.sonatype.com/repository/maven-snapshots/")
-        mavenContent {
-            snapshotsOnly()
-        }
-        content {
-            includeGroupByRegex("io\\.micronaut(\\..*)?")
-        }
-    }
-}
-dependencyResolutionManagement {
-    micronautSnapshotRepositories(repositories)
-    repositories {
-        mavenCentral()
-    }
-}
-gradle.beforeProject {
-    micronautSnapshotRepositories(repositories)
-}
