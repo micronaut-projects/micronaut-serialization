@@ -31,6 +31,7 @@ import io.micronaut.serde.exceptions.InvalidFormatException;
 import io.micronaut.serde.exceptions.NullValueSerdeException;
 import io.micronaut.serde.exceptions.SerdeException;
 import io.micronaut.serde.exceptions.path.ReferencePath;
+import io.micronaut.serde.support.deserializers.collect.StringListDecoder;
 import io.micronaut.serde.support.util.JsonNodeDecoder;
 import io.micronaut.serde.util.BinaryCodecUtil;
 import org.jspecify.annotations.Nullable;
@@ -57,7 +58,7 @@ import java.util.Objects;
  * @author Denis Stepanov
  */
 @Internal
-public final class JacksonDecoder extends LimitingStream implements KeysAwareDecoder {
+public final class JacksonDecoder extends LimitingStream implements KeysAwareDecoder, StringListDecoder {
     /**
      * Default value for {@link JsonParser#nextIntValue(int)}. If this value is encountered, we
      * enter the slow parse path.

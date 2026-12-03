@@ -16,11 +16,8 @@
 package io.micronaut.serde;
 
 import io.micronaut.core.annotation.Internal;
-import io.micronaut.core.type.Argument;
-import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
-import java.util.List;
 
 /**
  * Optional decoder capability for matching object keys against a known key set.
@@ -67,16 +64,4 @@ public interface KeysAwareDecoder extends Decoder {
      * @throws IOException If an unrecoverable error occurs
      */
     int decodeKey(Keys keys) throws IOException;
-
-    /**
-     * Optional fast path for decoding a JSON array of nullable strings directly into {@code target}.
-     *
-     * @param target The target list
-     * @param collectionArgument The collection argument for error path reporting
-     * @return {@code true} if handled, {@code false} to fall back to standard array iteration
-     * @throws IOException If an unrecoverable error occurs
-     */
-    default boolean decodeStringListInto(List<@Nullable String> target, Argument<?> collectionArgument) throws IOException {
-        return false;
-    }
 }
