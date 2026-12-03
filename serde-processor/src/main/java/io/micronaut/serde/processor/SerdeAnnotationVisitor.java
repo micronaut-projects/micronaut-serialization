@@ -64,6 +64,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
@@ -84,6 +85,8 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
     private static final String JSON_AUTO_DETECT = "com.fasterxml.jackson.annotation.JsonAutoDetect";
     private static final String JSON_AUTO_DETECT_ANY = "ANY";
     private static final String VISIBILITY = "visibility";
+    private static final String JAXB_DEFAULT_NAME = "##default";
+    private static final String NAMES = "names";
     private static final String JAXB_ANNOTATION_PREFIX = "jakarta.xml.bind.annotation.";
     private static final String JAXB_XML_ROOT_ELEMENT = JAXB_ANNOTATION_PREFIX + "XmlRootElement";
     private static final String JAXB_XML_TYPE = JAXB_ANNOTATION_PREFIX + "XmlType";
@@ -117,6 +120,9 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
     private @Nullable FieldElement jsonKeyField;
     private final Set<MethodElement> readMethods = new HashSet<>(20);
     private final Set<MethodElement> writeMethods = new HashSet<>(20);
+    // The member state of the types imported by the current class, by type name
+    private final Map<String, MemberState> importedMemberStates = new HashMap<>();
+    private boolean currentClassImported;
     private final Set<String> elementVisitedAsSubtype = new HashSet<>(10);
     private final SimpleSerdeShapeAnalyzer sourceGenShapeAnalyzer = new SimpleSerdeShapeAnalyzer();
     private SerdeConfig.SerCreatorMode creatorMode = SerdeConfig.SerCreatorMode.PROPERTIES;
@@ -264,7 +270,8 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
         } else if (methodMetadata.hasDeclaredAnnotation(SerdeConfig.SerAnyGetter.class)) {
             if (this.anyGetterMethod == null) {
                 this.anyGetterMethod = element;
-            } else {
+            } else if (!this.anyGetterMethod.equals(element)) {
+                // two mixins of a type imported twice may annotate the same method
                 throw new ProcessingException(element, "Type already defines a method annotated with JsonAnyGetter: " + anyGetterMethod.getDescription(true));
             }
 
@@ -280,7 +287,8 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
         } else if (methodMetadata.hasDeclaredAnnotation(SerdeConfig.SerAnySetter.class)) {
             if (this.anySetterMethod == null) {
                 this.anySetterMethod = element;
-            } else {
+            } else if (!this.anySetterMethod.equals(element)) {
+                // two mixins of a type imported twice may annotate the same method
                 throw new ProcessingException(element, "Type already defines a method annotated with JsonAnySetter: " + anySetterMethod.getDescription(true));
             }
             if (methodMetadata.hasDeclaredAnnotation(SerdeConfig.SerUnwrapped.class)) {
@@ -403,7 +411,10 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
             if (isBasicType(propertyType)) {
                 throw new ProcessingException(element, "Unwrapped cannot be declared on basic types");
             }
-            final List<String> thatProperties = resolvePropertyNames(context, propertyType, element);
+            // the unwrapped properties appear in the outer object with the prefix and suffix of the unwrapped property
+            final String unwrappedPrefix = element.stringValue(SerdeConfig.SerUnwrapped.class, SerdeConfig.SerUnwrapped.PREFIX).orElse("");
+            final String unwrappedSuffix = element.stringValue(SerdeConfig.SerUnwrapped.class, SerdeConfig.SerUnwrapped.SUFFIX).orElse("");
+            final List<String> thatProperties = unwrappedPropertyNames(context, propertyType, element, unwrappedPrefix, unwrappedSuffix, new HashSet<>());
             final List<String> thisProperties = resolvePropertyNames(context, currentClass(), null);
             String currentUnwrappedName = null;
             if (element instanceof TypedElement te) {
@@ -424,6 +435,37 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
         }
     }
 
+    /**
+     * The JSON names the properties of an unwrapped type appear under in the outer object. A property that is itself
+     * unwrapped does not appear under its own name: its properties do, with the prefixes and suffixes composed.
+     */
+    private List<String> unwrappedPropertyNames(VisitorContext context,
+                                                ClassElement type,
+                                                @Nullable Element annotationSource,
+                                                String prefix,
+                                                String suffix,
+                                                Set<String> visiting) {
+        Map<String, PropertyElement> nestedUnwrapped = new HashMap<>();
+        for (PropertyElement property : type.getBeanProperties()) {
+            if (property.hasAnnotation(SerdeConfig.SerUnwrapped.class)) {
+                nestedUnwrapped.putIfAbsent(resolvePropertyName(property), property);
+            }
+        }
+        List<String> names = new ArrayList<>();
+        for (String name : resolvePropertyNames(context, type, annotationSource)) {
+            PropertyElement nested = nestedUnwrapped.get(name);
+            if (nested == null) {
+                names.add(prefix + name + suffix);
+            } else if (visiting.add(nested.getGenericType().getName())) {
+                names.addAll(unwrappedPropertyNames(context, nested.getGenericType(), nested,
+                    prefix + nested.stringValue(SerdeConfig.SerUnwrapped.class, SerdeConfig.SerUnwrapped.PREFIX).orElse(""),
+                    nested.stringValue(SerdeConfig.SerUnwrapped.class, SerdeConfig.SerUnwrapped.SUFFIX).orElse("") + suffix,
+                    visiting));
+            }
+        }
+        return names;
+    }
+
     private void validateJaxbAnnotations(Element element, VisitorContext context) {
         if (element.hasDeclaredAnnotation("jakarta.xml.bind.annotation.XmlElementRef")
             && element.getAnnotationMetadata().classValue("jakarta.xml.bind.annotation.XmlElementRef", "type")
@@ -437,7 +479,7 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
             }
             if (element instanceof TypedElement typedElement
                 && element.stringValue(JAXB_XML_ELEMENT_WRAPPER, "name")
-                    .filter(name -> "##default".equals(name))
+                    .filter(name -> JAXB_DEFAULT_NAME.equals(name))
                     .isPresent()) {
                 element.annotate(SerdeConfig.class, builder -> builder.member(SerdeConfig.WRAPPER_PROPERTY, resolvePropertyName(typedElement)));
             }
@@ -792,7 +834,7 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
                             String typeName = typeNameVal.getName();
                             if (typeName.equals(subtype.getName())) {
                                 parentSubtype.stringValue("name").ifPresent(allNames::add);
-                                allNames.addAll(Arrays.asList(parentSubtype.stringValues("names")));
+                                allNames.addAll(Arrays.asList(parentSubtype.stringValues(NAMES)));
                                 break;
                             }
                         }
@@ -976,7 +1018,7 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
                 if (name.isPresent()) {
                     return name;
                 }
-                String[] names = parentSubtype.stringValues("names");
+                String[] names = parentSubtype.stringValues(NAMES);
                 if (names.length > 0) {
                     return Optional.of(names[0]);
                 }
@@ -1028,6 +1070,8 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
             element.annotate(Introspected.class, builder ->
                 builder.member("classes", classValues.toArray(new AnnotationClassValue[0]))
             );
+            // the members of the importing class are visited next, they must not see the state of the last import
+            resetForNewClass(element);
         } else if (isSerdeAnnotated(element) || isImport) {
             if (!element.hasStereotype(Serdeable.Serializable.class) &&
                     !element.hasStereotype(Serdeable.Deserializable.class) && !isImport) {
@@ -1095,8 +1139,8 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
             || element.hasAnnotation("com.fasterxml.jackson.annotation.JsonRootName")) {
             return;
         }
-        String rootName = element.stringValue(JAXB_XML_ROOT_ELEMENT, "name").orElse("##default");
-        if ("##default".equals(rootName)) {
+        String rootName = element.stringValue(JAXB_XML_ROOT_ELEMENT, "name").orElse(JAXB_DEFAULT_NAME);
+        if (JAXB_DEFAULT_NAME.equals(rootName)) {
             String simpleName = element.getSimpleName();
             int nestedSeparator = simpleName.lastIndexOf('$');
             if (nestedSeparator >= 0) {
@@ -1214,6 +1258,23 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
         final boolean ignoreOnlyDeserialization = classElement.booleanValue(SerdeConfig.SerIgnored.class, SerdeConfig.SerIgnored.ALLOW_SERIALIZE).orElse(false);
         final boolean ignoreOnlySerialization = classElement.booleanValue(SerdeConfig.SerIgnored.class, SerdeConfig.SerIgnored.ALLOW_DESERIALIZE).orElse(false);
         PropertyNamingStrategy propertyNamingStrategy = getPropertyNamingStrategy(classElement, null);
+        boolean hasExplicitSerializeNaming = classElement.stringValue(SerdeConfig.class, SerdeConfig.SERIALIZE_NAMING).isPresent();
+        boolean hasExplicitDeserializeNaming = classElement.stringValue(SerdeConfig.class, SerdeConfig.DESERIALIZE_NAMING).isPresent();
+        String singleNaming = singleDirectionNaming(classElement, hasExplicitSerializeNaming, hasExplicitDeserializeNaming);
+        if (singleNaming != null) {
+            // The naming of @Serdeable.Serializable or @Serdeable.Deserializable alone names both directions
+            propertyNamingStrategy = getPropertyNamingStrategy(classElement, null, singleNaming, SerdeConfig.RUNTIME_NAMING);
+            hasExplicitSerializeNaming = false;
+            hasExplicitDeserializeNaming = false;
+        }
+        boolean hasDirectionalNaming = hasExplicitSerializeNaming || hasExplicitDeserializeNaming;
+        PropertyNamingStrategy serializeNamingStrategy = hasExplicitSerializeNaming
+            ? getDirectionalNamingStrategy(classElement, propertyNamingStrategy, SerdeConfig.SERIALIZE_NAMING, SerdeConfig.SERIALIZE_RUNTIME_NAMING)
+            : propertyNamingStrategy;
+        PropertyNamingStrategy deserializeNamingStrategy = hasExplicitDeserializeNaming
+            ? getDirectionalNamingStrategy(classElement, propertyNamingStrategy, SerdeConfig.DESERIALIZE_NAMING, SerdeConfig.DESERIALIZE_RUNTIME_NAMING)
+            : propertyNamingStrategy;
+        Map<String, ParameterElement> creatorNames = explicitCreatorNames(classElement);
         processProperties(
             context,
                 beanProperties,
@@ -1222,7 +1283,11 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
                 includeProperties,
                 ignoreOnlyDeserialization,
                 ignoreOnlySerialization,
-                propertyNamingStrategy
+                propertyNamingStrategy,
+                hasDirectionalNaming,
+                serializeNamingStrategy,
+                deserializeNamingStrategy,
+                creatorNames
         );
         if (supportFields) {
             final List<FieldElement> fields = classElement.getEnclosedElements(ElementQuery.ALL_FIELDS.onlyInstance()
@@ -1235,7 +1300,11 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
                     includeProperties,
                     ignoreOnlyDeserialization,
                     ignoreOnlySerialization,
-                    propertyNamingStrategy
+                    propertyNamingStrategy,
+                    hasDirectionalNaming,
+                    serializeNamingStrategy,
+                    deserializeNamingStrategy,
+                    creatorNames
             );
         }
     }
@@ -1280,14 +1349,14 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
             }
             ClassElement referencedType = resolveRefType(property.getGenericType());
             AnnotationValue<?> rootElement = referencedType.getAnnotation(JAXB_XML_ROOT_ELEMENT);
-            String name = elementRef.stringValue("name").filter(value -> !"##default".equals(value))
+            String name = elementRef.stringValue("name").filter(value -> !JAXB_DEFAULT_NAME.equals(value))
                 .orElseGet(() -> rootElement == null ? NameUtils.decapitalize(referencedType.getSimpleName())
-                    : rootElement.stringValue("name").filter(value -> !"##default".equals(value))
+                    : rootElement.stringValue("name").filter(value -> !JAXB_DEFAULT_NAME.equals(value))
                         .orElseGet(() -> NameUtils.decapitalize(referencedType.getSimpleName())));
             AnnotationValue<SerdeConfig.SerSubtyped.SerSubtype> subtype = AnnotationValue
                 .builder(SerdeConfig.SerSubtyped.SerSubtype.class)
                 .member(AnnotationMetadata.VALUE_MEMBER, new AnnotationClassValue<>(referencedType.getName()))
-                .member("names", new String[] {name})
+                .member(NAMES, new String[] {name})
                 .build();
             property.annotate(SerdeConfig.SerUnwrapped.class);
             property.annotate(SerdeConfig.SerSubtyped.class, builder -> builder
@@ -1412,7 +1481,7 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
         for (PropertyElement property : beanProperties) {
             ClassElement type = property.getGenericType();
             if (property.hasAnnotation(JAXB_XML_ELEMENT_WRAPPER)
-                && property.stringValue(JAXB_XML_ELEMENT_WRAPPER, "name").filter("##default"::equals).isPresent()) {
+                && property.stringValue(JAXB_XML_ELEMENT_WRAPPER, "name").filter(JAXB_DEFAULT_NAME::equals).isPresent()) {
                 property.annotate(SerdeConfig.class, builder -> builder.member(SerdeConfig.WRAPPER_PROPERTY, property.getName()));
             } else if ((type.isArray() || type.isAssignable(Collection.class))
                 && !property.hasAnnotation(JAXB_XML_ELEMENT_WRAPPER)
@@ -1484,6 +1553,8 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
                                    ClassElement type,
                                    List<AnnotationClassValue<?>> classValues) {
         classValues.add(new AnnotationClassValue<>(type.getName()));
+        // each imported type is processed independently of the previously imported one
+        resetForImportedClass(type);
         final ClassElement mixinType = value.stringValue("mixin").flatMap(context::getClassElement)
                 .orElse(null);
         if (value.booleanValue("serializable").orElse(true)) {
@@ -1617,6 +1688,7 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
             if (CollectionUtils.isNotEmpty(serdeMethods)) {
                 final MethodElement readMethod = beanProperty.getReadMethod().orElse(null);
                 final MethodElement writeMethod = beanProperty.getWriteMethod().orElse(null);
+                boolean replicated = false;
                 final Iterator<MethodElement> i = serdeMethods.iterator();
                 while (i.hasNext()) {
                     MethodElement serdeMethod = i.next();
@@ -1625,6 +1697,9 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
                             if (argumentsMatch(serdeMethod, readMethod)) {
                                 i.remove();
                                 replicateAnnotations(serdeMethod, readMethod);
+                                // the accessor stays part of its bean property
+                                readMethods.add(readMethod);
+                                replicated = true;
                                 visitMethod(readMethod, context);
                             }
                         }
@@ -1634,10 +1709,16 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
                             if (argumentsMatch(serdeMethod, writeMethod)) {
                                 i.remove();
                                 replicateAnnotations(serdeMethod, writeMethod);
+                                writeMethods.add(writeMethod);
+                                replicated = true;
                                 visitMethod(writeMethod, context);
                             }
                         }
                     }
+                }
+                if (replicated) {
+                    // the bean property is validated with the annotations its accessors received
+                    checkForErrors(beanProperty, context);
                 }
             }
         }
@@ -1691,7 +1772,33 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
 
     @Nullable
     private PropertyNamingStrategy getPropertyNamingStrategy(TypedElement element, @Nullable PropertyNamingStrategy defaultValue) {
-        String namingStrategy = element.stringValue(SerdeConfig.class, SerdeConfig.NAMING)
+        return getPropertyNamingStrategy(element, defaultValue, SerdeConfig.NAMING, SerdeConfig.RUNTIME_NAMING);
+    }
+
+    /**
+     * Resolves the naming of one direction. An explicit {@link io.micronaut.serde.config.naming.IdentityStrategy}
+     * keeps the Java names, even when the type also has a shared naming.
+     */
+    @Nullable
+    private PropertyNamingStrategy getDirectionalNamingStrategy(TypedElement element,
+                                                                @Nullable PropertyNamingStrategy sharedNaming,
+                                                                String namingMember,
+                                                                String runtimeNamingMember) {
+        boolean explicitIdentity = element.stringValue(SerdeConfig.class, namingMember)
+            .filter(val -> val.equals(PropertyNamingStrategy.IDENTITY.getClass().getName()))
+            .isPresent();
+        if (explicitIdentity) {
+            return PropertyNamingStrategy.IDENTITY;
+        }
+        return getPropertyNamingStrategy(element, sharedNaming, namingMember, runtimeNamingMember);
+    }
+
+    @Nullable
+    private PropertyNamingStrategy getPropertyNamingStrategy(TypedElement element,
+                                                             @Nullable PropertyNamingStrategy defaultValue,
+                                                             String namingMember,
+                                                             String runtimeNamingMember) {
+        String namingStrategy = element.stringValue(SerdeConfig.class, namingMember)
                 .filter(val -> !val.equals(PropertyNamingStrategy.IDENTITY.getClass().getName()))
                 .orElse(null);
         if (namingStrategy != null) {
@@ -1704,7 +1811,7 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
                 if (o instanceof PropertyNamingStrategy) {
                     return (PropertyNamingStrategy) o;
                 } else {
-                    element.annotate(SerdeConfig.class, builder -> builder.member(SerdeConfig.RUNTIME_NAMING, namingStrategy));
+                    element.annotate(SerdeConfig.class, builder -> builder.member(runtimeNamingMember, namingStrategy));
                 }
             }
             return propertyNamingStrategy;
@@ -1719,7 +1826,11 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
                                    String[] includeProperties,
                                    boolean ignoreOnlyDeserialization,
                                    boolean ignoreOnlySerialization,
-                                   @Nullable PropertyNamingStrategy namingStrategy) {
+                                   @Nullable PropertyNamingStrategy namingStrategy,
+                                   boolean hasDirectionalNaming,
+                                   @Nullable PropertyNamingStrategy serializeNamingStrategy,
+                                   @Nullable PropertyNamingStrategy deserializeNamingStrategy,
+                                   Map<String, ParameterElement> creatorNames) {
         final Set<String> ignoredSet = CollectionUtils.setOf(ignoresProperties);
         final Set<String> includeSet = CollectionUtils.setOf(includeProperties);
         final List<String> order = new ArrayList<>(orderDef);
@@ -1728,6 +1839,28 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
             applyJsonbNillablePrecedence(beanProperty);
 
             PropertyNamingStrategy propertyNamingStrategy = getPropertyNamingStrategy(beanProperty, namingStrategy);
+            // A property with a naming of its own is named by it in both directions
+            boolean hasPropertyNaming = propertyNamingStrategy != namingStrategy;
+            boolean hasPropSerNaming = beanProperty.stringValue(SerdeConfig.class, SerdeConfig.SERIALIZE_NAMING).isPresent();
+            boolean hasPropDeserNaming = beanProperty.stringValue(SerdeConfig.class, SerdeConfig.DESERIALIZE_NAMING).isPresent();
+            String singlePropertyNaming = singleDirectionNaming(beanProperty, hasPropSerNaming, hasPropDeserNaming);
+            if (singlePropertyNaming != null) {
+                propertyNamingStrategy = getPropertyNamingStrategy(beanProperty, null, singlePropertyNaming, SerdeConfig.RUNTIME_NAMING);
+                hasPropertyNaming = true;
+            }
+            boolean hasPerPropertyDirectionalNaming = !hasPropertyNaming && hasPropSerNaming && hasPropDeserNaming;
+            PropertyNamingStrategy perPropSerNamingStrategy = null;
+            PropertyNamingStrategy perPropDeserNamingStrategy = null;
+            if (hasPerPropertyDirectionalNaming) {
+                perPropSerNamingStrategy = getPropertyNamingStrategy(
+                    beanProperty, null, SerdeConfig.SERIALIZE_NAMING, SerdeConfig.SERIALIZE_RUNTIME_NAMING);
+                perPropDeserNamingStrategy = getPropertyNamingStrategy(
+                    beanProperty, null, SerdeConfig.DESERIALIZE_NAMING, SerdeConfig.DESERIALIZE_RUNTIME_NAMING);
+            }
+            final PropertyNamingStrategy resolvedPropertyNaming = propertyNamingStrategy;
+            final boolean typeDirectionalNaming = hasDirectionalNaming && !hasPropertyNaming;
+            final PropertyNamingStrategy resolvedPerPropSerNaming = perPropSerNamingStrategy;
+            final PropertyNamingStrategy resolvedPerPropDeserNaming = perPropDeserNamingStrategy;
 
             if (beanProperty instanceof PropertyElement pm) {
                 pm.getReadMethod().ifPresent(readMethods::add);
@@ -1743,9 +1876,53 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
                 ignoreProperty(false, false, beanProperty);
                 continue;
             }
-            if (propertyNamingStrategy != null) {
+            boolean hasExplicitProperty = beanProperty.stringValue(SerdeConfig.class, SerdeConfig.PROPERTY).isPresent();
+            // An explicit name on the creator parameter of the property is the name it is read with
+            final ParameterElement creatorParameter = creatorNames.get(beanProperty.getName());
+            // the parameter binds this property only when it has a type the property can hold
+            final String creatorName = creatorParameter != null && isCreatorParameterOf(creatorParameter, beanProperty)
+                ? creatorParameter.stringValue(SerdeConfig.class, SerdeConfig.PROPERTY).orElse(null)
+                : null;
+            if (hasPerPropertyDirectionalNaming && !hasExplicitProperty) {
+                // a strategy looked up at runtime is applied by the runtime serdes
+                if (resolvedPerPropSerNaming != null) {
+                    String serName = resolvedPerPropSerNaming.translate(beanProperty);
+                    beanProperty.annotate(SerdeConfig.class, (builder) ->
+                        builder.member(SerdeConfig.SERIALIZE_PROPERTY_NAME, serName)
+                    );
+                }
+                // the property is read with the explicit name of its creator parameter, so that a setter of the
+                // same property shares the name of the creator argument
+                if (creatorName != null) {
+                    beanProperty.annotate(SerdeConfig.class, (builder) ->
+                        builder.member(SerdeConfig.DESERIALIZE_PROPERTY_NAME, creatorName)
+                    );
+                } else if (resolvedPerPropDeserNaming != null) {
+                    String deserName = resolvedPerPropDeserNaming.translate(beanProperty);
+                    beanProperty.annotate(SerdeConfig.class, (builder) ->
+                        builder.member(SerdeConfig.DESERIALIZE_PROPERTY_NAME, deserName)
+                    );
+                }
+            } else if (typeDirectionalNaming && !hasExplicitProperty) {
+                if (serializeNamingStrategy != null) {
+                    String serName = serializeNamingStrategy.translate(beanProperty);
+                    beanProperty.annotate(SerdeConfig.class, (builder) ->
+                        builder.member(SerdeConfig.SERIALIZE_PROPERTY_NAME, serName)
+                    );
+                }
+                if (creatorName != null) {
+                    beanProperty.annotate(SerdeConfig.class, (builder) ->
+                        builder.member(SerdeConfig.DESERIALIZE_PROPERTY_NAME, creatorName)
+                    );
+                } else if (deserializeNamingStrategy != null) {
+                    String deserName = deserializeNamingStrategy.translate(beanProperty);
+                    beanProperty.annotate(SerdeConfig.class, (builder) ->
+                        builder.member(SerdeConfig.DESERIALIZE_PROPERTY_NAME, deserName)
+                    );
+                }
+            } else if (!hasExplicitProperty && resolvedPropertyNaming != null) {
                 beanProperty.annotate(SerdeConfig.class, (builder) ->
-                    builder.member(SerdeConfig.PROPERTY, propertyNamingStrategy.translate(beanProperty))
+                    builder.member(SerdeConfig.PROPERTY, resolvedPropertyNaming.translate(beanProperty))
                 );
             }
             if (CollectionUtils.isNotEmpty(order)) {
@@ -1833,12 +2010,52 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
     }
 
     private void resetForNewClass(ClassElement element) {
-        this.currentClass = element;
         // NOTE: `AliasFor` does not apply here; read directly from both annotations.
         this.failOnError = element.booleanValue(SerdeConfig.class, SerdeConfig.VALIDATE)
             .or(() -> element.booleanValue(Serdeable.class, SerdeConfig.VALIDATE))
             .orElse(true);
+        importedMemberStates.clear();
+        currentClassImported = false;
+        this.currentClass = element;
         this.creatorMode = SerdeConfig.SerCreatorMode.PROPERTIES;
+        resetMemberState();
+    }
+
+    /**
+     * Resets the per-type state for a type imported with {@code @SerdeImport}. The validation
+     * setting of the importing class is kept, and the state collected for the previous type is put
+     * aside. A type imported again, such as with another mixin, continues from its own state, so
+     * that its mixins are still validated together (two any setters, for example).
+     *
+     * @param element The type that is processed next
+     */
+    private void resetForImportedClass(ClassElement element) {
+        if (currentClassImported && currentClass != null) {
+            importedMemberStates.put(currentClass.getName(), new MemberState(anyGetterMethod, anySetterMethod,
+                anyGetterField, anySetterField, jsonValueMethod, jsonValueField, jsonKeyMethod, jsonKeyField));
+        }
+        currentClassImported = true;
+        this.currentClass = element;
+        this.creatorMode = SerdeConfig.SerCreatorMode.PROPERTIES;
+        resetMemberState();
+        MemberState saved = importedMemberStates.get(element.getName());
+        if (saved != null) {
+            anyGetterMethod = saved.anyGetterMethod();
+            anySetterMethod = saved.anySetterMethod();
+            anyGetterField = saved.anyGetterField();
+            anySetterField = saved.anySetterField();
+            jsonValueMethod = saved.jsonValueMethod();
+            jsonValueField = saved.jsonValueField();
+            jsonKeyMethod = saved.jsonKeyMethod();
+            jsonKeyField = saved.jsonKeyField();
+        }
+    }
+
+    /**
+     * Resets the per-type state collected while visiting members, so that state from one type
+     * (for example the any getter of a previous {@code @SerdeImport}) does not leak into the next.
+     */
+    private void resetMemberState() {
         this.anyGetterMethod = null;
         this.anySetterMethod = null;
         this.anyGetterField = null;
@@ -1853,6 +2070,59 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
 
     private ClassElement currentClass() {
         return Objects.requireNonNull(currentClass);
+    }
+
+    /**
+     * Before directional naming, the naming of {@code @Serdeable.Serializable} or {@code @Serdeable.Deserializable}
+     * named both directions. When only one of them declares a naming, and the element has no shared naming, it keeps
+     * naming both directions, so that the names on the wire do not change. Directional naming applies when both
+     * declare a naming, or when it overrides a shared naming.
+     *
+     * @param element The type or property
+     * @param hasSerializeNaming Whether {@code @Serdeable.Serializable} declares a naming
+     * @param hasDeserializeNaming Whether {@code @Serdeable.Deserializable} declares a naming
+     * @return The member that holds the naming for both directions, or {@code null}
+     */
+    @Nullable
+    private static String singleDirectionNaming(TypedElement element, boolean hasSerializeNaming, boolean hasDeserializeNaming) {
+        if (hasSerializeNaming == hasDeserializeNaming || element.stringValue(SerdeConfig.class, SerdeConfig.NAMING).isPresent()) {
+            return null;
+        }
+        return hasSerializeNaming ? SerdeConfig.SERIALIZE_NAMING : SerdeConfig.DESERIALIZE_NAMING;
+    }
+
+    /**
+     * @param classElement The class whose properties are processed
+     * @return The parameters of its creator named explicitly, such as with {@code @JsonProperty}, by parameter name. A
+     * type deserialized through a builder reads the names of the builder, so its constructor names nothing.
+     */
+    private static Map<String, ParameterElement> explicitCreatorNames(ClassElement classElement) {
+        MethodElement creator = classElement.getPrimaryConstructor().orElse(null);
+        if (creator == null || (!classElement.isRecord() && hasIntrospectionBuilder(classElement))) {
+            return Map.of();
+        }
+        Map<String, ParameterElement> parameters = new HashMap<>();
+        for (ParameterElement parameter : creator.getParameters()) {
+            if (parameter.stringValue(SerdeConfig.class, SerdeConfig.PROPERTY).isPresent()) {
+                parameters.put(parameter.getName(), parameter);
+            }
+        }
+        return parameters;
+    }
+
+    private static boolean hasIntrospectionBuilder(ClassElement element) {
+        AnnotationValue<Introspected> introspected = element.getAnnotation(Introspected.class);
+        return introspected != null && (introspected.annotationClassValue("builderClass").isPresent()
+            || introspected.getAnnotation("builder", Introspected.IntrospectionBuilder.class)
+                .flatMap(builder -> builder.annotationClassValue("builderClass"))
+                .isPresent());
+    }
+
+    private static boolean isCreatorParameterOf(ParameterElement parameter, TypedElement beanProperty) {
+        ClassElement parameterType = parameter.getType();
+        ClassElement propertyType = beanProperty.getType();
+        return parameterType.getName().equals(propertyType.getName())
+            || parameterType.isAssignable(propertyType) || propertyType.isAssignable(parameterType);
     }
 
     private SerdeConfig.SerSubtyped.DiscriminatorValueKind getDiscriminatorValueKind(Element typeInfo) {
@@ -1979,5 +2249,27 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
     }
 
     private record TypePropertyDescriptor(String propertyName, String propertyValue) {
+    }
+
+    /**
+     * The member state collected for an imported type.
+     *
+     * @param anyGetterMethod The any getter method
+     * @param anySetterMethod The any setter method
+     * @param anyGetterField The any getter field
+     * @param anySetterField The any setter field
+     * @param jsonValueMethod The JSON value method
+     * @param jsonValueField The JSON value field
+     * @param jsonKeyMethod The JSON key method
+     * @param jsonKeyField The JSON key field
+     */
+    private record MemberState(@Nullable MethodElement anyGetterMethod,
+                               @Nullable MethodElement anySetterMethod,
+                               @Nullable FieldElement anyGetterField,
+                               @Nullable FieldElement anySetterField,
+                               @Nullable MethodElement jsonValueMethod,
+                               @Nullable FieldElement jsonValueField,
+                               @Nullable MethodElement jsonKeyMethod,
+                               @Nullable FieldElement jsonKeyField) {
     }
 }
