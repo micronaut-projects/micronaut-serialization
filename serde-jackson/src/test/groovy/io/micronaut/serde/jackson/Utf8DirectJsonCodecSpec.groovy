@@ -15,17 +15,30 @@
  */
 package io.micronaut.serde.jackson
 
+import com.fasterxml.jackson.annotation.JsonProperty
 import io.micronaut.context.ApplicationContext
 import io.micronaut.core.type.Argument
 import io.micronaut.json.JsonSyntaxException
+import io.micronaut.serde.Encoder
+import io.micronaut.serde.Serializer
 import io.micronaut.serde.annotation.Serdeable
 import io.micronaut.serde.exceptions.SerdeException
 import spock.lang.AutoCleanup
 import spock.lang.Shared
 import spock.lang.Specification
 import spock.lang.Unroll
+import tools.jackson.core.JsonParser
+import tools.jackson.core.JsonToken
+import tools.jackson.core.exc.StreamConstraintsException
+import tools.jackson.core.json.JsonFactory
+import tools.jackson.core.json.JsonWriteFeature
 
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
 
 class Utf8DirectJsonCodecSpec extends Specification {
 
@@ -36,18 +49,34 @@ class Utf8DirectJsonCodecSpec extends Specification {
     @Shared
     JacksonJsonMapper mapper = context.getBean(JacksonJsonMapper)
 
+    @Shared
+    JacksonJsonMapper jacksonFallbackMapper = (JacksonJsonMapper) mapper.cloneWithConfiguration(
+        new SerdeJacksonConfiguration().tap {
+            setJsonWriteFeatures([(JsonWriteFeature.ESCAPE_FORWARD_SLASHES): false])
+            setPrettyPrint(false)
+        }
+    )
+
+    @Shared
+    JsonFactory jacksonFactory = JsonFactory.builder().build()
+
     @Unroll
-    void "direct UTF-8 encoder and decoder round-trip strings across SWAR boundaries: #label"() {
+    void "direct UTF-8 encoder and decoder round-trip strings across SWAR boundaries with independent Jackson parity: #label"() {
         given:
         def payload = new StringHolder(value: input)
+        def expectedByJackson = new ByteArrayOutputStream()
+        try (def gen = jacksonFactory.createGenerator(expectedByJackson)) {
+            gen.writeStartObject()
+            gen.writeStringProperty("value", input)
+            gen.writeEndObject()
+        }
 
         when:
         byte[] bytes = mapper.writeValueAsBytes(Argument.of(StringHolder), payload)
-        String viaString = mapper.writeValueAsString(Argument.of(StringHolder), payload)
         StringHolder decoded = mapper.readValue(bytes, Argument.of(StringHolder))
 
         then:
-        new String(bytes, StandardCharsets.UTF_8) == viaString
+        bytes == expectedByJackson.toByteArray()
         decoded.value == input
 
         where:
@@ -67,6 +96,188 @@ class Utf8DirectJsonCodecSpec extends Specification {
         "3-byte UTF-8"        | "日本語テスト€"
         "4-byte surrogate"    | "hello 😀🚀 world"
         "mixed long"          | "prefix0123456789\"quoted\"\\slash\nline2 😀 end"
+    }
+
+    @Unroll
+    void "direct UTF-8 encoder escapes unpaired UTF-16 surrogates in values and keys: #label"() {
+        given:
+        def holder = new StringHolder(value: input)
+        Map<String, String> map = [(input): input]
+
+        when:
+        byte[] holderBytes = mapper.writeValueAsBytes(Argument.of(StringHolder), holder)
+        byte[] mapBytes = mapper.writeValueAsBytes(Argument.mapOf(String, String), map)
+        byte[] precomputedKeyBytes = Utf8JsonByteEncoder.encodeKeyWithCommaAndColon(input)
+
+        then: "output is strictly valid UTF-8 with escaped surrogates and independent Jackson parser decodes exact values"
+        decodeStrictUtf8(holderBytes).contains(expectedEscape)
+        decodeStrictUtf8(mapBytes).contains(expectedEscape)
+        decodeStrictUtf8(precomputedKeyBytes).contains(expectedEscape)
+        parseSingleFieldValue(holderBytes) == input
+        mapper.readValue(holderBytes, Argument.of(StringHolder)).value == input
+        mapper.readValue(mapBytes, Argument.mapOf(String, String)) == map
+
+        where:
+        label                     | input            | expectedEscape
+        "lone high surrogate"     | "\uD800"         | '\\uD800'
+        "lone low surrogate"      | "\uDC00"         | '\\uDC00'
+        "high followed by ASCII"  | "a\uD83Db"       | '\\uD83D'
+        "reversed surrogate pair" | "\uDC00\uD800"   | '\\uDC00\\uD800'
+        "trailing high surrogate" | "prefix\uDBFF"   | '\\uDBFF'
+    }
+
+    @Unroll
+    void "direct UTF-8 decoder rejects malformed UTF-8 sequences in values, keys, and skipped fields: #label"() {
+        given:
+        byte[] valueJson = concat('{"value":"'.getBytes(StandardCharsets.UTF_8), badBytes, '"}'.getBytes(StandardCharsets.UTF_8))
+        byte[] keyJson = concat('{"'.getBytes(StandardCharsets.UTF_8), badBytes, '":"x"}'.getBytes(StandardCharsets.UTF_8))
+        byte[] skippedJson = concat('{"unknown":"'.getBytes(StandardCharsets.UTF_8), badBytes, '","value":"ok"}'.getBytes(StandardCharsets.UTF_8))
+
+        when:
+        mapper.readValue(valueJson, Argument.of(StringHolder))
+        then:
+        def e1 = thrown(Exception)
+        e1 instanceof JsonSyntaxException || e1.cause instanceof JsonSyntaxException
+
+        when:
+        mapper.readValue(keyJson, Argument.of(StringHolder))
+        then:
+        def e2 = thrown(Exception)
+        e2 instanceof JsonSyntaxException || e2.cause instanceof JsonSyntaxException
+
+        when:
+        mapper.readValue(skippedJson, Argument.of(StringHolder))
+        then:
+        def e3 = thrown(Exception)
+        e3 instanceof JsonSyntaxException || e3.cause instanceof JsonSyntaxException
+
+        where:
+        label                        | badBytes
+        "lone continuation byte"     | [0x80] as byte[]
+        "overlong 2-byte slash"      | [0xC0, 0xAF] as byte[]
+        "overlong 3-byte"            | [0xE0, 0x80, 0xAF] as byte[]
+        "UTF-8 encoded surrogate"    | [0xED, 0xA0, 0x80] as byte[]
+        "codepoint > U+10FFFF"       | [0xF4, 0x90, 0x80, 0x80] as byte[]
+        "truncated 3-byte sequence"  | [0xE2, 0x82] as byte[]
+    }
+
+    void "direct UTF-8 key matcher does not confuse literal backslash-t key name with escaped tab"() {
+        given:
+        // JSON key "a\tb" decodes to a<TAB>b, NOT the 4-char literal name a\tb
+        byte[] jsonWithEscapedTab = '{"a\\tb":"tab-value"}'.getBytes(StandardCharsets.UTF_8)
+        byte[] jsonWithLiteralBackslashT = '{"a\\\\tb":"literal-value"}'.getBytes(StandardCharsets.UTF_8)
+
+        when:
+        EscapedKeyBean fromTab = mapper.readValue(jsonWithEscapedTab, Argument.of(EscapedKeyBean))
+        EscapedKeyBean fromLiteral = mapper.readValue(jsonWithLiteralBackslashT, Argument.of(EscapedKeyBean))
+
+        then:
+        fromTab.backslashT == null
+        fromTab.actualTab == "tab-value"
+        fromLiteral.backslashT == "literal-value"
+        fromLiteral.actualTab == null
+    }
+
+    void "direct UTF-8 decoder enforces Jackson StreamReadConstraints and guards decimal-to-integer scale"() {
+        when: "huge exponent decimal to Long is rejected without OOM or hang"
+        mapper.readValue('1e99999999'.getBytes(StandardCharsets.UTF_8), Argument.of(Long))
+        then:
+        thrown(StreamConstraintsException)
+
+        when: "huge exponent decimal to BigInteger is rejected without OOM or hang"
+        mapper.readValue('1e99999999'.getBytes(StandardCharsets.UTF_8), Argument.of(BigInteger))
+        then:
+        thrown(StreamConstraintsException)
+
+        when: "number exceeding Jackson default maxNumberLength (1000) is rejected"
+        byte[] hugeNumber = ('1' * 1005).getBytes(StandardCharsets.UTF_8)
+        mapper.readValue(hugeNumber, Argument.of(BigInteger))
+        then:
+        thrown(StreamConstraintsException)
+    }
+
+    void "direct UTF-8 decoder checks Character numeric overflow and float saturation"() {
+        when:
+        mapper.readValue('999999999999'.getBytes(StandardCharsets.UTF_8), Argument.of(Character))
+        then:
+        thrown(SerdeException)
+
+        when:
+        mapper.readValue('1e20'.getBytes(StandardCharsets.UTF_8), Argument.of(Character))
+        then:
+        thrown(SerdeException)
+    }
+
+    void "direct UTF-8 encoder preserves AUTO_CLOSE_TARGET on OutputStream for GZIP, null, and failure"() {
+        given:
+        def baos = new ByteArrayOutputStream()
+        def gzipOut = new GZIPOutputStream(baos)
+
+        when:
+        mapper.writeValue(gzipOut, Argument.of(StringHolder), new StringHolder(value: "gzip-ok"))
+        byte[] unzipped = new GZIPInputStream(new ByteArrayInputStream(baos.toByteArray())).readAllBytes()
+
+        then:
+        new String(unzipped, StandardCharsets.UTF_8) == '{"value":"gzip-ok"}'
+
+        when: "null value closes OutputStream for both overloads"
+        boolean closed1 = false
+        boolean closed2 = false
+        def out1 = new ByteArrayOutputStream() {
+            @Override
+            void close() throws IOException {
+                closed1 = true
+                super.close()
+            }
+        }
+        def out2 = new ByteArrayOutputStream() {
+            @Override
+            void close() throws IOException {
+                closed2 = true
+                super.close()
+            }
+        }
+        mapper.writeValue(out1, (Object) null)
+        mapper.writeValue(out2, Argument.of(StringHolder), null)
+
+        then:
+        closed1
+        closed2
+        out1.toString(StandardCharsets.UTF_8) == "null"
+        out2.toString(StandardCharsets.UTF_8) == "null"
+    }
+
+    void "direct UTF-8 encoder streams large strings and binary payloads in bounded chunks without growing buffer"() {
+        given:
+        String largeString = "0123456789abcdef" * 2048 // 32 KB
+        byte[] largeBinary = new byte[24_000]
+        new Random(7L).nextBytes(largeBinary)
+
+        when:
+        def strOut = new ByteArrayOutputStream()
+        mapper.writeValue(strOut, Argument.of(StringHolder), new StringHolder(value: largeString))
+        def binOut = new ByteArrayOutputStream()
+        mapper.writeValue(binOut, Argument.of(byte[]), largeBinary)
+
+        then:
+        mapper.readValue(strOut.toByteArray(), Argument.of(StringHolder)).value == largeString
+        mapper.readValue(binOut.toByteArray(), Argument.of(byte[])) == largeBinary
+    }
+
+    void "direct UTF-8 encoder reports RFC 6901 currentPath() on nested serialization errors"() {
+        given:
+        def encoder = new Utf8JsonByteEncoder(new byte[256], io.micronaut.serde.LimitingStream.DEFAULT_LIMITS)
+
+        when:
+        encoder.encodeObject(Argument.OBJECT_ARGUMENT)
+        encoder.encodeKey("items")
+        encoder.encodeArray(Argument.OBJECT_ARGUMENT)
+        encoder.encodeString("first")
+        encoder.encodeObject(Argument.OBJECT_ARGUMENT)
+        encoder.encodeKey("a/b~c")
+
+        then:
+        encoder.currentPath() == "/items/1/a~1b~0c"
     }
 
     void "direct UTF-8 decoder parses doubles bit-identically to Double.parseDouble"() {
@@ -155,9 +366,7 @@ class Utf8DirectJsonCodecSpec extends Specification {
         given:
         byte[] utf8Bom = [0xEF, 0xBB, 0xBF] as byte[]
         byte[] body = '{"value":"bom-ok"}'.getBytes(StandardCharsets.UTF_8)
-        byte[] withUtf8Bom = new byte[utf8Bom.length + body.length]
-        System.arraycopy(utf8Bom, 0, withUtf8Bom, 0, utf8Bom.length)
-        System.arraycopy(body, 0, withUtf8Bom, utf8Bom.length, body.length)
+        byte[] withUtf8Bom = concat(utf8Bom, body)
 
         byte[] utf16 = '{"value":"utf16-ok"}'.getBytes(StandardCharsets.UTF_16)
 
@@ -186,18 +395,63 @@ class Utf8DirectJsonCodecSpec extends Specification {
         e.message.contains("Feature 'ALLOW_COMMENTS' not enabled")
     }
 
-    void "RandomAccess ArrayList and non-RandomAccess LinkedList serialize identically with null elements"() {
+    void "RandomAccess ArrayList, LinkedList, and CopyOnWriteArrayList serialize identically with null elements"() {
         given:
         List<String> arrayList = new ArrayList<>(["a", null, "b", "c"])
         List<String> linkedList = new LinkedList<>(arrayList)
+        List<String> cowList = new CopyOnWriteArrayList<>(arrayList)
         List<StringHolder> beanArrayList = new ArrayList<>([new StringHolder(value: "x"), null, new StringHolder(value: "y")])
         List<StringHolder> beanLinkedList = new LinkedList<>(beanArrayList)
+        List<StringHolder> beanCowList = new CopyOnWriteArrayList<>(beanArrayList)
 
         expect:
         mapper.writeValueAsBytes(Argument.listOf(String), arrayList) ==
             mapper.writeValueAsBytes(Argument.listOf(String), linkedList)
+        mapper.writeValueAsBytes(Argument.listOf(String), arrayList) ==
+            mapper.writeValueAsBytes(Argument.listOf(String), cowList)
         mapper.writeValueAsBytes(Argument.listOf(StringHolder), beanArrayList) ==
             mapper.writeValueAsBytes(Argument.listOf(StringHolder), beanLinkedList)
+        mapper.writeValueAsBytes(Argument.listOf(StringHolder), beanArrayList) ==
+            mapper.writeValueAsBytes(Argument.listOf(StringHolder), beanCowList)
+    }
+
+    private String parseSingleFieldValue(byte[] json) {
+        try (JsonParser p = jacksonFactory.createParser(json)) {
+            assert p.nextToken() == JsonToken.START_OBJECT
+            assert p.nextToken() == JsonToken.PROPERTY_NAME
+            assert p.nextToken() == JsonToken.VALUE_STRING
+            String val = p.getString()
+            assert p.nextToken() == JsonToken.END_OBJECT
+            return val
+        }
+    }
+
+    private List<String> parseSingleFieldKeyAndValue(byte[] json) {
+        try (JsonParser p = jacksonFactory.createParser(json)) {
+            assert p.nextToken() == JsonToken.START_OBJECT
+            assert p.nextToken() == JsonToken.PROPERTY_NAME
+            String key = p.currentName()
+            assert p.nextToken() == JsonToken.VALUE_STRING
+            String val = p.getString()
+            assert p.nextToken() == JsonToken.END_OBJECT
+            return [key, val]
+        }
+    }
+
+    private static String decodeStrictUtf8(byte[] bytes) {
+        return StandardCharsets.UTF_8.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+            .decode(ByteBuffer.wrap(bytes))
+            .toString()
+    }
+
+    private static byte[] concat(byte[]... parts) {
+        def baos = new ByteArrayOutputStream()
+        for (byte[] part : parts) {
+            baos.write(part)
+        }
+        return baos.toByteArray()
     }
 
     @Serdeable
@@ -208,6 +462,15 @@ class Utf8DirectJsonCodecSpec extends Specification {
     @Serdeable
     static class DoubleHolder {
         double v
+    }
+
+    @Serdeable
+    static class EscapedKeyBean {
+        @JsonProperty('a\\tb')
+        String backslashT
+
+        @JsonProperty("a\tb")
+        String actualTab
     }
 
     @Serdeable

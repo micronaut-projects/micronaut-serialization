@@ -35,6 +35,7 @@ import io.micronaut.serde.util.BinaryCodecUtil;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.core.Base64Variants;
 import tools.jackson.core.JsonToken;
+import tools.jackson.core.StreamReadConstraints;
 
 import java.io.EOFException;
 import java.io.IOException;
@@ -66,13 +67,14 @@ final class Utf8JsonByteDecoder extends LimitingStream implements KeysAwareDecod
     private static final int STATE_OBJECT_VALUE = 5;
     private static final int STATE_ARRAY_VALUE = 6;
 
-    private static final int MIN_BYTE_I = -128;
-    private static final int MAX_BYTE_I = 255;
-
     final byte[] buf;
     final int end;
     final int integerShapes;
     final int decimalShapes;
+    final StreamReadConstraints streamReadConstraints;
+    final int maxStringLength;
+    final int maxNameLength;
+    final int maxNumberLength;
     int pos;
     char @Nullable [] scratchChars;
 
@@ -80,6 +82,7 @@ final class Utf8JsonByteDecoder extends LimitingStream implements KeysAwareDecod
     private final int booleanShapes;
     private final int stringShapes;
     private final int charShapes;
+    private final int maxNestingDepth;
 
     private int state;
     private int depth;
@@ -110,12 +113,18 @@ final class Utf8JsonByteDecoder extends LimitingStream implements KeysAwareDecod
                                 int start,
                                 int end,
                                 RemainingLimits remainingLimits,
-                                CoercionPolicy coercionPolicy) throws IOException {
+                                CoercionPolicy coercionPolicy,
+                                StreamReadConstraints streamReadConstraints) throws IOException {
         super(remainingLimits);
         this.buf = buf;
         this.pos = start;
         this.end = end;
         this.coercionPolicy = coercionPolicy;
+        this.streamReadConstraints = streamReadConstraints;
+        this.maxStringLength = streamReadConstraints.getMaxStringLength();
+        this.maxNameLength = streamReadConstraints.getMaxNameLength();
+        this.maxNumberLength = streamReadConstraints.getMaxNumberLength();
+        this.maxNestingDepth = streamReadConstraints.getMaxNestingDepth();
         this.integerShapes = coercionPolicy.allowedShapes(Target.INTEGER);
         this.decimalShapes = coercionPolicy.allowedShapes(Target.DECIMAL);
         this.booleanShapes = coercionPolicy.allowedShapes(Target.BOOLEAN);
@@ -136,8 +145,10 @@ final class Utf8JsonByteDecoder extends LimitingStream implements KeysAwareDecod
 
     static Utf8JsonByteDecoder create(byte[] data,
                                       RemainingLimits remainingLimits,
-                                      CoercionPolicy coercionPolicy) throws IOException {
-        return new Utf8JsonByteDecoder(data, 0, data.length, remainingLimits, coercionPolicy);
+                                      CoercionPolicy coercionPolicy,
+                                      StreamReadConstraints streamReadConstraints) throws IOException {
+        streamReadConstraints.validateDocumentLength(data.length);
+        return new Utf8JsonByteDecoder(data, 0, data.length, remainingLimits, coercionPolicy, streamReadConstraints);
     }
 
     static boolean isUtf8Compatible(byte[] data) {
@@ -182,7 +193,7 @@ final class Utf8JsonByteDecoder extends LimitingStream implements KeysAwareDecod
             }
         }
         pos = p + 1;
-        increaseDepth();
+        stepIn();
         pushContainer(true);
         state = STATE_ARRAY_FIRST;
         return this;
@@ -241,7 +252,7 @@ final class Utf8JsonByteDecoder extends LimitingStream implements KeysAwareDecod
             }
         }
         pos = p + 1;
-        increaseDepth();
+        stepIn();
         pushContainer(false);
         state = STATE_OBJECT_FIRST;
         enterObject();
@@ -340,6 +351,9 @@ final class Utf8JsonByteDecoder extends LimitingStream implements KeysAwareDecod
             byte c = b[p];
             if (c == '"') {
                 int len = p - keyStart;
+                if (len > maxNameLength) {
+                    streamReadConstraints.validateNameLength(len);
+                }
                 int afterQuote = p + 1;
                 if (afterQuote < e && b[afterQuote] == ':') {
                     pos = afterQuote + 1;
@@ -367,7 +381,7 @@ final class Utf8JsonByteDecoder extends LimitingStream implements KeysAwareDecod
                 return MATCH_UNKNOWN_NAME;
             }
             if (c == '\\') {
-                String key = decodeStringSlow(keyStart, p, false);
+                String key = decodeStringSlow(keyStart, p, false, true);
                 consumeColonSlow();
                 state = STATE_OBJECT_VALUE;
                 int idx = keys.indexOf(key);
@@ -379,7 +393,10 @@ final class Utf8JsonByteDecoder extends LimitingStream implements KeysAwareDecod
             }
             if (c < 0) {
                 ascii = false;
+                p = Utf8JsonStringEscapes.validateUtf8Sequence(this, b, p, e);
+                continue;
             } else if (c < 0x20) {
+                pos = p;
                 throw syntaxError("Unescaped control character in property name");
             }
             p++;
@@ -438,7 +455,7 @@ final class Utf8JsonByteDecoder extends LimitingStream implements KeysAwareDecod
             pos = p;
             throw syntaxError("Expected property name string");
         }
-        String key = readStringAfterOpenQuote(p + 1, false);
+        String key = readStringAfterOpenQuote(p + 1, false, true);
         consumeColonSlow();
         state = STATE_OBJECT_VALUE;
         return key;
@@ -487,14 +504,18 @@ final class Utf8JsonByteDecoder extends LimitingStream implements KeysAwareDecod
         while (p < e) {
             byte c = b[p];
             if (c == '"') {
+                int len = p - start;
+                if (len > maxStringLength) {
+                    streamReadConstraints.validateStringLength(len);
+                }
                 pos = p + 1;
                 if (s != STATE_ROOT) {
                     state = s == STATE_OBJECT_VALUE ? STATE_OBJECT_AFTER_VALUE : STATE_ARRAY_AFTER_VALUE;
                 }
-                return new String(b, start, p - start, StandardCharsets.ISO_8859_1);
+                return new String(b, start, len, StandardCharsets.ISO_8859_1);
             }
             if (c < 0x20 || c == '\\') {
-                return decodeStringSlow(start, p, true);
+                return decodeStringSlow(start, p, true, false);
             }
             p++;
         }
@@ -759,14 +780,22 @@ final class Utf8JsonByteDecoder extends LimitingStream implements KeysAwareDecod
         if (c == '-' || (c >= '0' && c <= '9')) {
             int start = p;
             boolean isFloat = scanNumberEnd();
-            String raw = new String(buf, start, pos - start, StandardCharsets.ISO_8859_1);
+            int rawLen = pos - start;
+            if (rawLen > maxNumberLength) {
+                if (isFloat) {
+                    streamReadConstraints.validateFPLength(rawLen);
+                } else {
+                    streamReadConstraints.validateIntegerLength(rawLen);
+                }
+            }
+            String raw = new String(buf, start, rawLen, StandardCharsets.ISO_8859_1);
             if (isFloat) {
                 if ((integerShapes & Shape.FLOAT_NUMBER.bit()) == 0) {
                     throw coercionFailure(Target.INTEGER, Shape.FLOAT_NUMBER, raw);
                 }
                 finishValue();
                 double d = Double.parseDouble(raw);
-                if (d < Integer.MIN_VALUE || d > Integer.MAX_VALUE) {
+                if (!Double.isFinite(d) || d < Integer.MIN_VALUE || d > Integer.MAX_VALUE) {
                     throw createDeserializationException("Numeric value (" + raw + ") out of range of int", raw);
                 }
                 return (int) d;
@@ -917,13 +946,22 @@ final class Utf8JsonByteDecoder extends LimitingStream implements KeysAwareDecod
         if (c == '-' || (c >= '0' && c <= '9')) {
             int start = p;
             boolean isFloat = scanNumberEnd();
-            String raw = new String(buf, start, pos - start, StandardCharsets.ISO_8859_1);
+            int rawLen = pos - start;
+            if (rawLen > maxNumberLength) {
+                if (isFloat) {
+                    streamReadConstraints.validateFPLength(rawLen);
+                } else {
+                    streamReadConstraints.validateIntegerLength(rawLen);
+                }
+            }
+            String raw = new String(buf, start, rawLen, StandardCharsets.ISO_8859_1);
             if (isFloat) {
                 if ((integerShapes & Shape.FLOAT_NUMBER.bit()) == 0) {
                     throw coercionFailure(Target.INTEGER, Shape.FLOAT_NUMBER, raw);
                 }
                 finishValue();
                 BigDecimal bd = new BigDecimal(raw);
+                streamReadConstraints.validateBigIntegerScale(bd.scale());
                 BigInteger bi = bd.toBigInteger();
                 if (bi.bitLength() > 63) {
                     throw createDeserializationException("Numeric value (" + raw + ") out of range of long", raw);
@@ -971,120 +1009,22 @@ final class Utf8JsonByteDecoder extends LimitingStream implements KeysAwareDecod
 
     @Override
     public byte decodeByte() throws IOException {
-        return Objects.requireNonNull(decodeByteInternal(false));
+        return Objects.requireNonNull(Utf8JsonExtendedDecoder.decodeByteInternal(this, false));
     }
 
     @Override
     public @Nullable Byte decodeByteNullable() throws IOException {
-        return decodeByteInternal(true);
-    }
-
-    private @Nullable Byte decodeByteInternal(boolean nullable) throws IOException {
-        prepareValue();
-        int p = pos;
-        if (p >= end) {
-            throw syntaxError("Unexpected end-of-input");
-        }
-        byte c = buf[p];
-        if (c == 'n') {
-            consumeNullLiteral();
-            if (nullable) {
-                return null;
-            }
-            throw NullValueSerdeException.unexpectedToken(JsonToken.VALUE_NUMBER_INT, JsonToken.VALUE_NULL);
-        }
-        if (c == 't' || c == 'f') {
-            boolean bVal = consumeBooleanLiteral();
-            if ((integerShapes & Shape.BOOLEAN.bit()) == 0) {
-                throw coercionFailure(Target.INTEGER, Shape.BOOLEAN, bVal ? "true" : "false");
-            }
-            return (byte) (bVal ? 1 : 0);
-        }
-        if (c == '[') {
-            checkCoercion(integerShapes, Target.INTEGER, Shape.ARRAY, null);
-            if (beginUnwrapArray()) {
-                byte unwrapped = decodeByte();
-                if (endUnwrapArray()) {
-                    return unwrapped;
-                }
-                throw createDeserializationException("Expected one string, but got array of multiple values", null);
-            }
-            throw unexpectedToken(JsonToken.VALUE_NUMBER_INT, c);
-        }
-        if (c == '-' || (c >= '0' && c <= '9')) {
-            int val = decodeInt();
-            if (val < MIN_BYTE_I || val > MAX_BYTE_I) {
-                throw createDeserializationException("Numeric value (" + val + ") out of range of Java byte", val);
-            }
-            return (byte) val;
-        }
-        if (c == '"') {
-            String str = readStringAfterOpenQuote(p + 1, true);
-            if ((integerShapes & Shape.STRING.bit()) == 0) {
-                throw coercionFailure(Target.INTEGER, Shape.STRING, str);
-            }
-            throw createDeserializationException("Current token (VALUE_STRING) not numeric, can not use numeric value accessors", str);
-        }
-        throw unexpectedToken(JsonToken.VALUE_NUMBER_INT, c);
+        return Utf8JsonExtendedDecoder.decodeByteInternal(this, true);
     }
 
     @Override
     public short decodeShort() throws IOException {
-        return Objects.requireNonNull(decodeShortInternal(false));
+        return Objects.requireNonNull(Utf8JsonExtendedDecoder.decodeShortInternal(this, false));
     }
 
     @Override
     public @Nullable Short decodeShortNullable() throws IOException {
-        return decodeShortInternal(true);
-    }
-
-    private @Nullable Short decodeShortInternal(boolean nullable) throws IOException {
-        prepareValue();
-        int p = pos;
-        if (p >= end) {
-            throw syntaxError("Unexpected end-of-input");
-        }
-        byte c = buf[p];
-        if (c == 'n') {
-            consumeNullLiteral();
-            if (nullable) {
-                return null;
-            }
-            throw NullValueSerdeException.unexpectedToken(JsonToken.VALUE_NUMBER_INT, JsonToken.VALUE_NULL);
-        }
-        if (c == 't' || c == 'f') {
-            boolean bVal = consumeBooleanLiteral();
-            if ((integerShapes & Shape.BOOLEAN.bit()) == 0) {
-                throw coercionFailure(Target.INTEGER, Shape.BOOLEAN, bVal ? "true" : "false");
-            }
-            return (short) (bVal ? 1 : 0);
-        }
-        if (c == '[') {
-            checkCoercion(integerShapes, Target.INTEGER, Shape.ARRAY, null);
-            if (beginUnwrapArray()) {
-                short unwrapped = decodeShort();
-                if (endUnwrapArray()) {
-                    return unwrapped;
-                }
-                throw createDeserializationException("Expected one string, but got array of multiple values", null);
-            }
-            throw unexpectedToken(JsonToken.VALUE_NUMBER_INT, c);
-        }
-        if (c == '-' || (c >= '0' && c <= '9')) {
-            int val = decodeInt();
-            if (val < Short.MIN_VALUE || val > Short.MAX_VALUE) {
-                throw createDeserializationException("Numeric value (" + val + ") out of range of Java short", val);
-            }
-            return (short) val;
-        }
-        if (c == '"') {
-            String str = readStringAfterOpenQuote(p + 1, true);
-            if ((integerShapes & Shape.STRING.bit()) == 0) {
-                throw coercionFailure(Target.INTEGER, Shape.STRING, str);
-            }
-            throw createDeserializationException("Current token (VALUE_STRING) not numeric, can not use numeric value accessors", str);
-        }
-        throw unexpectedToken(JsonToken.VALUE_NUMBER_INT, c);
+        return Utf8JsonExtendedDecoder.decodeShortInternal(this, true);
     }
 
     @Override
@@ -1121,16 +1061,32 @@ final class Utf8JsonByteDecoder extends LimitingStream implements KeysAwareDecod
         if (c == '-' || (c >= '0' && c <= '9')) {
             int start = p;
             boolean isFloat = scanNumberEnd();
-            String raw = new String(buf, start, pos - start, StandardCharsets.ISO_8859_1);
+            int rawLen = pos - start;
+            if (rawLen > maxNumberLength) {
+                if (isFloat) {
+                    streamReadConstraints.validateFPLength(rawLen);
+                } else {
+                    streamReadConstraints.validateIntegerLength(rawLen);
+                }
+            }
+            String raw = new String(buf, start, rawLen, StandardCharsets.ISO_8859_1);
             if (isFloat) {
                 if ((charShapes & Shape.FLOAT_NUMBER.bit()) == 0) {
                     throw coercionFailure(Target.CHAR, Shape.FLOAT_NUMBER, raw);
                 }
                 finishValue();
-                return (char) (int) Double.parseDouble(raw);
+                double d = Double.parseDouble(raw);
+                if (!Double.isFinite(d) || d < Integer.MIN_VALUE || d > Integer.MAX_VALUE) {
+                    throw createDeserializationException("Numeric value (" + raw + ") out of range of int", raw);
+                }
+                return (char) (int) d;
             }
             finishValue();
-            return (char) Integer.parseInt(raw);
+            try {
+                return (char) Integer.parseInt(raw);
+            } catch (NumberFormatException e) {
+                throw createDeserializationException("Numeric value (" + raw + ") out of range of int", raw);
+            }
         }
         if (c == 't' || c == 'f') {
             boolean bVal = consumeBooleanLiteral();
@@ -1278,6 +1234,10 @@ final class Utf8JsonByteDecoder extends LimitingStream implements KeysAwareDecod
         if (p < e && !isDelimiterByte(b[p])) {
             throw syntaxError("Unexpected character in number");
         }
+        int rawLen = p - start;
+        if (rawLen > maxNumberLength) {
+            streamReadConstraints.validateFPLength(rawLen);
+        }
         pos = p;
         finishValue();
         if (!hasExp && sigDigits <= 15 && fracDigits <= 22) {
@@ -1291,7 +1251,7 @@ final class Utf8JsonByteDecoder extends LimitingStream implements KeysAwareDecod
                 return fast;
             }
         }
-        return Double.parseDouble(new String(b, start, p - start, StandardCharsets.ISO_8859_1));
+        return Double.parseDouble(new String(b, start, rawLen, StandardCharsets.ISO_8859_1));
     }
 
     private @Nullable Double decodeDoubleSlow(boolean nullable) throws IOException {
@@ -1499,7 +1459,7 @@ final class Utf8JsonByteDecoder extends LimitingStream implements KeysAwareDecod
         skipValueRaw();
         int valueEnd = pos;
         finishValue();
-        return new Utf8JsonByteDecoder(buf, valueStart, valueEnd, ourLimits(), coercionPolicy);
+        return new Utf8JsonByteDecoder(buf, valueStart, valueEnd, ourLimits(), coercionPolicy, streamReadConstraints);
     }
 
     @Override
@@ -1570,6 +1530,9 @@ final class Utf8JsonByteDecoder extends LimitingStream implements KeysAwareDecod
 
     void stepIn() throws SerdeException {
         increaseDepth();
+        if (depth >= maxNestingDepth) {
+            streamReadConstraints.validateNestingDepth(depth + 1);
+        }
     }
 
     void stepOut() {
@@ -1577,6 +1540,10 @@ final class Utf8JsonByteDecoder extends LimitingStream implements KeysAwareDecod
     }
 
     String readStringAfterOpenQuote(int start, boolean finishVal) throws IOException {
+        return readStringAfterOpenQuote(start, finishVal, false);
+    }
+
+    private String readStringAfterOpenQuote(int start, boolean finishVal, boolean isName) throws IOException {
         byte[] b = buf;
         int e = end;
         int p = start;
@@ -1598,22 +1565,31 @@ final class Utf8JsonByteDecoder extends LimitingStream implements KeysAwareDecod
         while (p < e) {
             byte c = b[p];
             if (c == '"') {
+                int len = p - start;
+                int maxLen = isName ? maxNameLength : maxStringLength;
+                if (len > maxLen) {
+                    if (isName) {
+                        streamReadConstraints.validateNameLength(len);
+                    } else {
+                        streamReadConstraints.validateStringLength(len);
+                    }
+                }
                 pos = p + 1;
                 if (finishVal) {
                     finishValue();
                 }
-                return new String(b, start, p - start, StandardCharsets.ISO_8859_1);
+                return new String(b, start, len, StandardCharsets.ISO_8859_1);
             }
             if (c < 0x20 || c == '\\') {
-                return decodeStringSlow(start, p, finishVal);
+                return decodeStringSlow(start, p, finishVal, isName);
             }
             p++;
         }
         throw syntaxError("Unexpected end-of-input in String value");
     }
 
-    private String decodeStringSlow(int start, int firstSpecial, boolean finishVal) throws IOException {
-        return Utf8JsonStringEscapes.decodeStringSlow(this, start, firstSpecial, finishVal);
+    private String decodeStringSlow(int start, int firstSpecial, boolean finishVal, boolean isName) throws IOException {
+        return Utf8JsonStringEscapes.decodeStringSlow(this, start, firstSpecial, finishVal, isName);
     }
 
     /**

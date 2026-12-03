@@ -50,7 +50,7 @@ final class Utf8JsonKeyMatcher {
 
     static final int FALLBACK_STRING_MATCH = -2;
 
-    final byte[][] keyBytes;
+    final byte[] @Nullable [] keyBytes;
     final long[] seqWord0;
     final long[] seqMask0;
     final long[] seqWord1;
@@ -62,7 +62,7 @@ final class Utf8JsonKeyMatcher {
     private final int[] tableIndices;
     private final int mask;
 
-    private Utf8JsonKeyMatcher(byte[][] keyBytes,
+    private Utf8JsonKeyMatcher(byte[] @Nullable [] keyBytes,
                                long[] seqWord0,
                                long[] seqMask0,
                                long[] seqWord1,
@@ -91,7 +91,7 @@ final class Utf8JsonKeyMatcher {
         if (size == 0) {
             return EMPTY;
         }
-        byte[][] rawKeys = new byte[size][];
+        byte[] @Nullable [] rawKeys = new byte[size][];
         long[] seqWord0 = new long[size];
         long[] seqMask0 = new long[size];
         long[] seqWord1 = new long[size];
@@ -100,15 +100,21 @@ final class Utf8JsonKeyMatcher {
         boolean ascii = true;
         for (int i = 0; i < size; i++) {
             byte[] bytes = keys.get(i).getBytes(StandardCharsets.UTF_8);
-            rawKeys[i] = bytes;
-            if (ascii) {
-                for (byte b : bytes) {
-                    if (b < 0) {
-                        ascii = false;
-                        break;
-                    }
+            boolean requiresEscape = false;
+            for (byte b : bytes) {
+                if (b < 0) {
+                    ascii = false;
+                } else if (b < 0x20 || b == '"' || b == '\\') {
+                    requiresEscape = true;
                 }
             }
+            if (requiresEscape) {
+                // Keys requiring JSON escaping cannot be matched directly against raw JSON source bytes.
+                rawKeys[i] = null;
+                seqTotalLen[i] = -1;
+                continue;
+            }
+            rawKeys[i] = bytes;
             int total = bytes.length + 2; // key + '"' + ':'
             if (total <= 16) {
                 seqTotalLen[i] = total;
@@ -141,6 +147,9 @@ final class Utf8JsonKeyMatcher {
 
         for (int i = 0; i < size; i++) {
             byte[] raw = rawKeys[i];
+            if (raw == null) {
+                continue;
+            }
             byte[] stored = (caseInsensitive && ascii) ? toLowerAscii(raw) : raw;
             int slot = hash(stored, 0, stored.length, false) & mask;
             while (tableKeys[slot] != null) {
@@ -182,6 +191,9 @@ final class Utf8JsonKeyMatcher {
             return -1;
         }
         byte[] expected = keyBytes[seqIndex];
+        if (expected == null) {
+            return -1;
+        }
         int klen = expected.length;
         int closePos = start + klen;
         if (closePos < end && buf[closePos] == '"' && Arrays.equals(buf, start, closePos, expected, 0, klen)) {

@@ -27,6 +27,7 @@ import java.io.IOException;
 import java.util.Collection;
 import java.util.List;
 import java.util.RandomAccess;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Customized iterable serializer.
@@ -52,7 +53,7 @@ final class CustomizedIterableSerializer<T> extends AbstractIterableSerializer<T
         int index = 0;
         try (Encoder array = encoder.encodeArray(type)) {
             try {
-                if (value instanceof List<T> list && value instanceof RandomAccess) {
+                if (value instanceof List<T> list && value instanceof RandomAccess && !(list instanceof CopyOnWriteArrayList)) {
                     int size = list.size();
                     for (; index < size; index++) {
                         T t = list.get(index);

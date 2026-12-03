@@ -53,6 +53,7 @@ import tools.jackson.core.JsonToken;
 import tools.jackson.core.ObjectReadContext;
 import tools.jackson.core.ObjectWriteContext;
 import tools.jackson.core.PrettyPrinter;
+import tools.jackson.core.StreamReadConstraints;
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.core.StreamWriteFeature;
 import tools.jackson.core.TokenStreamFactory;
@@ -108,6 +109,7 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
     private final Serializer.EncoderContext encoderContext;
     private final Deserializer.DecoderContext decoderContext;
     private final JsonFactory jsonFactory;
+    private final StreamReadConstraints streamReadConstraints;
     private final LimitingStream.RemainingLimits streamLimits;
     private final CoercionPolicy coercionPolicy;
     private final boolean jsonViewEnabled;
@@ -143,11 +145,12 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         this.decoderContext = registry.newDecoderContext(view);
         this.jacksonConfiguration = jacksonConfiguration;
         this.jsonFactory = buildJsonFactory(jacksonConfiguration);
+        this.streamReadConstraints = this.jsonFactory.streamReadConstraints();
         this.streamLimits = LimitingStream.limitsFromConfiguration(serdeConfiguration);
         this.coercionPolicy = CoercionPolicy.fromConfiguration(this.decoderContext.getDeserializationConfiguration().orElse(null));
         this.jsonViewEnabled = serdeConfiguration.isJsonViewEnabled();
         this.useDirectJsonEncoder = canUseDirectJsonEncoder(jacksonConfiguration);
-        this.useDirectJsonDecoder = canUseDirectJsonDecoder(jacksonConfiguration);
+        this.useDirectJsonDecoder = canUseDirectJsonDecoder(jacksonConfiguration, this.streamReadConstraints);
         this.specificType = specificType;
         this.specificDeserializer = specificDeserializer;
         this.specificSerializer = serializer;
@@ -264,7 +267,11 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         return true;
     }
 
-    private static boolean canUseDirectJsonDecoder(SerdeJacksonConfiguration jacksonConfiguration) {
+    private static boolean canUseDirectJsonDecoder(SerdeJacksonConfiguration jacksonConfiguration,
+                                                   StreamReadConstraints streamReadConstraints) {
+        if (streamReadConstraints.hasMaxTokenCount()) {
+            return false;
+        }
         for (Map.Entry<TokenStreamFactory.Feature, Boolean> e : jacksonConfiguration.getJsonFactoryFeatures().entrySet()) {
             if (e.getValue() != e.getKey().enabledByDefault()) {
                 return false;
@@ -380,7 +387,11 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
     @Override
     public <T> @Nullable T readValue(byte[] byteArray, Argument<T> type) throws IOException {
         if (useDirectJsonDecoder && Utf8JsonByteDecoder.isUtf8Compatible(byteArray)) {
-            return readValueDirect(byteArray, type);
+            try {
+                return readValueDirect(byteArray, type);
+            } catch (StreamReadException pe) {
+                throw new JsonSyntaxException(pe);
+            }
         }
         try (JsonParser parser = jsonFactory.createParser(byteArray)) {
             return readValue(parser, type);
@@ -399,7 +410,7 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
             } else {
                 deserializer = context.findDeserializer(type).createSpecific(context, (Argument) type);
             }
-            final Decoder decoder = Utf8JsonByteDecoder.create(byteArray, streamLimits, coercionPolicy);
+            final Decoder decoder = Utf8JsonByteDecoder.create(byteArray, streamLimits, coercionPolicy, streamReadConstraints);
             return (T) deserializer.deserializeNullable(decoder, context, type);
         }
     }
@@ -418,7 +429,9 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
     public void writeValue(OutputStream outputStream, @Nullable Object object) throws IOException {
         if (useDirectJsonEncoder) {
             if (object == null) {
-                outputStream.write(Utf8JsonByteEncoder.NULL_BYTES);
+                try (OutputStream out = outputStream) {
+                    out.write(Utf8JsonByteEncoder.NULL_BYTES);
+                }
                 return;
             }
             writeValueDirectToStream(outputStream, (Argument) Argument.of(object.getClass()), object);
@@ -437,7 +450,9 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
     public <T> void writeValue(OutputStream outputStream, Argument<T> type, @Nullable T object) throws IOException {
         if (useDirectJsonEncoder) {
             if (object == null) {
-                outputStream.write(Utf8JsonByteEncoder.NULL_BYTES);
+                try (OutputStream out = outputStream) {
+                    out.write(Utf8JsonByteEncoder.NULL_BYTES);
+                }
                 return;
             }
             writeValueDirectToStream(outputStream, type, object);
@@ -453,20 +468,22 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
     }
 
     private <T> void writeValueDirectToStream(OutputStream outputStream, Argument<T> type, T object) throws IOException {
-        BufferRecycler bufferRecycler = jsonFactory._getBufferRecycler();
-        byte[] initialBlock = bufferRecycler.allocByteBuffer(BufferRecycler.BYTE_WRITE_CONCAT_BUFFER, outputSizeHint);
-        byte[] releaseBlock = initialBlock;
-        try {
-            Utf8JsonByteEncoder encoder = new Utf8JsonByteEncoder(initialBlock, outputStream, streamLimits);
-            writeValueDirect(encoder, object, type);
-            encoder.flushToOutputStream();
-            byte[] finalBlock = encoder.buffer();
-            if (finalBlock.length <= MAX_OUTPUT_SIZE_HINT) {
-                releaseBlock = finalBlock;
+        try (OutputStream out = outputStream) {
+            BufferRecycler bufferRecycler = jsonFactory._getBufferRecycler();
+            byte[] initialBlock = bufferRecycler.allocByteBuffer(BufferRecycler.BYTE_WRITE_CONCAT_BUFFER, outputSizeHint);
+            byte[] releaseBlock = initialBlock;
+            try {
+                Utf8JsonByteEncoder encoder = new Utf8JsonByteEncoder(initialBlock, out, streamLimits);
+                writeValueDirect(encoder, object, type);
+                encoder.flushToOutputStream();
+                byte[] finalBlock = encoder.buffer();
+                if (finalBlock.length <= MAX_OUTPUT_SIZE_HINT) {
+                    releaseBlock = finalBlock;
+                }
+            } finally {
+                bufferRecycler.releaseByteBuffer(BufferRecycler.BYTE_WRITE_CONCAT_BUFFER, releaseBlock);
+                bufferRecycler.releaseToPool();
             }
-        } finally {
-            bufferRecycler.releaseByteBuffer(BufferRecycler.BYTE_WRITE_CONCAT_BUFFER, releaseBlock);
-            bufferRecycler.releaseToPool();
         }
     }
 
@@ -638,7 +655,11 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         Objects.requireNonNull(type, TYPE_NULL_MSG);
         Objects.requireNonNull(byteArray, "Byte array cannot be null");
         if (useDirectJsonDecoder && Utf8JsonByteDecoder.isUtf8Compatible(byteArray)) {
-            return updateValueDirect(byteArray, valueToUpdate, type);
+            try {
+                return updateValueDirect(byteArray, valueToUpdate, type);
+            } catch (StreamReadException pe) {
+                throw new JsonSyntaxException(pe);
+            }
         }
         try (JsonParser parser = jsonFactory.createParser(byteArray)) {
             return updateValue(parser, valueToUpdate, type);
@@ -663,7 +684,7 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
             if (!(deserializer instanceof UpdatingDeserializer<T> updatingDeserializer)) {
                 throw new UnsupportedOperationException("Updating existing value of type [" + type + "] is not supported");
             }
-            final Decoder decoder = Utf8JsonByteDecoder.create(byteArray, streamLimits, coercionPolicy);
+            final Decoder decoder = Utf8JsonByteDecoder.create(byteArray, streamLimits, coercionPolicy, streamReadConstraints);
             if (!decoder.decodeNull()) {
                 updatingDeserializer.deserializeInto(decoder, context, type, value);
             }

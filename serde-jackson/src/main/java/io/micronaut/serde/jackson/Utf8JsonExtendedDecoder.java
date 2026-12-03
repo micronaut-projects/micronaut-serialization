@@ -19,6 +19,7 @@ import io.micronaut.core.annotation.Internal;
 import io.micronaut.json.tree.JsonNode;
 import io.micronaut.serde.config.CoercionPolicy.Shape;
 import io.micronaut.serde.config.CoercionPolicy.Target;
+import io.micronaut.serde.exceptions.NullValueSerdeException;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.core.JsonToken;
 
@@ -38,7 +39,108 @@ import java.util.Map;
 @Internal
 final class Utf8JsonExtendedDecoder {
 
+    private static final int MIN_BYTE_I = -128;
+    private static final int MAX_BYTE_I = 255;
+
     private Utf8JsonExtendedDecoder() {
+    }
+
+    static @Nullable Byte decodeByteInternal(Utf8JsonByteDecoder dec, boolean nullable) throws IOException {
+        dec.prepareValue();
+        int p = dec.pos;
+        if (p >= dec.end) {
+            throw dec.syntaxError("Unexpected end-of-input");
+        }
+        byte c = dec.buf[p];
+        if (c == 'n') {
+            dec.consumeNullLiteral();
+            if (nullable) {
+                return null;
+            }
+            throw NullValueSerdeException.unexpectedToken(JsonToken.VALUE_NUMBER_INT, JsonToken.VALUE_NULL);
+        }
+        if (c == 't' || c == 'f') {
+            boolean bVal = dec.consumeBooleanLiteral();
+            if ((dec.integerShapes & Shape.BOOLEAN.bit()) == 0) {
+                throw dec.coercionFailure(Target.INTEGER, Shape.BOOLEAN, bVal ? "true" : "false");
+            }
+            return (byte) (bVal ? 1 : 0);
+        }
+        if (c == '[') {
+            dec.checkCoercion(dec.integerShapes, Target.INTEGER, Shape.ARRAY, null);
+            if (dec.beginUnwrapArray()) {
+                byte unwrapped = dec.decodeByte();
+                if (dec.endUnwrapArray()) {
+                    return unwrapped;
+                }
+                throw dec.createDeserializationException("Expected one string, but got array of multiple values", null);
+            }
+            throw dec.unexpectedToken(JsonToken.VALUE_NUMBER_INT, c);
+        }
+        if (c == '-' || (c >= '0' && c <= '9')) {
+            int val = dec.decodeInt();
+            if (val < MIN_BYTE_I || val > MAX_BYTE_I) {
+                throw dec.createDeserializationException("Numeric value (" + val + ") out of range of Java byte", val);
+            }
+            return (byte) val;
+        }
+        if (c == '"') {
+            String str = dec.readStringAfterOpenQuote(p + 1, true);
+            if ((dec.integerShapes & Shape.STRING.bit()) == 0) {
+                throw dec.coercionFailure(Target.INTEGER, Shape.STRING, str);
+            }
+            throw dec.createDeserializationException("Current token (VALUE_STRING) not numeric, can not use numeric value accessors", str);
+        }
+        throw dec.unexpectedToken(JsonToken.VALUE_NUMBER_INT, c);
+    }
+
+    static @Nullable Short decodeShortInternal(Utf8JsonByteDecoder dec, boolean nullable) throws IOException {
+        dec.prepareValue();
+        int p = dec.pos;
+        if (p >= dec.end) {
+            throw dec.syntaxError("Unexpected end-of-input");
+        }
+        byte c = dec.buf[p];
+        if (c == 'n') {
+            dec.consumeNullLiteral();
+            if (nullable) {
+                return null;
+            }
+            throw NullValueSerdeException.unexpectedToken(JsonToken.VALUE_NUMBER_INT, JsonToken.VALUE_NULL);
+        }
+        if (c == 't' || c == 'f') {
+            boolean bVal = dec.consumeBooleanLiteral();
+            if ((dec.integerShapes & Shape.BOOLEAN.bit()) == 0) {
+                throw dec.coercionFailure(Target.INTEGER, Shape.BOOLEAN, bVal ? "true" : "false");
+            }
+            return (short) (bVal ? 1 : 0);
+        }
+        if (c == '[') {
+            dec.checkCoercion(dec.integerShapes, Target.INTEGER, Shape.ARRAY, null);
+            if (dec.beginUnwrapArray()) {
+                short unwrapped = dec.decodeShort();
+                if (dec.endUnwrapArray()) {
+                    return unwrapped;
+                }
+                throw dec.createDeserializationException("Expected one string, but got array of multiple values", null);
+            }
+            throw dec.unexpectedToken(JsonToken.VALUE_NUMBER_INT, c);
+        }
+        if (c == '-' || (c >= '0' && c <= '9')) {
+            int val = dec.decodeInt();
+            if (val < Short.MIN_VALUE || val > Short.MAX_VALUE) {
+                throw dec.createDeserializationException("Numeric value (" + val + ") out of range of Java short", val);
+            }
+            return (short) val;
+        }
+        if (c == '"') {
+            String str = dec.readStringAfterOpenQuote(p + 1, true);
+            if ((dec.integerShapes & Shape.STRING.bit()) == 0) {
+                throw dec.coercionFailure(Target.INTEGER, Shape.STRING, str);
+            }
+            throw dec.createDeserializationException("Current token (VALUE_STRING) not numeric, can not use numeric value accessors", str);
+        }
+        throw dec.unexpectedToken(JsonToken.VALUE_NUMBER_INT, c);
     }
 
     static @Nullable BigInteger decodeBigIntegerNullable(Utf8JsonByteDecoder dec) throws IOException {
@@ -51,13 +153,21 @@ final class Utf8JsonExtendedDecoder {
         if (c == '-' || (c >= '0' && c <= '9')) {
             int start = p;
             boolean isFloat = dec.scanNumberEnd();
-            String raw = new String(dec.buf, start, dec.pos - start, StandardCharsets.ISO_8859_1);
+            int rawLen = dec.pos - start;
+            if (isFloat) {
+                dec.streamReadConstraints.validateFPLength(rawLen);
+            } else {
+                dec.streamReadConstraints.validateIntegerLength(rawLen);
+            }
+            String raw = new String(dec.buf, start, rawLen, StandardCharsets.ISO_8859_1);
             if (isFloat) {
                 if ((dec.integerShapes & Shape.FLOAT_NUMBER.bit()) == 0) {
                     throw dec.coercionFailure(Target.INTEGER, Shape.FLOAT_NUMBER, raw);
                 }
                 dec.finishValue();
-                return new BigDecimal(raw).toBigInteger();
+                BigDecimal bd = new BigDecimal(raw);
+                dec.streamReadConstraints.validateBigIntegerScale(bd.scale());
+                return bd.toBigInteger();
             }
             dec.finishValue();
             return new BigInteger(raw);
@@ -107,8 +217,14 @@ final class Utf8JsonExtendedDecoder {
         byte c = dec.buf[p];
         if (c == '-' || (c >= '0' && c <= '9')) {
             int start = p;
-            dec.scanNumberEnd();
-            String raw = new String(dec.buf, start, dec.pos - start, StandardCharsets.ISO_8859_1);
+            boolean isFloat = dec.scanNumberEnd();
+            int rawLen = dec.pos - start;
+            if (isFloat) {
+                dec.streamReadConstraints.validateFPLength(rawLen);
+            } else {
+                dec.streamReadConstraints.validateIntegerLength(rawLen);
+            }
+            String raw = new String(dec.buf, start, rawLen, StandardCharsets.ISO_8859_1);
             dec.finishValue();
             return new BigDecimal(raw);
         }
@@ -263,7 +379,13 @@ final class Utf8JsonExtendedDecoder {
     private static Number decodeBestNumber(Utf8JsonByteDecoder dec) throws IOException {
         int start = dec.pos;
         boolean isFloat = dec.scanNumberEnd();
-        String raw = new String(dec.buf, start, dec.pos - start, StandardCharsets.ISO_8859_1);
+        int rawLen = dec.pos - start;
+        if (isFloat) {
+            dec.streamReadConstraints.validateFPLength(rawLen);
+        } else {
+            dec.streamReadConstraints.validateIntegerLength(rawLen);
+        }
+        String raw = new String(dec.buf, start, rawLen, StandardCharsets.ISO_8859_1);
         dec.finishValue();
         if (isFloat) {
             return Double.valueOf(raw);

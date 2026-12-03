@@ -23,6 +23,7 @@ import io.micronaut.serde.KeysAwareEncoder;
 import io.micronaut.serde.KeysSupport;
 import io.micronaut.serde.LimitingStream;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.core.SerializableString;
 import tools.jackson.core.io.NumberOutput;
 
 import java.io.IOException;
@@ -84,6 +85,9 @@ final class Utf8JsonByteEncoder extends LimitingStream implements KeysAwareEncod
     @Nullable
     private Keys currentKeys;
     private byte @Nullable [][] currentEncodedKeys;
+    // Per-depth path tracking for RFC 6901 JSON Pointer diagnostics in currentPath().
+    private @Nullable Object[] pathKeys = new Object[8];
+    private int[] pathIndices = new int[8];
 
     Utf8JsonByteEncoder(byte[] initialBuffer, RemainingLimits remainingLimits) {
         this(initialBuffer, null, remainingLimits);
@@ -137,20 +141,20 @@ final class Utf8JsonByteEncoder extends LimitingStream implements KeysAwareEncod
                 } else if (c < 0x800) {
                     tmp[p++] = (byte) (0xC0 | (c >> 6));
                     tmp[p++] = (byte) (0x80 | (c & 0x3F));
-                } else if (c >= 0xD800 && c <= 0xDBFF && i + 1 < len) {
-                    char low = key.charAt(i + 1);
-                    if (low >= 0xDC00 && low <= 0xDFFF) {
-                        int cp = 0x10000 + ((c - 0xD800) << 10) + (low - 0xDC00);
-                        tmp[p++] = (byte) (0xF0 | (cp >> 18));
-                        tmp[p++] = (byte) (0x80 | ((cp >> 12) & 0x3F));
-                        tmp[p++] = (byte) (0x80 | ((cp >> 6) & 0x3F));
-                        tmp[p++] = (byte) (0x80 | (cp & 0x3F));
-                        i++;
-                    } else {
-                        tmp[p++] = (byte) (0xE0 | (c >> 12));
-                        tmp[p++] = (byte) (0x80 | ((c >> 6) & 0x3F));
-                        tmp[p++] = (byte) (0x80 | (c & 0x3F));
+                } else if (c >= 0xD800 && c <= 0xDFFF) {
+                    if (c <= 0xDBFF && i + 1 < len) {
+                        char low = key.charAt(i + 1);
+                        if (low >= 0xDC00 && low <= 0xDFFF) {
+                            int cp = 0x10000 + ((c - 0xD800) << 10) + (low - 0xDC00);
+                            tmp[p++] = (byte) (0xF0 | (cp >> 18));
+                            tmp[p++] = (byte) (0x80 | ((cp >> 12) & 0x3F));
+                            tmp[p++] = (byte) (0x80 | ((cp >> 6) & 0x3F));
+                            tmp[p++] = (byte) (0x80 | (cp & 0x3F));
+                            i++;
+                            continue;
+                        }
                     }
+                    p = writeUnicodeEscape(tmp, p, c);
                 } else {
                     tmp[p++] = (byte) (0xE0 | (c >> 12));
                     tmp[p++] = (byte) (0x80 | ((c >> 6) & 0x3F));
@@ -176,6 +180,7 @@ final class Utf8JsonByteEncoder extends LimitingStream implements KeysAwareEncod
         }
         if (valuePrefix == VALUE_PREFIX_ARRAY_NEXT) {
             buf[p++] = ',';
+            pathIndices[depth - 1]++;
         }
         buf[p++] = '[';
         pos = p;
@@ -188,6 +193,11 @@ final class Utf8JsonByteEncoder extends LimitingStream implements KeysAwareEncod
         } else {
             pushDeepContainer();
         }
+        if (d >= pathKeys.length) {
+            growPathStacks(d);
+        }
+        pathKeys[d] = null;
+        pathIndices[d] = 0;
         depth = d + 1;
         currentArray = true;
         currentComma = false;
@@ -205,6 +215,7 @@ final class Utf8JsonByteEncoder extends LimitingStream implements KeysAwareEncod
         }
         if (valuePrefix == VALUE_PREFIX_ARRAY_NEXT) {
             buf[p++] = ',';
+            pathIndices[depth - 1]++;
         }
         buf[p++] = '{';
         pos = p;
@@ -217,6 +228,11 @@ final class Utf8JsonByteEncoder extends LimitingStream implements KeysAwareEncod
         } else {
             pushDeepContainer();
         }
+        if (d >= pathKeys.length) {
+            growPathStacks(d);
+        }
+        pathKeys[d] = null;
+        pathIndices[d] = -1;
         depth = d + 1;
         currentArray = false;
         currentComma = false;
@@ -262,7 +278,56 @@ final class Utf8JsonByteEncoder extends LimitingStream implements KeysAwareEncod
     }
 
     @Override
+    public String currentPath() {
+        int d = depth;
+        if (d == 0) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder(d * 8);
+        for (int i = 0; i < d; i++) {
+            Object key = pathKeys[i];
+            int idx = pathIndices[i];
+            if (key instanceof Keys keys) {
+                if (idx >= 0) {
+                    SerializableString[] serializableKeys = (SerializableString[]) KeysSupport.get(keys, JACKSON_KEYS_INDEX)[JacksonKeysProvider.SERIALIZABLE_KEYS_INDEX];
+                    appendJsonPointerSegment(sb, serializableKeys[idx].getValue());
+                }
+            } else if (key instanceof String str) {
+                appendJsonPointerSegment(sb, str);
+            } else if (idx >= 0) {
+                sb.append('/').append(idx);
+            }
+        }
+        return sb.toString();
+    }
+
+    private static void appendJsonPointerSegment(StringBuilder sb, String segment) {
+        sb.append('/');
+        int len = segment.length();
+        for (int i = 0; i < len; i++) {
+            char c = segment.charAt(i);
+            if (c == '~') {
+                sb.append("~0");
+            } else if (c == '/') {
+                sb.append("~1");
+            } else {
+                sb.append(c);
+            }
+        }
+    }
+
+    private void growPathStacks(int requiredIndex) {
+        int newLen = Math.max(pathKeys.length << 1, requiredIndex + 1);
+        pathKeys = Arrays.copyOf(pathKeys, newLen);
+        pathIndices = Arrays.copyOf(pathIndices, newLen);
+    }
+
+    @Override
     public void encodeKey(Keys keys, int index) throws IOException {
+        if (depth > 0) {
+            pathKeys[depth - 1] = keys;
+            pathIndices[depth - 1] = index;
+        }
         byte[][] encodedKeys = currentEncodedKeys;
         if (keys != currentKeys || encodedKeys == null) {
             encodedKeys = loadEncodedKeys(keys);
@@ -294,7 +359,28 @@ final class Utf8JsonByteEncoder extends LimitingStream implements KeysAwareEncod
 
     @Override
     public void encodeKey(String key) throws IOException {
+        if (depth > 0) {
+            pathKeys[depth - 1] = key;
+            pathIndices[depth - 1] = -1;
+        }
         int len = key.length();
+        if (out != null && len + 4 > buf.length) {
+            if (pos + 2 > buf.length) {
+                ensureCapacity(2);
+            }
+            if (currentComma) {
+                buf[pos++] = ',';
+            } else {
+                currentComma = true;
+            }
+            buf[pos++] = '"';
+            writeStringSlow(key, 0, len);
+            if (pos >= buf.length) {
+                ensureCapacity(1);
+            }
+            buf[pos++] = ':';
+            return;
+        }
         int p = pos;
         if (p + len + 4 > buf.length) {
             ensureCapacity(len + 4);
@@ -320,6 +406,23 @@ final class Utf8JsonByteEncoder extends LimitingStream implements KeysAwareEncod
     @Override
     public void encodeString(String value) throws IOException {
         int len = value.length();
+        if (out != null && len + 3 > buf.length) {
+            if (pos + 2 > buf.length) {
+                ensureCapacity(2);
+            }
+            int vp = valuePrefix;
+            if (vp != VALUE_PREFIX_NONE) {
+                if (vp == VALUE_PREFIX_ARRAY_NEXT) {
+                    buf[pos++] = ',';
+                    pathIndices[depth - 1]++;
+                } else {
+                    valuePrefix = VALUE_PREFIX_ARRAY_NEXT;
+                }
+            }
+            buf[pos++] = '"';
+            writeStringSlow(value, 0, len);
+            return;
+        }
         int p = pos;
         if (p + len + 3 > buf.length) {
             ensureCapacity(len + 3);
@@ -329,6 +432,7 @@ final class Utf8JsonByteEncoder extends LimitingStream implements KeysAwareEncod
         if (vp != VALUE_PREFIX_NONE) {
             if (vp == VALUE_PREFIX_ARRAY_NEXT) {
                 buf[p++] = ',';
+                pathIndices[depth - 1]++;
             } else {
                 valuePrefix = VALUE_PREFIX_ARRAY_NEXT;
             }
@@ -360,6 +464,7 @@ final class Utf8JsonByteEncoder extends LimitingStream implements KeysAwareEncod
         if (vp != VALUE_PREFIX_NONE) {
             if (vp == VALUE_PREFIX_ARRAY_NEXT) {
                 buf[p++] = ',';
+                pathIndices[depth - 1]++;
             } else {
                 valuePrefix = VALUE_PREFIX_ARRAY_NEXT;
             }
@@ -407,6 +512,7 @@ final class Utf8JsonByteEncoder extends LimitingStream implements KeysAwareEncod
         if (vp != VALUE_PREFIX_NONE) {
             if (vp == VALUE_PREFIX_ARRAY_NEXT) {
                 buf[p++] = ',';
+                pathIndices[depth - 1]++;
             } else {
                 valuePrefix = VALUE_PREFIX_ARRAY_NEXT;
             }
@@ -425,6 +531,7 @@ final class Utf8JsonByteEncoder extends LimitingStream implements KeysAwareEncod
         if (vp != VALUE_PREFIX_NONE) {
             if (vp == VALUE_PREFIX_ARRAY_NEXT) {
                 buf[p++] = ',';
+                pathIndices[depth - 1]++;
             } else {
                 valuePrefix = VALUE_PREFIX_ARRAY_NEXT;
             }
@@ -464,6 +571,10 @@ final class Utf8JsonByteEncoder extends LimitingStream implements KeysAwareEncod
     public void encodeBinary(byte[] data) throws IOException {
         int dataLen = data.length;
         int encodedLen = ((dataLen + 2) / 3) * 4;
+        if (out != null && encodedLen + 3 > buf.length) {
+            encodeBinaryChunked(data, dataLen);
+            return;
+        }
         int p = pos;
         if (p + encodedLen + 3 > buf.length) {
             ensureCapacity(encodedLen + 3);
@@ -473,6 +584,7 @@ final class Utf8JsonByteEncoder extends LimitingStream implements KeysAwareEncod
         if (vp != VALUE_PREFIX_NONE) {
             if (vp == VALUE_PREFIX_ARRAY_NEXT) {
                 buf[p++] = ',';
+                pathIndices[depth - 1]++;
             } else {
                 valuePrefix = VALUE_PREFIX_ARRAY_NEXT;
             }
@@ -511,6 +623,66 @@ final class Utf8JsonByteEncoder extends LimitingStream implements KeysAwareEncod
         pos = p;
     }
 
+    private void encodeBinaryChunked(byte[] data, int dataLen) throws IOException {
+        if (pos + 2 > buf.length) {
+            ensureCapacity(2);
+        }
+        int vp = valuePrefix;
+        if (vp != VALUE_PREFIX_NONE) {
+            if (vp == VALUE_PREFIX_ARRAY_NEXT) {
+                buf[pos++] = ',';
+                pathIndices[depth - 1]++;
+            } else {
+                valuePrefix = VALUE_PREFIX_ARRAY_NEXT;
+            }
+        }
+        buf[pos++] = '"';
+        byte[] alphabet = BASE64_ALPHABET;
+        int i = 0;
+        int endFull = dataLen - 2;
+        while (i < endFull) {
+            if (pos + 4 > buf.length) {
+                ensureCapacity(4);
+            }
+            byte[] b = buf;
+            int p = pos;
+            int limit = b.length - 4;
+            while (i < endFull && p <= limit) {
+                int triple = ((data[i] & 0xFF) << 16) | ((data[i + 1] & 0xFF) << 8) | (data[i + 2] & 0xFF);
+                b[p] = alphabet[(triple >>> 18) & 0x3F];
+                b[p + 1] = alphabet[(triple >>> 12) & 0x3F];
+                b[p + 2] = alphabet[(triple >>> 6) & 0x3F];
+                b[p + 3] = alphabet[triple & 0x3F];
+                p += 4;
+                i += 3;
+            }
+            pos = p;
+        }
+        int remaining = dataLen - i;
+        if (pos + 5 > buf.length) {
+            ensureCapacity(5);
+        }
+        byte[] b = buf;
+        int p = pos;
+        if (remaining == 1) {
+            int v = data[i] & 0xFF;
+            b[p] = alphabet[v >>> 2];
+            b[p + 1] = alphabet[(v << 4) & 0x3F];
+            b[p + 2] = '=';
+            b[p + 3] = '=';
+            p += 4;
+        } else if (remaining == 2) {
+            int v = ((data[i] & 0xFF) << 8) | (data[i + 1] & 0xFF);
+            b[p] = alphabet[v >>> 10];
+            b[p + 1] = alphabet[(v >>> 4) & 0x3F];
+            b[p + 2] = alphabet[(v << 2) & 0x3F];
+            b[p + 3] = '=';
+            p += 4;
+        }
+        b[p++] = '"';
+        pos = p;
+    }
+
     @Override
     public void encodeNull() throws IOException {
         int p = pos;
@@ -522,6 +694,7 @@ final class Utf8JsonByteEncoder extends LimitingStream implements KeysAwareEncod
         if (vp != VALUE_PREFIX_NONE) {
             if (vp == VALUE_PREFIX_ARRAY_NEXT) {
                 buf[p++] = ',';
+                pathIndices[depth - 1]++;
             } else {
                 valuePrefix = VALUE_PREFIX_ARRAY_NEXT;
             }
@@ -545,6 +718,7 @@ final class Utf8JsonByteEncoder extends LimitingStream implements KeysAwareEncod
         if (vp != VALUE_PREFIX_NONE) {
             if (vp == VALUE_PREFIX_ARRAY_NEXT) {
                 buf[p++] = ',';
+                pathIndices[depth - 1]++;
             } else {
                 valuePrefix = VALUE_PREFIX_ARRAY_NEXT;
             }
@@ -564,6 +738,7 @@ final class Utf8JsonByteEncoder extends LimitingStream implements KeysAwareEncod
         if (vp != VALUE_PREFIX_NONE) {
             if (vp == VALUE_PREFIX_ARRAY_NEXT) {
                 buf[p++] = ',';
+                pathIndices[depth - 1]++;
             } else {
                 valuePrefix = VALUE_PREFIX_ARRAY_NEXT;
             }
@@ -615,24 +790,29 @@ final class Utf8JsonByteEncoder extends LimitingStream implements KeysAwareEncod
                 b[p] = (byte) (0xC0 | (c >> 6));
                 b[p + 1] = (byte) (0x80 | (c & 0x3F));
                 pos = p + 2;
-            } else if (c >= 0xD800 && c <= 0xDBFF && i + 1 < len) {
-                char low = value.charAt(i + 1);
-                if (low >= 0xDC00 && low <= 0xDFFF) {
-                    if (pos + 4 > buf.length) {
-                        ensureCapacity(4);
+            } else if (c >= 0xD800 && c <= 0xDFFF) {
+                if (c <= 0xDBFF && i + 1 < len) {
+                    char low = value.charAt(i + 1);
+                    if (low >= 0xDC00 && low <= 0xDFFF) {
+                        if (pos + 4 > buf.length) {
+                            ensureCapacity(4);
+                        }
+                        int cp = 0x10000 + ((c - 0xD800) << 10) + (low - 0xDC00);
+                        byte[] b = buf;
+                        int p = pos;
+                        b[p] = (byte) (0xF0 | (cp >> 18));
+                        b[p + 1] = (byte) (0x80 | ((cp >> 12) & 0x3F));
+                        b[p + 2] = (byte) (0x80 | ((cp >> 6) & 0x3F));
+                        b[p + 3] = (byte) (0x80 | (cp & 0x3F));
+                        pos = p + 4;
+                        i++;
+                        continue;
                     }
-                    int cp = 0x10000 + ((c - 0xD800) << 10) + (low - 0xDC00);
-                    byte[] b = buf;
-                    int p = pos;
-                    b[p] = (byte) (0xF0 | (cp >> 18));
-                    b[p + 1] = (byte) (0x80 | ((cp >> 12) & 0x3F));
-                    b[p + 2] = (byte) (0x80 | ((cp >> 6) & 0x3F));
-                    b[p + 3] = (byte) (0x80 | (cp & 0x3F));
-                    pos = p + 4;
-                    i++;
-                } else {
-                    writeThreeByteUtf8(c);
                 }
+                if (pos + 6 > buf.length) {
+                    ensureCapacity(6);
+                }
+                pos = writeUnicodeEscape(buf, pos, c);
             } else {
                 writeThreeByteUtf8(c);
             }
@@ -653,6 +833,16 @@ final class Utf8JsonByteEncoder extends LimitingStream implements KeysAwareEncod
         b[p + 1] = (byte) (0x80 | ((c >> 6) & 0x3F));
         b[p + 2] = (byte) (0x80 | (c & 0x3F));
         pos = p + 3;
+    }
+
+    private static int writeUnicodeEscape(byte[] b, int p, char c) {
+        b[p] = '\\';
+        b[p + 1] = 'u';
+        b[p + 2] = HEX_UPPER[(c >>> 12) & 0xF];
+        b[p + 3] = HEX_UPPER[(c >>> 8) & 0xF];
+        b[p + 4] = HEX_UPPER[(c >>> 4) & 0xF];
+        b[p + 5] = HEX_UPPER[c & 0xF];
+        return p + 6;
     }
 
     private static int writeAsciiEscape(byte[] b, int p, char c) {
