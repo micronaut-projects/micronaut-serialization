@@ -42,6 +42,7 @@ import io.micronaut.serde.support.util.BufferingJsonNodeProcessor;
 import io.micronaut.serde.support.util.JsonNodeDecoder;
 import io.micronaut.serde.support.util.JsonNodeEncoder;
 import io.micronaut.serde.support.util.JsonViewUtil;
+import io.micronaut.serde.support.util.SpecificSerdeCache;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import org.jspecify.annotations.Nullable;
@@ -80,6 +81,8 @@ import java.util.function.Consumer;
 @BootstrapContextCompatible
 @Order(150) // lower precedence than Jackson JSON (@Primary) and BSON JSON
 public final class CborObjectMapper implements ObjectMapper {
+    private static final String VALUE_TO_UPDATE_NULL = "Value to update cannot be null";
+    private static final String TYPE_NULL = "Type cannot be null";
 
     private final SerdeRegistry registry;
     private final SerdeConfiguration serdeConfiguration;
@@ -97,6 +100,11 @@ public final class CborObjectMapper implements ObjectMapper {
     private final Deserializer<?> specificDeserializer;
     @Nullable
     private final Serializer<?> specificSerializer;
+    /**
+     * The serializers and deserializers of the types read and written without a specific mapper,
+     * which a call created without binding them to its document.
+     */
+    private final SpecificSerdeCache serdeCache = new SpecificSerdeCache();
 
     /**
      * Creates a CBOR mapper backed by the given registry and configuration.
@@ -291,7 +299,7 @@ public final class CborObjectMapper implements ObjectMapper {
             if (isSpecificType(argument)) {
                 serializer = (Serializer<? super T>) Objects.requireNonNull(specificSerializer);
             } else {
-                serializer = context.findSerializer(argument).createSpecific(context, argument);
+                serializer = serdeCache.findSerializer(context, argument);
             }
             final Encoder encoder = JacksonEncoder.create(gen, streamLimits);
             serializer.serialize(encoder, context, argument, value);
@@ -306,7 +314,7 @@ public final class CborObjectMapper implements ObjectMapper {
             if (isSpecificType(type)) {
                 deserializer = Objects.requireNonNull(specificDeserializer);
             } else {
-                deserializer = context.findDeserializer(type).createSpecific(context, type);
+                deserializer = serdeCache.findDeserializer(context, type);
             }
             final Decoder decoder = JacksonDecoder.create(parser, streamLimits, coercionPolicy);
             return (T) deserializer.deserializeNullable(decoder, context, type);
@@ -475,8 +483,8 @@ public final class CborObjectMapper implements ObjectMapper {
 
     @Override
     public <T> T updateValue(T valueToUpdate, Argument<T> type, @Nullable Object overrides) throws IOException {
-        Objects.requireNonNull(valueToUpdate, "Value to update cannot be null");
-        Objects.requireNonNull(type, "Type cannot be null");
+        Objects.requireNonNull(valueToUpdate, VALUE_TO_UPDATE_NULL);
+        Objects.requireNonNull(type, TYPE_NULL);
         if (overrides == null) {
             return valueToUpdate;
         }
@@ -498,8 +506,8 @@ public final class CborObjectMapper implements ObjectMapper {
 
     @Override
     public <T> T updateValue(T valueToUpdate, Argument<T> type, InputStream inputStream) throws IOException {
-        Objects.requireNonNull(valueToUpdate, "Value to update cannot be null");
-        Objects.requireNonNull(type, "Type cannot be null");
+        Objects.requireNonNull(valueToUpdate, VALUE_TO_UPDATE_NULL);
+        Objects.requireNonNull(type, TYPE_NULL);
         Objects.requireNonNull(inputStream, "Input stream cannot be null");
         try (JsonParser parser = cborFactory.createParser(inputStream)) {
             return updateValue(parser, valueToUpdate, type);
@@ -510,8 +518,8 @@ public final class CborObjectMapper implements ObjectMapper {
 
     @Override
     public <T> T updateValue(T valueToUpdate, Argument<T> type, byte[] byteArray) throws IOException {
-        Objects.requireNonNull(valueToUpdate, "Value to update cannot be null");
-        Objects.requireNonNull(type, "Type cannot be null");
+        Objects.requireNonNull(valueToUpdate, VALUE_TO_UPDATE_NULL);
+        Objects.requireNonNull(type, TYPE_NULL);
         Objects.requireNonNull(byteArray, "Byte array cannot be null");
         try (JsonParser parser = cborFactory.createParser(byteArray)) {
             return updateValue(parser, valueToUpdate, type);
