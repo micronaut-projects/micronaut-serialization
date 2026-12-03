@@ -24,6 +24,9 @@ import io.micronaut.serde.exceptions.path.ReferencePath;
 
 import java.io.IOException;
 import java.util.Collection;
+import java.util.List;
+import java.util.RandomAccess;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * The String iterable serializer.
@@ -40,13 +43,25 @@ final class StringIterableSerializer extends AbstractIterableSerializer<String> 
         final Encoder childEncoder = encoder.encodeArray(type);
         int index = 0;
         try {
-            for (String value : values) {
-                if (value == null) {
-                    childEncoder.encodeNull();
-                    continue;
+            if (values instanceof List<String> list && values instanceof RandomAccess && !(list instanceof CopyOnWriteArrayList)) {
+                int size = list.size();
+                for (; index < size; index++) {
+                    String value = list.get(index);
+                    if (value == null) {
+                        childEncoder.encodeNull();
+                    } else {
+                        childEncoder.encodeString(value);
+                    }
                 }
-                childEncoder.encodeString(value);
-                index++;
+            } else {
+                for (String value : values) {
+                    if (value == null) {
+                        childEncoder.encodeNull();
+                    } else {
+                        childEncoder.encodeString(value);
+                    }
+                    index++;
+                }
             }
         } catch (SerdeException e) {
             e.getPath().add(ReferencePath.ofCollection(values.getClass(), type, index));

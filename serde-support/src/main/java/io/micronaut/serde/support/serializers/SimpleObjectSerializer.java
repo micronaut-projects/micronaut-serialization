@@ -16,6 +16,7 @@
 package io.micronaut.serde.support.serializers;
 
 import io.micronaut.core.annotation.Internal;
+import io.micronaut.core.beans.UnsafeBeanReadProperty;
 import io.micronaut.core.type.Argument;
 import io.micronaut.serde.Encoder;
 import io.micronaut.serde.Keys;
@@ -32,9 +33,9 @@ import java.util.Objects;
 
 /**
  * Runtime object serializer optimized for repeatedly writing the same bean shape.
- * It snapshots the bean properties into arrays so the hot path can index directly
- * into properties, arguments, reference paths, serializers, scalar value kinds,
- * and precomputed {@link Keys}. Property names are written through
+ * It snapshots the bean properties into a flat descriptor array so the hot path can
+ * index directly into properties, arguments, reference paths, serializers, scalar
+ * value kinds, and precomputed {@link Keys}. Property names are written through
  * {@link KeysAwareEncoder} so encoders that support indexed keys can avoid
  * repeated string lookup or allocation.
  * <p>
@@ -60,33 +61,50 @@ import java.util.Objects;
 @Internal
 final class SimpleObjectSerializer<T> implements ObjectSerializer<T> {
 
-    private final SerBean.SerProperty<T, Object>[] writeProperties;
-    private final @Nullable Serializer<Object>[] serializers;
-    private final Argument<Object>[] arguments;
-    private final ReferencePath[] referencePaths;
-    private final byte[] valueKinds;
-    private final byte[] primitiveValueKinds;
+    private static final byte KIND_SERIALIZER = 0;
+    private static final byte KIND_STRING = 1;
+    private static final byte KIND_PRIMITIVE_BOOLEAN = 2;
+    private static final byte KIND_PRIMITIVE_BYTE = 3;
+    private static final byte KIND_PRIMITIVE_SHORT = 4;
+    private static final byte KIND_PRIMITIVE_CHAR = 5;
+    private static final byte KIND_PRIMITIVE_INT = 6;
+    private static final byte KIND_PRIMITIVE_LONG = 7;
+    private static final byte KIND_PRIMITIVE_FLOAT = 8;
+    private static final byte KIND_PRIMITIVE_DOUBLE = 9;
+    private static final byte KIND_BOXED_BOOLEAN = 10;
+    private static final byte KIND_BOXED_BYTE = 11;
+    private static final byte KIND_BOXED_SHORT = 12;
+    private static final byte KIND_BOXED_CHAR = 13;
+    private static final byte KIND_BOXED_INT = 14;
+    private static final byte KIND_BOXED_LONG = 15;
+    private static final byte KIND_BOXED_FLOAT = 16;
+    private static final byte KIND_BOXED_DOUBLE = 17;
+
+    private final ResolvedProperty<T>[] properties;
     private final Keys keys;
     private final boolean serializersResolved;
 
     @SuppressWarnings({"unchecked"})
     SimpleObjectSerializer(SerBean<T> serBean) {
-        this.writeProperties = serBean.writeProperties.toArray(SerBean.SerProperty[]::new);
-        this.serializers = new Serializer[writeProperties.length];
-        this.arguments = new Argument[writeProperties.length];
-        this.referencePaths = new ReferencePath[writeProperties.length];
-        this.valueKinds = new byte[writeProperties.length];
-        this.primitiveValueKinds = new byte[writeProperties.length];
+        int size = serBean.writeProperties.size();
+        this.properties = new ResolvedProperty[size];
         boolean resolved = true;
-        for (int i = 0; i < writeProperties.length; i++) {
-            SerBean.SerProperty<T, Object> property = writeProperties[i];
+        for (int i = 0; i < size; i++) {
+            SerBean.SerProperty<T, Object> property = serBean.writeProperties.get(i);
             Serializer<Object> serializer = property.serializer;
-            serializers[i] = serializer;
-            arguments[i] = property.argument;
-            referencePaths[i] = property.getReferencePath();
             byte valueKind = serializer == null ? DecoderValueKind.NONE_CODE : directValueKind(property, serializer);
-            valueKinds[i] = valueKind;
-            primitiveValueKinds[i] = property.primitive ? valueKind : DecoderValueKind.NONE_CODE;
+            UnsafeBeanReadProperty<T, Object> beanProperty = property instanceof SerBean.PropSerProperty<T, Object> prop
+                ? prop.beanProperty
+                : null;
+            byte dispatchKind = dispatchKind(valueKind, property.primitive && beanProperty != null);
+            this.properties[i] = new ResolvedProperty<>(
+                property,
+                beanProperty,
+                serializer,
+                property.argument,
+                property.getReferencePath(),
+                dispatchKind
+            );
             resolved &= serializer != null;
         }
         this.keys = serBean.propertyKeys;
@@ -107,7 +125,7 @@ final class SimpleObjectSerializer<T> implements ObjectSerializer<T> {
 
     private void serializeProperties(KeysAwareEncoder childEncoder, EncoderContext context, T value) throws IOException {
         int i = 0;
-        int left = writeProperties.length;
+        int left = properties.length;
         if (left > 3) {
             do {
                 serializeProperty(childEncoder, context, value, i);
@@ -134,7 +152,7 @@ final class SimpleObjectSerializer<T> implements ObjectSerializer<T> {
 
     private void serializeResolvedProperties(KeysAwareEncoder childEncoder, EncoderContext context, T value) throws IOException {
         int i = 0;
-        int left = writeProperties.length;
+        int left = properties.length;
         if (left > 3) {
             do {
                 serializeResolvedProperty(childEncoder, context, value, i);
@@ -171,7 +189,7 @@ final class SimpleObjectSerializer<T> implements ObjectSerializer<T> {
 
     private void serializePropertiesInto(KeysAwareEncoder keysAwareEncoder, EncoderContext context, T value) throws IOException {
         int i = 0;
-        int left = writeProperties.length;
+        int left = properties.length;
         if (left > 3) {
             do {
                 serializePropertyInto(keysAwareEncoder, context, value, i);
@@ -198,7 +216,7 @@ final class SimpleObjectSerializer<T> implements ObjectSerializer<T> {
 
     private void serializeResolvedPropertiesInto(KeysAwareEncoder keysAwareEncoder, EncoderContext context, T value) throws IOException {
         int i = 0;
-        int left = writeProperties.length;
+        int left = properties.length;
         if (left > 3) {
             do {
                 serializeResolvedPropertyInto(keysAwareEncoder, context, value, i);
@@ -227,7 +245,7 @@ final class SimpleObjectSerializer<T> implements ObjectSerializer<T> {
         try {
             serializePropertyInto(encoder, context, value, index);
         } catch (SerdeException e) {
-            e.getPath().add(referencePaths[index]);
+            e.getPath().add(properties[index].referencePath);
             throw e;
         }
     }
@@ -236,60 +254,148 @@ final class SimpleObjectSerializer<T> implements ObjectSerializer<T> {
         try {
             serializeResolvedPropertyInto(encoder, context, value, index);
         } catch (SerdeException e) {
-            e.getPath().add(referencePaths[index]);
+            e.getPath().add(properties[index].referencePath);
             throw e;
         }
     }
 
     private void serializePropertyInto(KeysAwareEncoder encoder, EncoderContext context, T value, int index) throws IOException {
-        encoder.encodeKey(keys, index);
-        SerBean.SerProperty<T, Object> property = writeProperties[index];
-        byte valueKind = valueKinds[index];
-        Serializer<Object> serializer = serializers[index];
-        byte primitiveValueKind = primitiveValueKinds[index];
-        if (valueKind == DecoderValueKind.NONE_CODE && serializer == null && property.primitive) {
-            serializer = Objects.requireNonNull(property.serializer);
-            valueKind = directValueKind(property, serializer);
-            primitiveValueKind = valueKind;
-        }
-        if (primitiveValueKind != DecoderValueKind.NONE_CODE && property.serializeDirectPrimitive(encoder, value, primitiveValueKind)) {
+        ResolvedProperty<T> entry = properties[index];
+        Serializer<Object> serializer = entry.serializer;
+        if (serializer != null) {
+            serializeResolvedPropertyInto(encoder, context, value, index);
             return;
         }
-        Object v = property.get(value);
+        encoder.encodeKey(keys, index);
+        SerBean.SerProperty<T, Object> property = entry.property;
+        serializer = Objects.requireNonNull(property.serializer);
+        byte valueKind = directValueKind(property, serializer);
+        if (property.primitive && valueKind != DecoderValueKind.NONE_CODE && property.serializeDirectPrimitive(encoder, value, valueKind)) {
+            return;
+        }
+        Object v = entry.get(value);
         if (v == null) {
             encoder.encodeNull();
-        } else {
-            if (serializer == null) {
-                serializer = Objects.requireNonNull(property.serializer);
-                valueKind = directValueKind(property, serializer);
-            }
-            if (valueKind != DecoderValueKind.NONE_CODE) {
-                serializeDirectValue(encoder, v, valueKind);
-                return;
-            }
-            serializer.serialize(encoder, context, arguments[index], v);
+            return;
         }
+        if (valueKind != DecoderValueKind.NONE_CODE) {
+            serializeDirectValue(encoder, v, valueKind);
+            return;
+        }
+        serializer.serialize(encoder, context, entry.argument, v);
     }
 
     @SuppressWarnings("NullAway")
     private void serializeResolvedPropertyInto(KeysAwareEncoder encoder, EncoderContext context, T value, int index) throws IOException {
         encoder.encodeKey(keys, index);
-        SerBean.SerProperty<T, Object> property = writeProperties[index];
-        byte primitiveValueKind = primitiveValueKinds[index];
-        if (primitiveValueKind != DecoderValueKind.NONE_CODE && property.serializeDirectPrimitive(encoder, value, primitiveValueKind)) {
-            return;
+        ResolvedProperty<T> entry = properties[index];
+        switch (entry.dispatchKind) {
+            case KIND_STRING -> {
+                String s = (String) entry.get(value);
+                if (s == null) {
+                    encoder.encodeNull();
+                } else {
+                    encoder.encodeString(s);
+                }
+            }
+            case KIND_PRIMITIVE_INT -> encoder.encodeInt(entry.beanProperty.getIntUnsafe(value));
+            case KIND_PRIMITIVE_LONG -> encoder.encodeLong(entry.beanProperty.getLongUnsafe(value));
+            case KIND_PRIMITIVE_BOOLEAN -> encoder.encodeBoolean(entry.beanProperty.getBooleanUnsafe(value));
+            case KIND_PRIMITIVE_DOUBLE -> encoder.encodeDouble(entry.beanProperty.getDoubleUnsafe(value));
+            case KIND_PRIMITIVE_FLOAT -> encoder.encodeFloat(entry.beanProperty.getFloatUnsafe(value));
+            case KIND_PRIMITIVE_BYTE -> encoder.encodeByte(entry.beanProperty.getByteUnsafe(value));
+            case KIND_PRIMITIVE_SHORT -> encoder.encodeShort(entry.beanProperty.getShortUnsafe(value));
+            case KIND_PRIMITIVE_CHAR -> encoder.encodeChar(entry.beanProperty.getCharUnsafe(value));
+            case KIND_SERIALIZER -> {
+                Object v = entry.get(value);
+                if (v == null) {
+                    encoder.encodeNull();
+                } else {
+                    entry.serializer.serialize(encoder, context, entry.argument, v);
+                }
+            }
+            case KIND_BOXED_BOOLEAN -> {
+                Object v = entry.get(value);
+                if (v == null) {
+                    encoder.encodeNull();
+                } else {
+                    encoder.encodeBoolean((Boolean) v);
+                }
+            }
+            case KIND_BOXED_INT -> {
+                Object v = entry.get(value);
+                if (v == null) {
+                    encoder.encodeNull();
+                } else {
+                    encoder.encodeInt((Integer) v);
+                }
+            }
+            case KIND_BOXED_LONG -> {
+                Object v = entry.get(value);
+                if (v == null) {
+                    encoder.encodeNull();
+                } else {
+                    encoder.encodeLong((Long) v);
+                }
+            }
+            case KIND_BOXED_DOUBLE -> {
+                Object v = entry.get(value);
+                if (v == null) {
+                    encoder.encodeNull();
+                } else {
+                    encoder.encodeDouble((Double) v);
+                }
+            }
+            case KIND_BOXED_FLOAT -> {
+                Object v = entry.get(value);
+                if (v == null) {
+                    encoder.encodeNull();
+                } else {
+                    encoder.encodeFloat((Float) v);
+                }
+            }
+            case KIND_BOXED_BYTE -> {
+                Object v = entry.get(value);
+                if (v == null) {
+                    encoder.encodeNull();
+                } else {
+                    encoder.encodeByte((Byte) v);
+                }
+            }
+            case KIND_BOXED_SHORT -> {
+                Object v = entry.get(value);
+                if (v == null) {
+                    encoder.encodeNull();
+                } else {
+                    encoder.encodeShort((Short) v);
+                }
+            }
+            case KIND_BOXED_CHAR -> {
+                Object v = entry.get(value);
+                if (v == null) {
+                    encoder.encodeNull();
+                } else {
+                    encoder.encodeChar((Character) v);
+                }
+            }
+            default -> throw new IllegalStateException("Unsupported dispatch kind: " + entry.dispatchKind);
         }
-        Object v = property.get(value);
-        if (v == null) {
-            encoder.encodeNull();
-            return;
-        }
-        byte valueKind = valueKinds[index];
-        if (valueKind != DecoderValueKind.NONE_CODE) {
-            serializeDirectValue(encoder, v, valueKind);
-            return;
-        }
-        serializers[index].serialize(encoder, context, arguments[index], v);
+    }
+
+    private static byte dispatchKind(byte valueKind, boolean directPrimitive) {
+        return switch (valueKind) {
+            case DecoderValueKind.NONE_CODE -> KIND_SERIALIZER;
+            case DecoderValueKind.STRING_CODE -> KIND_STRING;
+            case DecoderValueKind.BOOLEAN_CODE -> directPrimitive ? KIND_PRIMITIVE_BOOLEAN : KIND_BOXED_BOOLEAN;
+            case DecoderValueKind.BYTE_CODE -> directPrimitive ? KIND_PRIMITIVE_BYTE : KIND_BOXED_BYTE;
+            case DecoderValueKind.SHORT_CODE -> directPrimitive ? KIND_PRIMITIVE_SHORT : KIND_BOXED_SHORT;
+            case DecoderValueKind.CHAR_CODE -> directPrimitive ? KIND_PRIMITIVE_CHAR : KIND_BOXED_CHAR;
+            case DecoderValueKind.INT_CODE -> directPrimitive ? KIND_PRIMITIVE_INT : KIND_BOXED_INT;
+            case DecoderValueKind.LONG_CODE -> directPrimitive ? KIND_PRIMITIVE_LONG : KIND_BOXED_LONG;
+            case DecoderValueKind.FLOAT_CODE -> directPrimitive ? KIND_PRIMITIVE_FLOAT : KIND_BOXED_FLOAT;
+            case DecoderValueKind.DOUBLE_CODE -> directPrimitive ? KIND_PRIMITIVE_DOUBLE : KIND_BOXED_DOUBLE;
+            default -> KIND_SERIALIZER;
+        };
     }
 
     private static byte directValueKind(SerBean.SerProperty<?, Object> property, Serializer<Object> serializer) {
@@ -314,6 +420,36 @@ final class SimpleObjectSerializer<T> implements ObjectSerializer<T> {
             case DecoderValueKind.FLOAT_CODE -> encoder.encodeFloat((Float) value);
             case DecoderValueKind.DOUBLE_CODE -> encoder.encodeDouble((Double) value);
             default -> throw new IllegalStateException("Unsupported encoder value kind: " + valueKind);
+        }
+    }
+
+    private static final class ResolvedProperty<T> {
+        final SerBean.SerProperty<T, Object> property;
+        @Nullable
+        final UnsafeBeanReadProperty<T, Object> beanProperty;
+        @Nullable
+        final Serializer<Object> serializer;
+        final Argument<Object> argument;
+        final ReferencePath referencePath;
+        final byte dispatchKind;
+
+        ResolvedProperty(SerBean.SerProperty<T, Object> property,
+                         @Nullable UnsafeBeanReadProperty<T, Object> beanProperty,
+                         @Nullable Serializer<Object> serializer,
+                         Argument<Object> argument,
+                         ReferencePath referencePath,
+                         byte dispatchKind) {
+            this.property = property;
+            this.beanProperty = beanProperty;
+            this.serializer = serializer;
+            this.argument = argument;
+            this.referencePath = referencePath;
+            this.dispatchKind = dispatchKind;
+        }
+
+        @Nullable
+        Object get(T value) {
+            return beanProperty != null ? beanProperty.getUnsafe(value) : property.get(value);
         }
     }
 

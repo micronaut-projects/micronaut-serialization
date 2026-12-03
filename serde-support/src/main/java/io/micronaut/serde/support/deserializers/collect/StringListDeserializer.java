@@ -21,6 +21,7 @@ import io.micronaut.serde.Decoder;
 import io.micronaut.serde.Deserializer;
 import io.micronaut.serde.FormattedDeserializer;
 import io.micronaut.serde.FormatConfiguration;
+import io.micronaut.serde.KeysAwareDecoder;
 import io.micronaut.serde.UpdatingDeserializer;
 import io.micronaut.serde.exceptions.SerdeException;
 import io.micronaut.serde.exceptions.path.ReferencePath;
@@ -52,6 +53,9 @@ final class StringListDeserializer implements FormattedDeserializer<ArrayList<St
                                 DecoderContext context,
                                 Argument<? super ArrayList<String>> type,
                                 ArrayList<String> value) throws IOException {
+        if (decoder instanceof KeysAwareDecoder keysAwareDecoder && keysAwareDecoder.decodeStringListInto(value, type)) {
+            return;
+        }
         final Decoder arrayDecoder = decoder.decodeArray();
         int index = 0;
         try {

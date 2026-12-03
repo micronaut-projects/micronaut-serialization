@@ -66,9 +66,11 @@ import tools.jackson.core.util.BufferRecycler;
 import tools.jackson.core.util.ByteArrayBuilder;
 import tools.jackson.core.util.DefaultPrettyPrinter;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
@@ -82,21 +84,8 @@ import java.util.function.Consumer;
 @BootstrapContextCompatible
 public final class JacksonJsonMapper implements JacksonObjectMapper {
 
-    /**
-     * Upper bound for {@link #outputSizeHint}, matching {@code ByteArrayBuilder}'s
-     * maximum block size.
-     */
-    private static final int MAX_OUTPUT_SIZE_HINT = 1 << 17;
-
     private static final String VALUE_TO_UPDATE_NULL_MSG = "Value to update cannot be null";
     private static final String TYPE_NULL_MSG = "Type cannot be null";
-
-    /**
-     * Adaptive first-block size for {@link #writeValueAsBytes}. Plain int with benign
-     * races: it is only a lower-bound request to the per-thread {@link BufferRecycler},
-     * which itself retains the largest buffer released to it.
-     */
-    private int outputSizeHint;
 
     private final SerdeRegistry registry;
     private final JsonStreamConfig streamConfig;
@@ -110,6 +99,8 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
     private final JsonFactory jsonFactory;
     private final LimitingStream.RemainingLimits streamLimits;
     private final CoercionPolicy coercionPolicy;
+    private final boolean jsonViewEnabled;
+    private final boolean prettyPrint;
     @Nullable
     private final Argument<?> specificType;
     @Nullable
@@ -142,6 +133,8 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         this.jsonFactory = buildJsonFactory(jacksonConfiguration);
         this.streamLimits = LimitingStream.limitsFromConfiguration(serdeConfiguration);
         this.coercionPolicy = CoercionPolicy.fromConfiguration(this.decoderContext.getDeserializationConfiguration().orElse(null));
+        this.jsonViewEnabled = serdeConfiguration.isJsonViewEnabled();
+        this.prettyPrint = jacksonConfiguration.isPrettyPrint();
         this.specificType = specificType;
         this.specificDeserializer = specificDeserializer;
         this.specificSerializer = serializer;
@@ -241,6 +234,10 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         writeValue0(gen, value, (Class) value.getClass());
     }
 
+    private @Nullable Class<?> resolveView(Argument<?> argument) {
+        return jsonViewEnabled ? JsonViewUtil.extractView(serdeConfiguration, argument, view) : view;
+    }
+
     // type-safe helper method
     private <T> void writeValue0(JsonGenerator gen, T value, Class<T> type) throws IOException {
         writeValue(gen, value, Argument.of(type));
@@ -248,7 +245,7 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
 
     private <T> void writeValue(JsonGenerator gen, T value, Argument<T> argument) throws IOException {
         // A context lives for one document: managed references and object identities do not leak between documents
-        try (var context = registry.newEncoderContext(JsonViewUtil.extractView(serdeConfiguration, argument, view))) {
+        try (var context = registry.newEncoderContext(resolveView(argument))) {
             Serializer<? super T> serializer;
             if (isSpecificType(argument)) {
                 serializer = (Serializer<? super T>) Objects.requireNonNull(specificSerializer);
@@ -267,7 +264,7 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
     @SuppressWarnings({"rawtypes", "unchecked"})
     private <T> @Nullable T readValue0(JsonParser parser, Argument<?> type) throws IOException {
         // A context lives for one document: managed references and object identities do not leak between documents
-        try (var context = registry.newDecoderContext(JsonViewUtil.extractView(serdeConfiguration, type, view))) {
+        try (var context = registry.newDecoderContext(resolveView(type))) {
             Deserializer deserializer;
             if (isSpecificType(type)) {
                 deserializer = Objects.requireNonNull(specificDeserializer);
@@ -355,54 +352,28 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
 
     @Override
     public byte[] writeValueAsBytes(@Nullable Object object) throws IOException {
-        BufferRecycler bufferRecycler = jsonFactory._getBufferRecycler();
-        byte[] firstBlock = bufferRecycler.allocByteBuffer(BufferRecycler.BYTE_WRITE_CONCAT_BUFFER, outputSizeHint);
-        try {
-            ByteArrayBuilder bb = ByteArrayBuilder.fromInitial(firstBlock, 0);
-            try (JsonGenerator generator = createGenerator(bb)) {
-                if (object == null) {
-                    generator.writeNull();
-                } else {
-                    writeValue0(generator, object);
-                }
+        SingleChunkByteArrayOutputStream out = new SingleChunkByteArrayOutputStream();
+        try (JsonGenerator generator = createGenerator(out)) {
+            if (object == null) {
+                generator.writeNull();
+            } else {
+                writeValue0(generator, object);
             }
-            return toByteArrayUpdatingSizeHint(bb, firstBlock);
-        } finally {
-            bufferRecycler.releaseByteBuffer(BufferRecycler.BYTE_WRITE_CONCAT_BUFFER, firstBlock);
-            bufferRecycler.releaseToPool();
         }
+        return out.toByteArray();
     }
 
     @Override
     public <T> byte[] writeValueAsBytes(Argument<T> type, @Nullable T object) throws IOException {
-        BufferRecycler bufferRecycler = jsonFactory._getBufferRecycler();
-        byte[] firstBlock = bufferRecycler.allocByteBuffer(BufferRecycler.BYTE_WRITE_CONCAT_BUFFER, outputSizeHint);
-        try {
-            ByteArrayBuilder bb = ByteArrayBuilder.fromInitial(firstBlock, 0);
-            try (JsonGenerator generator = createGenerator(bb)) {
-                if (object == null) {
-                    generator.writeNull();
-                } else {
-                    writeValue(generator, object, type);
-                }
+        SingleChunkByteArrayOutputStream out = new SingleChunkByteArrayOutputStream();
+        try (JsonGenerator generator = createGenerator(out)) {
+            if (object == null) {
+                generator.writeNull();
+            } else {
+                writeValue(generator, object, type);
             }
-            return toByteArrayUpdatingSizeHint(bb, firstBlock);
-        } finally {
-            bufferRecycler.releaseByteBuffer(BufferRecycler.BYTE_WRITE_CONCAT_BUFFER, firstBlock);
-            bufferRecycler.releaseToPool();
         }
-    }
-
-    private byte[] toByteArrayUpdatingSizeHint(ByteArrayBuilder bb, byte[] firstBlock) {
-        byte[] result = bb.toByteArray();
-        if (result.length > firstBlock.length) {
-            // The output overflowed into extra segments; ask the recycler for a larger
-            // first block next time so a steady-state payload is built without growth
-            // allocations. The recycler keeps the largest released buffer per thread,
-            // so this unsynchronized hint only has to trigger the initial growth.
-            outputSizeHint = Math.min(result.length + (result.length >> 1), MAX_OUTPUT_SIZE_HINT);
-        }
-        return result;
+        return out.toByteArray();
     }
 
     @Override
@@ -537,14 +508,68 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
     }
 
     private boolean isSpecificType(Argument<?> type) {
-        return type == specificType || type.equalsType(specificType);
+        return specificType != null && (type == specificType || type.equalsType(specificType));
     }
 
     private JsonGenerator createGenerator(OutputStream outputStream) {
-        if (jacksonConfiguration.isPrettyPrint()) {
+        if (prettyPrint) {
             return jsonFactory.createGenerator(new PrettyPrintWriteContext(), outputStream);
         }
         return jsonFactory.createGenerator(outputStream);
+    }
+
+    /**
+     * Captures a single {@link #write(byte[], int, int)} call (the common case when Jackson's
+     * internal generator buffer holds the entire JSON document) in one copy without acquiring a
+     * second {@link BufferRecycler} or allocating a {@link ByteArrayBuilder}, spilling lazily to a
+     * {@link ByteArrayOutputStream} for multi-flush payloads.
+     */
+    private static final class SingleChunkByteArrayOutputStream extends OutputStream {
+        private static final byte[] EMPTY = new byte[0];
+
+        private byte @Nullable [] singleChunk;
+        @Nullable
+        private ByteArrayOutputStream overflow;
+
+        @Override
+        public void write(int b) {
+            ByteArrayOutputStream out = spillToOverflow(1);
+            out.write(b);
+        }
+
+        @Override
+        public void write(byte[] b, int off, int len) {
+            if (len == 0) {
+                return;
+            }
+            if (overflow == null && singleChunk == null) {
+                singleChunk = Arrays.copyOfRange(b, off, off + len);
+                return;
+            }
+            spillToOverflow(len).write(b, off, len);
+        }
+
+        private ByteArrayOutputStream spillToOverflow(int additional) {
+            ByteArrayOutputStream out = overflow;
+            if (out == null) {
+                byte[] first = singleChunk;
+                int firstLen = first != null ? first.length : 0;
+                out = new ByteArrayOutputStream(firstLen + additional);
+                if (first != null) {
+                    out.write(first, 0, firstLen);
+                    singleChunk = null;
+                }
+                overflow = out;
+            }
+            return out;
+        }
+
+        byte[] toByteArray() {
+            if (overflow != null) {
+                return overflow.toByteArray();
+            }
+            return singleChunk != null ? singleChunk : EMPTY;
+        }
     }
 
     private final class PrettyPrintWriteContext extends ObjectWriteContext.Base {

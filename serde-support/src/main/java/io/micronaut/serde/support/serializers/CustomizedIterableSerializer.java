@@ -25,6 +25,9 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.Collection;
+import java.util.List;
+import java.util.RandomAccess;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Customized iterable serializer.
@@ -50,13 +53,25 @@ final class CustomizedIterableSerializer<T> extends AbstractIterableSerializer<T
         int index = 0;
         try (Encoder array = encoder.encodeArray(type)) {
             try {
-                for (T t : value) {
-                    if (t == null) {
-                        array.encodeNull();
-                    } else {
-                        componentSerializer.serialize(array, context, generic, t);
+                if (value instanceof List<T> list && value instanceof RandomAccess && !(list instanceof CopyOnWriteArrayList)) {
+                    int size = list.size();
+                    for (; index < size; index++) {
+                        T t = list.get(index);
+                        if (t == null) {
+                            array.encodeNull();
+                        } else {
+                            componentSerializer.serialize(array, context, generic, t);
+                        }
                     }
-                    index++;
+                } else {
+                    for (T t : value) {
+                        if (t == null) {
+                            array.encodeNull();
+                        } else {
+                            componentSerializer.serialize(array, context, generic, t);
+                        }
+                        index++;
+                    }
                 }
             } catch (SerdeException e) {
                 e.getPath().add(ReferencePath.ofCollection(value.getClass(), type, index));
