@@ -30,6 +30,8 @@ import io.micronaut.serde.support.util.SerdeFeatures;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.time.DateTimeException;
 import java.time.Month;
 import java.time.format.DateTimeFormatter;
@@ -130,7 +132,7 @@ final class MonthSerde implements FormattedSerde<Month>, SerdeRegistrar<Month> {
     public Month deserialize(Decoder decoder, DecoderContext decoderContext, Argument<? super Month> type) throws IOException {
         if (arrayShape) {
             try (Decoder arrayDecoder = decoder.decodeArray(formatter == null ? Argument.INT : Argument.STRING)) {
-                Month value = deserializeScalar(arrayDecoder);
+                Month value = formatter == null ? month(arrayDecoder, arrayDecoder.decodeInt()) : deserializeScalar(arrayDecoder);
                 if (arrayDecoder.hasNextArrayValue()) {
                     throw decoder.createDeserializationException("Expected Month array with one value", null);
                 }
@@ -164,9 +166,35 @@ final class MonthSerde implements FormattedSerde<Month>, SerdeRegistrar<Month> {
                 throw decoder.createDeserializationException("Invalid Month value", value);
             }
         }
-        // As in Jackson 3.3, a month without a pattern is read from its number or its name, whatever the shape.
-        // Decoders give the text of a number as a string, and only a whole number parses as one.
-        return month(decoder, decoder.decodeString());
+        if (nameShape) {
+            return month(decoder, decoder.decodeString());
+        }
+        // As in Jackson 3.3, a month without a pattern is read from its number or its name, whatever the shape
+        Object value = decoder.decodeArbitrary();
+        if (value instanceof String text) {
+            return month(decoder, text);
+        }
+        if (value instanceof Number number) {
+            return month(decoder, number);
+        }
+        throw decoder.createDeserializationException("Invalid Month value", value);
+    }
+
+    private static Month month(Decoder decoder, Number number) throws IOException {
+        int value;
+        try {
+            BigDecimal decimal = switch (number) {
+                case BigDecimal exact -> exact;
+                case BigInteger integer -> new BigDecimal(integer);
+                case Double ignored -> BigDecimal.valueOf(number.doubleValue());
+                case Float ignored -> BigDecimal.valueOf(number.doubleValue());
+                default -> BigDecimal.valueOf(number.longValue());
+            };
+            value = decimal.intValueExact();
+        } catch (ArithmeticException | NumberFormatException e) {
+            throw decoder.createDeserializationException("Invalid Month value", number);
+        }
+        return month(decoder, value);
     }
 
     private Month month(Decoder decoder, String value) throws IOException {
