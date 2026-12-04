@@ -358,6 +358,15 @@ public final class ProtobufEncoder extends LimitingStream implements KeysAwareEn
         out.writeFixed64(Double.doubleToRawLongBits(value));
     }
 
+    /**
+     * The wire type of a field follows its declared type: a {@code double} field written as a varint is skipped
+     * by a reader of the schema.
+     */
+    @Override
+    public boolean allowsWholeFloatsAsIntegers() {
+        return false;
+    }
+
     @Override
     public void encodeBigInteger(BigInteger value) throws IOException {
         encodeString(value.toString());
