@@ -23,6 +23,7 @@ import io.micronaut.serde.FormatConfiguration;
 import io.micronaut.serde.Serializer;
 import io.micronaut.serde.config.DeserializationConfiguration;
 import io.micronaut.serde.config.SerializationConfiguration;
+import io.micronaut.serde.support.util.SerdeFeatures;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
@@ -50,6 +51,60 @@ final class TemporalArrayShapeSupport {
         return context.getFeatures().contains(DeserializationConfiguration.Feature.READ_DATE_TIMESTAMPS_AS_NANOSECONDS);
     }
 
+    /**
+     * Whether the fraction of a second is written in milliseconds whatever the features in use. As Jackson 3.3 does,
+     * {@code NUMBER_INT} writes it in milliseconds, unless the property itself enables
+     * {@link SerializationConfiguration.Feature#WRITE_DATE_TIMESTAMPS_AS_NANOSECONDS}.
+     *
+     * @param type   The type
+     * @param format The format
+     * @return Whether the fraction is written in milliseconds
+     */
+    static boolean writeMillisecondFraction(Argument<?> type, FormatConfiguration format) {
+        return format.shape() == FormatConfiguration.Shape.NUMBER_INT
+            && !SerdeFeatures.serializationFeaturesWith(type.getAnnotationMetadata())
+                .contains(SerializationConfiguration.Feature.WRITE_DATE_TIMESTAMPS_AS_NANOSECONDS);
+    }
+
+    /**
+     * Whether the fraction of a second is read in milliseconds whatever the features in use. As Jackson 3.3 does,
+     * {@code NUMBER_INT} reads it in milliseconds, unless the property itself enables
+     * {@link DeserializationConfiguration.Feature#READ_DATE_TIMESTAMPS_AS_NANOSECONDS}.
+     *
+     * @param type   The type
+     * @param format The format
+     * @return Whether the fraction is read in milliseconds
+     */
+    static boolean readMillisecondFraction(Argument<?> type, FormatConfiguration format) {
+        return format.shape() == FormatConfiguration.Shape.NUMBER_INT
+            && !SerdeFeatures.deserializationFeaturesWith(type.getAnnotationMetadata())
+                .contains(DeserializationConfiguration.Feature.READ_DATE_TIMESTAMPS_AS_NANOSECONDS);
+    }
+
+    static boolean writeDateTimestampsAsNanos(Serializer.EncoderContext context,
+                                              Argument<?> type,
+                                              FormatConfiguration format) {
+        return !writeMillisecondFraction(type, format) && writeDateTimestampsAsNanos(context);
+    }
+
+    static boolean readDateTimestampsAsNanos(Deserializer.DecoderContext context,
+                                             Argument<?> type,
+                                             FormatConfiguration format) {
+        return !readMillisecondFraction(type, format) && readDateTimestampsAsNanos(context);
+    }
+
+    /**
+     * The nanoseconds of a fraction of a second that is read. As Jackson does, a fraction read in milliseconds that
+     * is 1000 or more is nanoseconds.
+     *
+     * @param fraction  The fraction that is read
+     * @param readNanos Whether the fraction is read in nanoseconds
+     * @return The nanoseconds
+     */
+    static int fractionNanos(int fraction, boolean readNanos) {
+        return readNanos || fraction >= 1_000 ? fraction : fraction * 1_000_000;
+    }
+
     static void serializeLocalTime(Encoder encoder,
                                    LocalTime localTime,
                                    boolean writeNanos) throws IOException {
@@ -70,10 +125,7 @@ final class TemporalArrayShapeSupport {
         int minute = arrayDecoder.decodeInt();
         int second = arrayDecoder.hasNextArrayValue() ? arrayDecoder.decodeInt() : 0;
         int nano = arrayDecoder.hasNextArrayValue() ? arrayDecoder.decodeInt() : 0;
-        if (!readNanos) {
-            nano *= 1_000_000;
-        }
-        return LocalTime.of(hour, minute, second, nano);
+        return LocalTime.of(hour, minute, second, fractionNanos(nano, readNanos));
     }
 
     abstract static class AbstractSerializer<T> implements Serializer<T> {

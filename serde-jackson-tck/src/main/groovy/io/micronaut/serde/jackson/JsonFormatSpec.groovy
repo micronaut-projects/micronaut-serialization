@@ -63,16 +63,6 @@ abstract class JsonFormatSpec extends JsonCompileSpec {
         true
     }
 
-    /**
-     * The instant read from an integer with {@code @JsonFormat(shape = NUMBER_INT)}.
-     *
-     * @param value The integer
-     * @return The instant
-     */
-    protected Instant numberIntInstant(long value) {
-        Instant.ofEpochSecond(value)
-    }
-
     protected List<Map<String, Object>> jsonFormatLiteralZPatternTemporalCases() {
         [
                 [
@@ -2163,8 +2153,132 @@ class Test {
         'STRING'       | '{"value":"1970-01-01T00:02:03Z"}' | Instant.ofEpochSecond(123)
         'NUMBER'       | '{"value":123.456789123}'          | Instant.ofEpochSecond(123, 456789123)
         'NUMBER_FLOAT' | '{"value":123.456789123}'          | Instant.ofEpochSecond(123, 456789123)
-        'NUMBER_INT'   | '{"value":123456}'                 | numberIntInstant(123456)
+        'NUMBER_INT'   | '{"value":123456}'                 | Instant.ofEpochMilli(123456)
         'ARRAY'        | '{"value":123.456789123}'          | Instant.ofEpochSecond(123, 456789123)
+    }
+
+    @Unroll
+    void "test json format NUMBER_INT shape reads #json as #typeName"() {
+        given:
+        def context = buildContext('test.Test', """
+package test;
+
+import io.micronaut.serde.annotation.Serdeable;
+import com.fasterxml.jackson.annotation.JsonFormat;
+
+@Serdeable
+class Test {
+    @JsonFormat(shape = JsonFormat.Shape.NUMBER_INT)
+    private $typeName value;
+    public void setValue($typeName value) {
+        this.value = value;
+    }
+    public $typeName getValue() {
+        return value;
+    }
+}
+""")
+        typeUnderTest = argumentOf(context, 'test.Test')
+
+        expect:
+        resolver.call(jsonMapper.readValue('{"value":' + json + '}', typeUnderTest).value) == expected
+
+        cleanup:
+        context.close()
+
+        where:
+        typeName                  | json                            | resolver                              | expected
+        'java.time.Instant'       | '123456'                        | { Instant v -> v }                    | Instant.ofEpochMilli(123456)
+        'java.time.Instant'       | '"123456"'                      | { Instant v -> v }                    | Instant.ofEpochMilli(123456)
+        'java.time.Instant'       | '-123456'                       | { Instant v -> v }                    | Instant.ofEpochMilli(-123456)
+        'java.time.Instant'       | '123.456'                       | { Instant v -> v }                    | Instant.ofEpochSecond(123, 456000000)
+        'java.time.OffsetDateTime' | '123456'                       | { OffsetDateTime v -> v.toInstant() } | Instant.ofEpochMilli(123456)
+        'java.time.OffsetDateTime' | '123.456'                      | { OffsetDateTime v -> v.toInstant() } | Instant.ofEpochSecond(123, 456000000)
+        'java.time.ZonedDateTime' | '123456'                        | { ZonedDateTime v -> v.toInstant() }  | Instant.ofEpochMilli(123456)
+        'java.time.ZonedDateTime' | '123.456'                       | { ZonedDateTime v -> v.toInstant() }  | Instant.ofEpochSecond(123, 456000000)
+        'java.time.LocalTime'     | '[12,30,45,123]'                | { LocalTime v -> v }                  | LocalTime.of(12, 30, 45, 123000000)
+        'java.time.LocalTime'     | '[12,30,45,123456789]'          | { LocalTime v -> v }                  | LocalTime.of(12, 30, 45, 123456789)
+        'java.time.LocalDateTime' | '[1970,1,1,0,2,3,456]'          | { LocalDateTime v -> v }              | LocalDateTime.of(1970, 1, 1, 0, 2, 3, 456000000)
+        'java.time.LocalDateTime' | '[1970,1,1,0,2,3,456789123]'    | { LocalDateTime v -> v }              | LocalDateTime.of(1970, 1, 1, 0, 2, 3, 456789123)
+        'java.time.OffsetTime'    | '[12,30,45,456,"+02:00"]'       | { OffsetTime v -> v }                 | OffsetTime.of(12, 30, 45, 456000000, ZoneOffset.ofHours(2))
+        'java.time.OffsetTime'    | '[12,30,45,456789123,"+02:00"]' | { OffsetTime v -> v }                 | OffsetTime.of(12, 30, 45, 456789123, ZoneOffset.ofHours(2))
+    }
+
+    @Unroll
+    void "test json format NUMBER_INT shape with nanosecond timestamps for #typeName"() {
+        given:
+        def context = buildContext('test.Test', """
+package test;
+
+import io.micronaut.serde.annotation.Serdeable;
+import com.fasterxml.jackson.annotation.JsonFormat;
+
+@Serdeable
+class Test {
+    @JsonFormat(
+        shape = JsonFormat.Shape.NUMBER_INT,
+        with = {
+            JsonFormat.Feature.WRITE_DATE_TIMESTAMPS_AS_NANOSECONDS,
+            JsonFormat.Feature.READ_DATE_TIMESTAMPS_AS_NANOSECONDS
+        }
+    )
+    private $typeName value;
+    public void setValue($typeName value) {
+        this.value = value;
+    }
+    public $typeName getValue() {
+        return value;
+    }
+}
+""", [value: writeValue])
+
+        expect:
+        expectedWriteJson == null || writeJson(jsonMapper, beanUnderTest) == expectedWriteJson
+        jsonMapper.readValue(readJson, typeUnderTest).value == readExpectedValue
+
+        cleanup:
+        context.close()
+
+        where:
+        typeName                  | writeValue                                                  | expectedWriteJson                             | readJson                              | readExpectedValue
+        'java.time.Instant'       | Instant.EPOCH                                               | null                                          | '{"value":123}'                       | Instant.ofEpochSecond(123)
+        'java.time.LocalTime'     | LocalTime.of(12, 30, 45, 123456789)                         | '{"value":[12,30,45,123456789]}'              | '{"value":[12,30,45,123]}'            | LocalTime.of(12, 30, 45, 123)
+        'java.time.LocalDateTime' | LocalDateTime.of(1970, 1, 1, 0, 2, 3, 456789123)            | '{"value":[1970,1,1,0,2,3,456789123]}'        | '{"value":[1970,1,1,0,2,3,456]}'      | LocalDateTime.of(1970, 1, 1, 0, 2, 3, 456)
+        'java.time.OffsetTime'    | OffsetTime.of(12, 30, 45, 456789123, ZoneOffset.ofHours(2)) | '{"value":[12,30,45,456789123,"+02:00"]}'     | '{"value":[12,30,45,456,"+02:00"]}'   | OffsetTime.of(12, 30, 45, 456, ZoneOffset.ofHours(2))
+    }
+
+    @Unroll
+    void "test json format STRING shape reads month #json"() {
+        given:
+        def context = buildContext('test.Test', """
+package test;
+
+import io.micronaut.serde.annotation.Serdeable;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import java.time.Month;
+
+@Serdeable
+class Test {
+    @JsonFormat(shape = JsonFormat.Shape.STRING)
+    private Month value;
+    public void setValue(Month value) {
+        this.value = value;
+    }
+    public Month getValue() {
+        return value;
+    }
+}
+""", [value: Month.SEPTEMBER])
+
+        expect:
+        writeJson(jsonMapper, beanUnderTest) == '{"value":"SEPTEMBER"}'
+        jsonMapper.readValue('{"value":' + json + '}', typeUnderTest).value == Month.SEPTEMBER
+
+        cleanup:
+        context.close()
+
+        where:
+        json << ['"SEPTEMBER"', '9', '"9"']
     }
 
     @Unroll
@@ -2909,13 +3023,7 @@ class Test {
         Year           | NumericTimeUnit.SECONDS      | "2024"                        | [pattern: "yyyy", timezone: "UTC"]                       | { Year y -> y.toString() }                                               | "2024"
     }
 
-    /**
-     * The temporal types written and read with every shape: the JSON written for each shape, and the JSON read for
-     * each shape with the value it is expected to read.
-     *
-     * @return The variations, one per type
-     */
-    protected List<Map<String, Object>> temporalShapeVariations() {
+    private static List<Map<String, Object>> temporalShapeVariations() {
         [
             [
                 typeName: 'java.util.Date',
@@ -2945,7 +3053,7 @@ class Test {
                 typeName: 'java.time.Instant',
                 writeValue: Instant.ofEpochSecond(123, 456789123),
                 writeExpectedByShape: temporalShapeExpected('"1970-01-01T00:02:03.456789123Z"', '"1970-01-01T00:02:03.456789123Z"', '123.456789123', '123456'),
-                readByShape: temporalShapeExpected('"1970-01-01T00:02:03Z"', '"1970-01-01T00:02:03Z"', '123', '123'),
+                readByShape: temporalShapeExpected('"1970-01-01T00:02:03Z"', '"1970-01-01T00:02:03Z"', '123', '123000'),
                 readExpectedValue: Instant.ofEpochSecond(123),
                 resolver: { Instant v -> v }
             ],
@@ -2960,7 +3068,7 @@ class Test {
             [
                 typeName: 'java.time.LocalTime',
                 writeValue: LocalTime.of(12, 30, 45, 123456789),
-                writeExpectedByShape: temporalShapeExpected('"12:30:45.123456789"', '"12:30:45.123456789"', '[12,30,45,123456789]', '[12,30,45,123456789]'),
+                writeExpectedByShape: temporalShapeExpected('"12:30:45.123456789"', '"12:30:45.123456789"', '[12,30,45,123456789]', '[12,30,45,123]'),
                 readByShape: temporalShapeExpected('"12:30:45"', '"12:30:45"', '[12,30,45]', '[12,30,45]'),
                 readExpectedValue: LocalTime.of(12, 30, 45),
                 resolver: { LocalTime v -> v }
@@ -2968,7 +3076,7 @@ class Test {
             [
                 typeName: 'java.time.LocalDateTime',
                 writeValue: LocalDateTime.of(1970, 1, 1, 0, 2, 3, 456789123),
-                writeExpectedByShape: temporalShapeExpected('"1970-01-01T00:02:03.456789123"', '"1970-01-01T00:02:03.456789123"', '[1970,1,1,0,2,3,456789123]', '[1970,1,1,0,2,3,456789123]'),
+                writeExpectedByShape: temporalShapeExpected('"1970-01-01T00:02:03.456789123"', '"1970-01-01T00:02:03.456789123"', '[1970,1,1,0,2,3,456789123]', '[1970,1,1,0,2,3,456]'),
                 readByShape: temporalShapeExpected('"1970-01-01T00:02:03"', '"1970-01-01T00:02:03"', '[1970,1,1,0,2,3]', '[1970,1,1,0,2,3]'),
                 readExpectedValue: LocalDateTime.of(1970, 1, 1, 0, 2, 3),
                 resolver: { LocalDateTime v -> v }
@@ -2977,14 +3085,14 @@ class Test {
                 typeName: 'java.time.OffsetDateTime',
                 writeValue: OffsetDateTime.of(1970, 1, 1, 0, 2, 3, 456789123, ZoneOffset.UTC),
                 writeExpectedByShape: temporalShapeExpected('"1970-01-01T00:02:03.456789123Z"', '"1970-01-01T00:02:03.456789123Z"', '123.456789123', '123456'),
-                readByShape: temporalShapeExpected('"1970-01-01T00:02:03Z"', '"1970-01-01T00:02:03Z"', '123', '123'),
+                readByShape: temporalShapeExpected('"1970-01-01T00:02:03Z"', '"1970-01-01T00:02:03Z"', '123', '123000'),
                 readExpectedValue: OffsetDateTime.of(1970, 1, 1, 0, 2, 3, 0, ZoneOffset.UTC),
                 resolver: { OffsetDateTime v -> v.toInstant() }
             ],
             [
                 typeName: 'java.time.OffsetTime',
                 writeValue: OffsetTime.of(12, 30, 45, 456789123, ZoneOffset.ofHours(2)),
-                writeExpectedByShape: temporalShapeExpected('"12:30:45.456789123+02:00"', '"12:30:45.456789123+02:00"', '[12,30,45,456789123,"+02:00"]', '[12,30,45,456789123,"+02:00"]'),
+                writeExpectedByShape: temporalShapeExpected('"12:30:45.456789123+02:00"', '"12:30:45.456789123+02:00"', '[12,30,45,456789123,"+02:00"]', '[12,30,45,456,"+02:00"]'),
                 readByShape: temporalShapeExpected('"12:30:45+02:00"', '"12:30:45+02:00"', '[12,30,45,"+02:00"]', '[12,30,45,"+02:00"]'),
                 readExpectedValue: OffsetTime.of(12, 30, 45, 0, ZoneOffset.ofHours(2)),
                 resolver: { OffsetTime v -> v }
@@ -2993,7 +3101,7 @@ class Test {
                 typeName: 'java.time.ZonedDateTime',
                 writeValue: ZonedDateTime.of(1970, 1, 1, 0, 2, 3, 456789123, ZoneOffset.UTC),
                 writeExpectedByShape: temporalShapeExpected('"1970-01-01T00:02:03.456789123Z"', '"1970-01-01T00:02:03.456789123Z"', '123.456789123', '123456'),
-                readByShape: temporalShapeExpected('"1970-01-01T00:02:03Z"', '"1970-01-01T00:02:03Z"', '123', '123'),
+                readByShape: temporalShapeExpected('"1970-01-01T00:02:03Z"', '"1970-01-01T00:02:03Z"', '123', '123000'),
                 readExpectedValue: ZonedDateTime.of(1970, 1, 1, 0, 2, 3, 0, ZoneOffset.UTC),
                 resolver: { ZonedDateTime v -> v.toInstant() }
             ],
@@ -3024,8 +3132,8 @@ class Test {
             [
                 typeName: 'java.time.Month',
                 writeValue: Month.SEPTEMBER,
-                writeExpectedByShape: temporalShapeExpected('9', '9', '[9]', '[9]'),
-                readByShape: temporalShapeExpected('9', '9', '[9]', '[9]'),
+                writeExpectedByShape: temporalShapeExpected('9', '"SEPTEMBER"', '[9]', '[9]'),
+                readByShape: temporalShapeExpected('9', '"SEPTEMBER"', '[9]', '[9]'),
                 readExpectedValue: Month.SEPTEMBER,
                 resolver: { Month v -> v }
             ]
@@ -3061,7 +3169,7 @@ class Test {
         field.substring(0, 1).toUpperCase(Locale.ROOT) + field.substring(1)
     }
 
-    protected static Map<String, String> temporalShapeExpected(String defaultJson,
+    private static Map<String, String> temporalShapeExpected(String defaultJson,
                                                              String stringJson,
                                                              String decimalJson,
                                                              String integerJson,
