@@ -6,187 +6,187 @@
   <testcase name="jsonReaderFactoryTest3()" classname="ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests" time="0"/>
   <testcase name="jsonReaderFactoryTest4()" classname="ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests" time="0"/>
   <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest1
+  <system-err><![CDATA[Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest1
 INFO: Create JsonReaderFactory with Map<String, ?> with EMPTY config
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util getEmptyConfig
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util getEmptyConfig
 INFO: getEmptyConfig
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest1
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest1
 INFO: Checking factory configuration properties
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
 INFO: *** Beg: Dumping Config Map contents ***
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
 INFO: *** End: Dumping Config Map contents ***
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
 INFO: Checking factory configuration property size
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
 INFO: Expecting no of properties=0, got=0
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest1
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest1
 INFO: --------------------------------------------------
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest1
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest1
 INFO: TEST CASE [JsonReaderFactory.createReader(Reader)]
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest1
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest1
 INFO: --------------------------------------------------
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest1
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest1
 INFO: Create 1st JsonReader using JsonReaderFactory
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 1
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   1
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: String match
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: bar
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   bar
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest1
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest1
 INFO: Create 2nd JsonReader using JsonReaderFactory
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 1
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   1
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: String match
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: bar
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   bar
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest2
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest2
 INFO: Create JsonReaderFactory with Map<String, ?> with EMPTY config
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util getEmptyConfig
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util getEmptyConfig
 INFO: getEmptyConfig
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest2
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest2
 INFO: Checking factory configuration properties
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
 INFO: *** Beg: Dumping Config Map contents ***
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
 INFO: *** End: Dumping Config Map contents ***
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
 INFO: Checking factory configuration property size
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
 INFO: Expecting no of properties=0, got=0
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest2
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest2
 INFO: ----------------------------------------------------------------
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest2
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest2
 INFO: TEST CASE [JsonReaderFactory.createReader(InputStream, Charset)]
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest2
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest2
 INFO: ----------------------------------------------------------------
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest2
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest2
 INFO: Create 1st JsonReader using JsonReaderFactory with UTF-8 encoding
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 1
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   1
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: String match
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: bar
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   bar
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest2
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest2
 INFO: Create 2nd JsonReader using JsonReaderFactory with UTF-8 encoding
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 1
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   1
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: String match
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: bar
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   bar
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest3
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest3
 INFO: Create JsonReaderFactory with Map<String, ?> with EMPTY config
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util getEmptyConfig
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util getEmptyConfig
 INFO: getEmptyConfig
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest3
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest3
 INFO: Checking factory configuration properties
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
 INFO: *** Beg: Dumping Config Map contents ***
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
 INFO: *** End: Dumping Config Map contents ***
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
 INFO: Checking factory configuration property size
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
 INFO: Expecting no of properties=0, got=0
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest3
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest3
 INFO: -------------------------------------------------------
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest3
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest3
 INFO: TEST CASE [JsonReaderFactory.createReader(InputStream)]
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest3
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest3
 INFO: -------------------------------------------------------
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest3
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest3
 INFO: Create 1st JsonReader using JsonReaderFactory
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 1
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   1
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: String match
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: bar
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   bar
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest3
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest3
 INFO: Create 2nd JsonReader using JsonReaderFactory
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 1
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   1
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: String match
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: bar
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   bar
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest4
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest4
 INFO: ----------------------------------------------
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest4
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest4
 INFO: Test scenario1: no supported provider property
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest4
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest4
 INFO: ----------------------------------------------
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest4
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest4
 INFO: Create JsonReaderFactory with Map<String, ?> with EMPTY config
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util getEmptyConfig
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util getEmptyConfig
 INFO: getEmptyConfig
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
 INFO: *** Beg: Dumping Config Map contents ***
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
 INFO: *** End: Dumping Config Map contents ***
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
 INFO: Checking factory configuration property size
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
 INFO: Expecting no of properties=0, got=0
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest4
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest4
 INFO: -----------------------------------------------
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest4
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest4
 INFO: Test scenario2: non supported provider property
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest4
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest4
 INFO: -----------------------------------------------
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest4
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.api.jsonreaderfactorytests.ClientTests jsonReaderFactoryTest4
 INFO: Create JsonReaderFactory with Map<String, ?> with FOO config
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util getFooConfig
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util getFooConfig
 INFO: getFooConfig
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util getFooConfig
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util getFooConfig
 INFO: Added property: JSONP_Util.FOO_CONFIG
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
 INFO: *** Beg: Dumping Config Map contents ***
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
 INFO: *** End: Dumping Config Map contents ***
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
 INFO: Checking factory configuration property size
-Nov 30, 2026 6:38:47 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
+Dec 04, 2026 10:32:43 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
 INFO: Expecting no of properties=0, got=0
 ]]></system-err>
 </testsuite>
