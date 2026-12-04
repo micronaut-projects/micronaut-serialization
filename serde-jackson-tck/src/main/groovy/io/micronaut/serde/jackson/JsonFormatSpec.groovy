@@ -24,6 +24,7 @@ import spock.lang.Unroll
 
 import java.sql.Time
 import java.sql.Timestamp
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -2241,7 +2242,7 @@ class Test {
 
         where:
         typeName                  | writeValue                                                  | expectedWriteJson                             | readJson                              | readExpectedValue
-        'java.time.Instant'       | Instant.EPOCH                                               | null                                          | '{"value":123}'                       | Instant.ofEpochSecond(123)
+        'java.time.Instant'       | Instant.ofEpochSecond(123, 456789123)                       | '{"value":123.456789123}'                    | '{"value":123}'                       | Instant.ofEpochSecond(123)
         'java.time.LocalTime'     | LocalTime.of(12, 30, 45, 123456789)                         | '{"value":[12,30,45,123456789]}'              | '{"value":[12,30,45,123]}'            | LocalTime.of(12, 30, 45, 123)
         'java.time.LocalDateTime' | LocalDateTime.of(1970, 1, 1, 0, 2, 3, 456789123)            | '{"value":[1970,1,1,0,2,3,456789123]}'        | '{"value":[1970,1,1,0,2,3,456]}'      | LocalDateTime.of(1970, 1, 1, 0, 2, 3, 456)
         'java.time.OffsetTime'    | OffsetTime.of(12, 30, 45, 456789123, ZoneOffset.ofHours(2)) | '{"value":[12,30,45,456789123,"+02:00"]}'     | '{"value":[12,30,45,456,"+02:00"]}'   | OffsetTime.of(12, 30, 45, 456, ZoneOffset.ofHours(2))
@@ -2280,6 +2281,147 @@ class Test {
         where:
         json << ['"SEPTEMBER"', '9', '"9"']
     }
+
+    @Unroll
+    void "test json format NUMBER_INT shape with written nanosecond timestamps for #typeName"() {
+        given:
+        def context = buildContext('test.Test', """
+package test;
+
+import io.micronaut.serde.annotation.Serdeable;
+import com.fasterxml.jackson.annotation.JsonFormat;
+
+@Serdeable
+class Test {
+    @JsonFormat(
+        shape = JsonFormat.Shape.NUMBER_INT,
+        with = JsonFormat.Feature.WRITE_DATE_TIMESTAMPS_AS_NANOSECONDS
+    )
+    private $typeName value;
+    public void setValue($typeName value) {
+        this.value = value;
+    }
+    public $typeName getValue() {
+        return value;
+    }
+}
+""", [value: writeValue])
+
+        expect:
+        writeJson(jsonMapper, beanUnderTest) == expectedWriteJson
+        resolver.call(jsonMapper.readValue('{"value":123456}', typeUnderTest).value) == Instant.ofEpochMilli(123456)
+
+        cleanup:
+        context.close()
+
+        where:
+        typeName                   | writeValue                                                                      | expectedWriteJson           | resolver
+        'java.time.Instant'        | Instant.ofEpochSecond(123, 456789123)                                           | '{"value":123.456789123}'   | { Instant v -> v }
+        'java.time.Instant'        | Instant.ofEpochSecond(123)                                                      | '{"value":123.000000000}'   | { Instant v -> v }
+        'java.time.Instant'        | Instant.ofEpochSecond(-123, 456789123)                                          | '{"value":-122.543210877}'  | { Instant v -> v }
+        'java.time.OffsetDateTime' | OffsetDateTime.ofInstant(Instant.ofEpochSecond(123, 456789123), ZoneOffset.UTC) | '{"value":123.456789123}'   | { OffsetDateTime v -> v.toInstant() }
+    }
+
+    @Unroll
+    void "test json format NUMBER_INT shape for duration with nanoseconds #nanoseconds"() {
+        given:
+        def context = buildContext('test.Test', """
+package test;
+
+import io.micronaut.serde.annotation.Serdeable;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import java.time.Duration;
+
+@Serdeable
+class Test {
+    @JsonFormat(
+        shape = JsonFormat.Shape.NUMBER_INT${nanoseconds ? ''',
+        with = {
+            JsonFormat.Feature.WRITE_DATE_TIMESTAMPS_AS_NANOSECONDS,
+            JsonFormat.Feature.READ_DATE_TIMESTAMPS_AS_NANOSECONDS
+        }''' : ''}
+    )
+    private Duration value;
+    public void setValue(Duration value) {
+        this.value = value;
+    }
+    public Duration getValue() {
+        return value;
+    }
+}
+""", [value: writeValue])
+
+        expect:
+        writeJson(jsonMapper, beanUnderTest) == expectedWriteJson
+        jsonMapper.readValue(readJson, typeUnderTest).value == readExpectedValue
+
+        cleanup:
+        context.close()
+
+        where:
+        nanoseconds | writeValue                           | expectedWriteJson          | readJson                   | readExpectedValue
+        false       | Duration.ofSeconds(123, 456789123)   | '{"value":123456}'         | '{"value":123456}'         | Duration.ofMillis(123456)
+        false       | Duration.ofSeconds(-123, 456789123)  | '{"value":-122543}'        | '{"value":-123456}'        | Duration.ofMillis(-123456)
+        false       | Duration.ofSeconds(123, 456789123)   | '{"value":123456}'         | '{"value":123.456}'        | Duration.ofMillis(123456)
+        false       | Duration.ofSeconds(123, 456789123)   | '{"value":123456}'         | '{"value":-123.456}'       | Duration.ofMillis(-123456)
+        false       | Duration.ofSeconds(123, 456789123)   | '{"value":123456}'         | '{"value":"PT2M3.456S"}'   | Duration.ofMillis(123456)
+        true        | Duration.ofSeconds(123, 456789123)   | '{"value":123.456789123}'  | '{"value":123456}'         | Duration.ofSeconds(123456)
+        true        | Duration.ofSeconds(-123, 456789123)  | '{"value":-122.543210877}' | '{"value":-123456}'        | Duration.ofSeconds(-123456)
+        true        | Duration.ofSeconds(123, 456789123)   | '{"value":123.456789123}'  | '{"value":123.456}'        | Duration.ofMillis(123456)
+        true        | Duration.ofSeconds(123, 456789123)   | '{"value":123.456789123}'  | '{"value":"PT2M3.456S"}'   | Duration.ofMillis(123456)
+    }
+
+    @Unroll
+    void "test json format reads month #json #features"() {
+        given:
+        def context = buildContext('test.Test', """
+package test;
+
+import io.micronaut.serde.annotation.Serdeable;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import java.time.Month;
+
+@Serdeable
+class Test {
+    ${features}
+    private Month value;
+    public void setValue(Month value) {
+        this.value = value;
+    }
+    public Month getValue() {
+        return value;
+    }
+}
+""")
+        typeUnderTest = argumentOf(context, 'test.Test')
+        def read = { String input ->
+            try {
+                return jsonMapper.readValue('{"value":' + input + '}', typeUnderTest).value
+            } catch (Exception ignored) {
+                return 'error'
+            }
+        }
+
+        expect:
+        read(json) == expected
+
+        cleanup:
+        context.close()
+
+        where:
+        features                                                                                                     | json          | expected
+        ''                                                                                                           | '"SEPTEMBER"' | Month.SEPTEMBER
+        ''                                                                                                           | '"9"'         | Month.SEPTEMBER
+        ''                                                                                                           | '9'           | Month.SEPTEMBER
+        ''                                                                                                           | '"september"' | 'error'
+        '@JsonFormat(shape = JsonFormat.Shape.STRING)'                                                               | '"September"' | 'error'
+        '@JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_VALUES)'                                      | '"september"' | Month.SEPTEMBER
+        '@JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_VALUES)'                                      | '"September"' | Month.SEPTEMBER
+        '@JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_VALUES)'                                      | '9'           | Month.SEPTEMBER
+        '@JsonFormat(shape = JsonFormat.Shape.STRING, with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_VALUES)'      | '"september"' | Month.SEPTEMBER
+        '@JsonFormat(without = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_VALUES)'                                   | '"september"' | 'error'
+    }
+
 
     @Unroll
     void "test json format string shape for java time #typeName"() {
