@@ -23,6 +23,7 @@ import io.micronaut.serde.Encoder;
 import io.micronaut.serde.FormatConfiguration;
 import io.micronaut.serde.FormattedSerde;
 import io.micronaut.serde.Serializer;
+import io.micronaut.serde.config.CoercionPolicy;
 import io.micronaut.serde.config.DeserializationConfiguration;
 import io.micronaut.serde.exceptions.SerdeException;
 import io.micronaut.serde.support.SerdeRegistrar;
@@ -132,7 +133,7 @@ final class MonthSerde implements FormattedSerde<Month>, SerdeRegistrar<Month> {
     public Month deserialize(Decoder decoder, DecoderContext decoderContext, Argument<? super Month> type) throws IOException {
         if (arrayShape) {
             try (Decoder arrayDecoder = decoder.decodeArray(formatter == null ? Argument.INT : Argument.STRING)) {
-                Month value = formatter == null ? month(arrayDecoder, arrayDecoder.decodeInt()) : deserializeScalar(arrayDecoder);
+                Month value = deserializeScalar(arrayDecoder);
                 if (arrayDecoder.hasNextArrayValue()) {
                     throw decoder.createDeserializationException("Expected Month array with one value", null);
                 }
@@ -166,10 +167,12 @@ final class MonthSerde implements FormattedSerde<Month>, SerdeRegistrar<Month> {
                 throw decoder.createDeserializationException("Invalid Month value", value);
             }
         }
-        if (nameShape) {
+        // As in Jackson 3.3, a month without a pattern is read from its number or its name, whatever the shape.
+        // Every decoder gives the text of a number as a string, unless its coercion policy forbids it; such a
+        // decoder reads the number or string token as it is.
+        if (decoder.getCoercionPolicy().isAllowed(CoercionPolicy.Coercion.SCALAR_AS_STRING)) {
             return month(decoder, decoder.decodeString());
         }
-        // As in Jackson 3.3, a month without a pattern is read from its number or its name, whatever the shape
         Object value = decoder.decodeArbitrary();
         if (value instanceof String text) {
             return month(decoder, text);

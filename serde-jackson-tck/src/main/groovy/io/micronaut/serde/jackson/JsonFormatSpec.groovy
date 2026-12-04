@@ -2417,6 +2417,9 @@ class Test {
         ''                                                                                                           | '9.5'         | 'error'
         ''                                                                                                           | '13'          | 'error'
         '@JsonFormat(shape = JsonFormat.Shape.STRING)'                                                               | '"September"' | 'error'
+        '@JsonFormat(shape = JsonFormat.Shape.ARRAY)'                                                                | '[9]'         | Month.SEPTEMBER
+        '@JsonFormat(shape = JsonFormat.Shape.ARRAY)'                                                                | '["9"]'       | Month.SEPTEMBER
+        '@JsonFormat(shape = JsonFormat.Shape.ARRAY)'                                                                | '["SEPTEMBER"]' | Month.SEPTEMBER
         '@JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_VALUES)'                                      | '"september"' | Month.SEPTEMBER
         '@JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_VALUES)'                                      | '"September"' | Month.SEPTEMBER
         '@JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_VALUES)'                                      | '9'           | Month.SEPTEMBER
