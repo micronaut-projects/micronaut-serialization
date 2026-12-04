@@ -165,17 +165,8 @@ final class MonthSerde implements FormattedSerde<Month>, SerdeRegistrar<Month> {
             }
         }
         // As in Jackson 3.3, a month without a pattern is read from its number or its name, whatever the shape.
-        Object value = decoder.decodeArbitrary();
-        if (value instanceof String text) {
-            return month(decoder, text);
-        }
-        if (value instanceof Number number) {
-            double numeric = number.doubleValue();
-            if (numeric == Math.rint(numeric) && numeric >= Integer.MIN_VALUE && numeric <= Integer.MAX_VALUE) {
-                return month(decoder, (int) numeric);
-            }
-        }
-        throw decoder.createDeserializationException("Invalid Month value", value);
+        // Decoders give the text of a number as a string, and only a whole number parses as one.
+        return month(decoder, decoder.decodeString());
     }
 
     private Month month(Decoder decoder, String value) throws IOException {
