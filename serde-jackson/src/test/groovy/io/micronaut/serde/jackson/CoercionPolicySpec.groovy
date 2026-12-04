@@ -15,6 +15,8 @@ import spock.lang.Specification
 import spock.lang.Unroll
 import tools.jackson.core.json.JsonFactoryBuilder
 
+import java.time.Month
+
 class CoercionPolicySpec extends Specification {
 
     private static Decoder createDecoder(@Language('json') String json, CoercionPolicy policy) {
@@ -253,6 +255,27 @@ class CoercionPolicySpec extends Specification {
 
         cleanup:
         ctx.close()
+    }
+
+    @Unroll
+    def 'strict mode reads a month from #json'() {
+        given:
+        def ctx = ApplicationContext.run(['micronaut.serde.deserialization.coercion-mode': 'STRICT'])
+        def mapper = ctx.getBean(ObjectMapper)
+
+        expect:
+        mapper.readValue('{"month":' + json + '}', MonthHolder).month == Month.SEPTEMBER
+
+        cleanup:
+        ctx.close()
+
+        where:
+        json << ['9', '"9"', '"SEPTEMBER"']
+    }
+
+    @Serdeable
+    static class MonthHolder {
+        Month month
     }
 
     @Serdeable

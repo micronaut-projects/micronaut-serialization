@@ -79,24 +79,23 @@ public abstract sealed class DefaultFormattedTemporalSerde<T extends TemporalAcc
                 .orElse(formatter));
     }
 
-    private static SerdeConfiguration.TimeShape serializationTimeShape(SerdeConfiguration configuration, FormatConfiguration.Shape shape) {
+    /**
+     * As Jackson 3.3 does, a numeric shape writes a decimal number of seconds when timestamps are written in
+     * nanoseconds, and an integer number of milliseconds when they are not.
+     *
+     * @param configuration The configuration
+     * @param shape         The shape
+     * @param nanoseconds   Whether timestamps are written in nanoseconds
+     * @return The time shape
+     */
+    private static SerdeConfiguration.TimeShape serializationTimeShape(SerdeConfiguration configuration,
+                                                                       FormatConfiguration.Shape shape,
+                                                                       boolean nanoseconds) {
         return switch (shape) {
             case STRING -> STRING;
-            case NUMBER, NUMBER_FLOAT, ARRAY -> DECIMAL;
-            case NUMBER_INT -> INTEGER;
+            case NUMBER, NUMBER_FLOAT, NUMBER_INT, ARRAY -> nanoseconds ? DECIMAL : INTEGER;
             default -> configuration.getTimeWriteShape();
         };
-    }
-
-    private static SerdeConfiguration.NumericTimeUnit serializationNumericUnit(FormatConfiguration format,
-                                                                               Set<SerializationConfiguration.Feature> features) {
-        if (format.shape() == FormatConfiguration.Shape.NUMBER_INT) {
-            return MILLISECONDS;
-        }
-        if (features.contains(SerializationConfiguration.Feature.WRITE_DATE_TIMESTAMPS_AS_NANOSECONDS)) {
-            return SECONDS;
-        }
-        return MILLISECONDS;
     }
 
     private static SerdeConfiguration.TimeShape deserializationTimeShape(SerdeConfiguration configuration, FormatConfiguration.Shape shape) {
@@ -106,14 +105,6 @@ public abstract sealed class DefaultFormattedTemporalSerde<T extends TemporalAcc
             case NUMBER_INT -> INTEGER;
             default -> configuration.getTimeWriteShape();
         };
-    }
-
-    private static SerdeConfiguration.NumericTimeUnit deserializationNumericUnit(FormatConfiguration format,
-                                                                                 Set<DeserializationConfiguration.Feature> features) {
-        if (features.contains(DeserializationConfiguration.Feature.READ_DATE_TIMESTAMPS_AS_NANOSECONDS)) {
-            return SECONDS;
-        }
-        return MILLISECONDS;
     }
 
     private static SerdeConfiguration.NumericTimeUnit serializationNumericUnit(SerdeConfiguration.NumericTimeUnit numericUnit,
@@ -197,11 +188,12 @@ public abstract sealed class DefaultFormattedTemporalSerde<T extends TemporalAcc
         if (specific != this) {
             return specific;
         }
+        boolean nanoseconds = TemporalTimestamps.writeNanoseconds(type, format, encoderContext.getFeatures());
         return encoderContext.getSerdeConfiguration()
             .map(configuration -> createSpecificForSerialization(
                 stringFormatter(configuration, format, encoderContext.getFeatures()),
-                serializationTimeShape(configuration, format.shape()),
-                serializationNumericUnit(format, encoderContext.getFeatures()),
+                serializationTimeShape(configuration, format.shape(), nanoseconds),
+                nanoseconds ? SECONDS : MILLISECONDS,
                 format,
                 encoderContext.getFeatures()
             ))
@@ -215,11 +207,15 @@ public abstract sealed class DefaultFormattedTemporalSerde<T extends TemporalAcc
         if (specific != this) {
             return specific;
         }
+        // as Jackson 3.3 does, a decimal is a number of seconds, and an integer a number of seconds when timestamps
+        // are read in nanoseconds and of milliseconds when they are not
+        boolean nanoseconds = TemporalTimestamps.readNanoseconds(type, format, decoderContext.getFeatures());
         return decoderContext.getSerdeConfiguration()
             .map(configuration -> createSpecificForDeserialization(
                 stringFormatter(configuration, format, Set.of()),
                 deserializationTimeShape(configuration, format.shape()),
-                deserializationNumericUnit(format, decoderContext.getFeatures()),
+                SECONDS,
+                nanoseconds ? SECONDS : MILLISECONDS,
                 format,
                 decoderContext.getFeatures()
             ))
@@ -332,6 +328,26 @@ public abstract sealed class DefaultFormattedTemporalSerde<T extends TemporalAcc
                                                                                 FormatConfiguration format,
                                                                                 Set<DeserializationConfiguration.Feature> features) {
         return createSpecific(stringFormatter, timeWriteShape, numericUnit, format);
+    }
+
+    /**
+     * Create the same serde with deserialization format-derived values, reading an integer in its own unit.
+     *
+     * @param stringFormatter The resolved string formatter
+     * @param timeWriteShape  The time write shape
+     * @param numericUnit     The numeric time unit
+     * @param integerUnit     The numeric time unit of an integer
+     * @param format          The format configuration
+     * @param features        The active deserialization features
+     * @return The updated serde
+     */
+    DefaultFormattedTemporalSerde<T> createSpecificForDeserialization(DateTimeFormatter stringFormatter,
+                                                                      SerdeConfiguration.TimeShape timeWriteShape,
+                                                                      SerdeConfiguration.NumericTimeUnit numericUnit,
+                                                                      SerdeConfiguration.NumericTimeUnit integerUnit,
+                                                                      FormatConfiguration format,
+                                                                      Set<DeserializationConfiguration.Feature> features) {
+        return createSpecificForDeserialization(stringFormatter, timeWriteShape, numericUnit, format, features);
     }
 
     /**
