@@ -2,6 +2,16 @@ This section documents breaking changes between Micronaut Serialization versions
 
 === Micronaut Serialization 3.3.0
 
+==== Date and Time Shapes
+
+Jackson Databind 3.3 changed how some `@JsonFormat` shapes of the `java.time` types are written and read. Micronaut Serialization now follows Jackson 3.3 for these shapes:
+
+- With `shape = NUMBER_INT`, an integer read into an `Instant`, `OffsetDateTime` or `ZonedDateTime` is milliseconds since the epoch, as it is written. `{"value":123456}` was read as 123456 seconds and is now read as 123.456 seconds. A decimal such as `123.456` is still read as seconds.
+- With `shape = NUMBER_INT`, the fraction of a second of a `LocalTime`, `LocalDateTime` or `OffsetTime` array is written and read in milliseconds. `LocalTime.of(12, 30, 45, 123456789)` was written as `[12,30,45,123456789]` and is now written as `[12,30,45,123]`. As with Jackson, a fraction of 1000 or more is read as nanoseconds, so most arrays written by earlier versions read as before; a fraction below 1000 nanoseconds written by an earlier version is now read as milliseconds.
+- With `shape = STRING` and no pattern, a `Month` is written by name: `"SEPTEMBER"` instead of `9`. A name, a number and a number in a string are all read.
+
+To keep nanoseconds with `shape = NUMBER_INT`, enable `WRITE_DATE_TIMESTAMPS_AS_NANOSECONDS` and `READ_DATE_TIMESTAMPS_AS_NANOSECONDS` on the property with `@JsonFormat(with = ...)`, as with Jackson.
+
 ==== Oracle JDBC JSON
 
 `OracleJdbcJsonBinaryObjectMapper` decodes Oracle binary JSON (OSON) with a native decoder that reads the encoded document in place, instead of going through `OracleJsonParser`. `readValue(byte[], Argument)` and the new `readValue(OracleJsonDatum, Argument)` use it. Reading from an `InputStream`, through `readValue(OracleJsonParser, Argument)` or into the `OracleJsonValue` tree types still uses the parser. Values read into a `String`, `Map` or `Object` keep the strings the parser path produced. The native decoder differs from the parser path in the following cases:
