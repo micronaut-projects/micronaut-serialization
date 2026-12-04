@@ -216,14 +216,39 @@ public abstract sealed class DefaultFormattedTemporalSerde<T extends TemporalAcc
             return specific;
         }
         return decoderContext.getSerdeConfiguration()
-            .map(configuration -> createSpecificForDeserialization(
-                stringFormatter(configuration, format, Set.of()),
-                deserializationTimeShape(configuration, format.shape()),
-                deserializationNumericUnit(format, decoderContext.getFeatures()),
-                format,
-                decoderContext.getFeatures()
-            ))
+            .map(configuration -> {
+                SerdeConfiguration.NumericTimeUnit numericUnit = deserializationNumericUnit(format, decoderContext.getFeatures());
+                return createSpecificForDeserialization(
+                    stringFormatter(configuration, format, Set.of()),
+                    deserializationTimeShape(configuration, format.shape()),
+                    numericUnit,
+                    deserializationIntegerUnit(type, format, numericUnit),
+                    format,
+                    decoderContext.getFeatures()
+                );
+            })
             .orElse(this);
+    }
+
+    /**
+     * The unit of an integer read with a format. Jackson 3.3 reads an integer with
+     * {@code @JsonFormat(shape = NUMBER_INT)} in milliseconds, as it writes one, unless the property itself enables
+     * {@link DeserializationConfiguration.Feature#READ_DATE_TIMESTAMPS_AS_NANOSECONDS}.
+     *
+     * @param type        The type
+     * @param format      The format
+     * @param numericUnit The unit of a decimal
+     * @return The unit of an integer
+     */
+    private static SerdeConfiguration.NumericTimeUnit deserializationIntegerUnit(Argument<?> type,
+                                                                                 FormatConfiguration format,
+                                                                                 SerdeConfiguration.NumericTimeUnit numericUnit) {
+        if (format.shape() != FormatConfiguration.Shape.NUMBER_INT
+            || SerdeFeatures.deserializationFeaturesWith(type.getAnnotationMetadata())
+                .contains(DeserializationConfiguration.Feature.READ_DATE_TIMESTAMPS_AS_NANOSECONDS)) {
+            return numericUnit;
+        }
+        return MILLISECONDS;
     }
 
     private DefaultFormattedTemporalSerde<T> createSpecificForConfiguration(EncoderContext encoderContext,
@@ -332,6 +357,26 @@ public abstract sealed class DefaultFormattedTemporalSerde<T extends TemporalAcc
                                                                                 FormatConfiguration format,
                                                                                 Set<DeserializationConfiguration.Feature> features) {
         return createSpecific(stringFormatter, timeWriteShape, numericUnit, format);
+    }
+
+    /**
+     * Create the same serde with deserialization format-derived values, reading an integer in its own unit.
+     *
+     * @param stringFormatter The resolved string formatter
+     * @param timeWriteShape  The time write shape
+     * @param numericUnit     The numeric time unit
+     * @param integerUnit     The numeric time unit of an integer
+     * @param format          The format configuration
+     * @param features        The active deserialization features
+     * @return The updated serde
+     */
+    DefaultFormattedTemporalSerde<T> createSpecificForDeserialization(DateTimeFormatter stringFormatter,
+                                                                      SerdeConfiguration.TimeShape timeWriteShape,
+                                                                      SerdeConfiguration.NumericTimeUnit numericUnit,
+                                                                      SerdeConfiguration.NumericTimeUnit integerUnit,
+                                                                      FormatConfiguration format,
+                                                                      Set<DeserializationConfiguration.Feature> features) {
+        return createSpecificForDeserialization(stringFormatter, timeWriteShape, numericUnit, format, features);
     }
 
     /**

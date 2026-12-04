@@ -43,14 +43,22 @@ final class MonthSerde implements FormattedSerde<Month>, SerdeRegistrar<Month> {
     @Nullable
     private final DateTimeFormatter formatter;
     private final boolean arrayShape;
+    private final boolean nameShape;
 
     MonthSerde() {
-        this(null, false);
+        this(null, false, false);
     }
 
-    private MonthSerde(@Nullable DateTimeFormatter formatter, boolean arrayShape) {
+    /**
+     * @param formatter  The formatter of a pattern
+     * @param arrayShape Whether the month is in an array
+     * @param nameShape  Whether the month is written by its name, as Jackson 3.3 does with
+     *                   {@code @JsonFormat(shape = STRING)} and no pattern
+     */
+    private MonthSerde(@Nullable DateTimeFormatter formatter, boolean arrayShape, boolean nameShape) {
         this.formatter = formatter;
         this.arrayShape = arrayShape;
+        this.nameShape = nameShape;
     }
 
     @Override
@@ -64,7 +72,7 @@ final class MonthSerde implements FormattedSerde<Month>, SerdeRegistrar<Month> {
     public Serializer<Month> createSpecific(EncoderContext context,
                                             Argument<? extends Month> type,
                                             FormatConfiguration format) {
-        return new MonthSerde(format.createDateTimeFormatter().orElse(formatter), TemporalArrayShapeSupport.isNumericOrArrayShape(format));
+        return createSpecific(format);
     }
 
     @Override
@@ -79,7 +87,16 @@ final class MonthSerde implements FormattedSerde<Month>, SerdeRegistrar<Month> {
     public Deserializer<Month> createSpecific(DecoderContext context,
                                               Argument<? super Month> type,
                                               FormatConfiguration format) throws SerdeException {
-        return new MonthSerde(format.createDateTimeFormatter().orElse(formatter), TemporalArrayShapeSupport.isNumericOrArrayShape(format));
+        return createSpecific(format);
+    }
+
+    private MonthSerde createSpecific(FormatConfiguration format) {
+        DateTimeFormatter specificFormatter = format.createDateTimeFormatter().orElse(formatter);
+        return new MonthSerde(
+            specificFormatter,
+            TemporalArrayShapeSupport.isNumericOrArrayShape(format),
+            specificFormatter == null && format.shape() == FormatConfiguration.Shape.STRING
+        );
     }
 
     @Override
@@ -113,7 +130,9 @@ final class MonthSerde implements FormattedSerde<Month>, SerdeRegistrar<Month> {
     }
 
     private void serializeScalar(Encoder encoder, Month value) throws IOException {
-        if (formatter == null) {
+        if (nameShape) {
+            encoder.encodeString(value.name());
+        } else if (formatter == null) {
             encoder.encodeInt(value.getValue());
         } else {
             encoder.encodeString(formatter.format(value));
@@ -121,7 +140,7 @@ final class MonthSerde implements FormattedSerde<Month>, SerdeRegistrar<Month> {
     }
 
     private Month deserializeScalar(Decoder decoder) throws IOException {
-        if (formatter == null) {
+        if (formatter == null && !nameShape) {
             return month(decoder, decoder.decodeInt());
         }
         return month(decoder, decoder.decodeString());

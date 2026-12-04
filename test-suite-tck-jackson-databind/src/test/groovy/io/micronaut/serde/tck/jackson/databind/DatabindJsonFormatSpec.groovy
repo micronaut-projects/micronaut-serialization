@@ -24,47 +24,6 @@ class DatabindJsonFormatSpec extends JsonFormatSpec {
                 .findAll { it.typeName != 'java.time.OffsetDateTime' }
     }
 
-    /**
-     * Jackson Databind 3.3 reads an integer with {@code @JsonFormat(shape = NUMBER_INT)} as epoch milliseconds, as it
-     * writes one.
-     */
-    @Override
-    protected Instant numberIntInstant(long value) {
-        Instant.ofEpochMilli(value)
-    }
-
-    /**
-     * Jackson Databind 3.3 changed three shapes of the java.time types:
-     * <ul>
-     *     <li>an instant, offset or zoned date time is read from a {@code NUMBER_INT} integer as epoch milliseconds,
-     *     as it is written;</li>
-     *     <li>the fraction of the second of a local time, local date time or offset time is written in milliseconds
-     *     with {@code NUMBER_INT};</li>
-     *     <li>a month is written by name with {@code STRING}.</li>
-     * </ul>
-     */
-    @Override
-    protected List<Map<String, Object>> temporalShapeVariations() {
-        super.temporalShapeVariations().collect { Map<String, Object> variation ->
-            switch (variation.typeName) {
-                case 'java.time.Instant':
-                case 'java.time.OffsetDateTime':
-                case 'java.time.ZonedDateTime':
-                    return variation + [readByShape: (variation.readByShape as Map<String, String>) + [numberIntValue: '123000']]
-                case 'java.time.LocalTime':
-                    return variation + [writeExpectedByShape: (variation.writeExpectedByShape as Map<String, String>) + [numberIntValue: '[12,30,45,123]']]
-                case 'java.time.LocalDateTime':
-                    return variation + [writeExpectedByShape: (variation.writeExpectedByShape as Map<String, String>) + [numberIntValue: '[1970,1,1,0,2,3,456]']]
-                case 'java.time.OffsetTime':
-                    return variation + [writeExpectedByShape: (variation.writeExpectedByShape as Map<String, String>) + [numberIntValue: '[12,30,45,456,"+02:00"]']]
-                case 'java.time.Month':
-                    return variation + [writeExpectedByShape: (variation.writeExpectedByShape as Map<String, String>) + [stringValue: '"SEPTEMBER"']]
-                default:
-                    return variation
-            }
-        }
-    }
-
     void "plain Jackson Databind supports compound JsonFormat locale values"() {
         given:
             def mapper = new ObjectMapper().rebuild()
