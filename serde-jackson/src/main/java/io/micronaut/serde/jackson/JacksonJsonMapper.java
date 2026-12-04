@@ -27,6 +27,7 @@ import io.micronaut.jackson.core.tree.TreeGenerator;
 import io.micronaut.json.JsonMapper;
 import io.micronaut.json.JsonStreamConfig;
 import io.micronaut.json.JsonSyntaxException;
+import io.micronaut.json.JsonValueBatchReader;
 import io.micronaut.json.tree.JsonNode;
 import io.micronaut.serde.Decoder;
 import io.micronaut.serde.Deserializer;
@@ -54,9 +55,11 @@ import tools.jackson.core.JsonToken;
 import tools.jackson.core.ObjectReadContext;
 import tools.jackson.core.ObjectWriteContext;
 import tools.jackson.core.PrettyPrinter;
+import tools.jackson.core.StreamReadConstraints;
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.core.StreamWriteFeature;
 import tools.jackson.core.TokenStreamFactory;
+import tools.jackson.core.TokenStreamLocation;
 import tools.jackson.core.exc.StreamReadException;
 import tools.jackson.core.exc.StreamWriteException;
 import tools.jackson.core.json.JsonFactory;
@@ -67,6 +70,7 @@ import tools.jackson.core.util.BufferRecycler;
 import tools.jackson.core.util.ByteArrayBuilder;
 import tools.jackson.core.util.DefaultPrettyPrinter;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -109,6 +113,7 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
     private final Serializer.EncoderContext encoderContext;
     private final Deserializer.DecoderContext decoderContext;
     private final JsonFactory jsonFactory;
+    private final Factories factories;
     private final LimitingStream.RemainingLimits streamLimits;
     private final CoercionPolicy coercionPolicy;
     @Nullable
@@ -126,14 +131,14 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
     @Inject
     @Internal
     public JacksonJsonMapper(SerdeRegistry registry, SerdeConfiguration serdeConfiguration, SerdeJacksonConfiguration jacksonConfiguration) {
-        this(registry, JsonStreamConfig.DEFAULT, serdeConfiguration, jacksonConfiguration, buildJsonFactory(jacksonConfiguration), Object.class, null, null, null);
+        this(registry, JsonStreamConfig.DEFAULT, serdeConfiguration, jacksonConfiguration, Factories.of(jacksonConfiguration), Object.class, null, null, null);
     }
 
     private JacksonJsonMapper(SerdeRegistry registry,
                               JsonStreamConfig streamConfig,
                               SerdeConfiguration serdeConfiguration,
                               SerdeJacksonConfiguration jacksonConfiguration,
-                              JsonFactory jsonFactory,
+                              Factories factories,
                               @Nullable Class<?> view,
                               @Nullable Argument<?> specificType,
                               @Nullable Deserializer<?> specificDeserializer,
@@ -148,7 +153,8 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         this.jacksonConfiguration = jacksonConfiguration;
         // The mappers derived from this one share the factory, and with it the pool of buffers, unless
         // the Jackson configuration changes
-        this.jsonFactory = jsonFactory;
+        this.factories = factories;
+        this.jsonFactory = factories.json();
         this.streamLimits = LimitingStream.limitsFromConfiguration(serdeConfiguration);
         this.coercionPolicy = CoercionPolicy.fromConfiguration(this.decoderContext.getDeserializationConfiguration().orElse(null));
         this.specificType = specificType;
@@ -170,7 +176,7 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
                 streamConfig,
                 serdeConfiguration,
                 jacksonConfiguration,
-                jsonFactory,
+                factories,
                 view,
                 type,
                 registry.findDeserializer(type).createSpecific(decoderContext, (Argument) type),
@@ -182,7 +188,7 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         }
         @Nullable Class<?> viewClass = JsonViewUtil.extractView(serdeConfiguration, type, view);
         if (viewClass != view) {
-            return new JacksonJsonMapper(registry, streamConfig, serdeConfiguration, jacksonConfiguration, jsonFactory, viewClass, specificType, specificDeserializer, specificSerializer);
+            return new JacksonJsonMapper(registry, streamConfig, serdeConfiguration, jacksonConfiguration, factories, viewClass, specificType, specificDeserializer, specificSerializer);
         }
         return mapper;
     }
@@ -204,7 +210,7 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
             streamConfig,
             configuration == null ? this.serdeConfiguration : configuration,
             jacksonConfiguration,
-            jsonFactory,
+            factories,
             view,
             null,
             null,
@@ -221,7 +227,7 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
             streamConfig,
             serdeConfiguration,
             jacksonConfiguration,
-            buildJsonFactory(jacksonConfiguration),
+            Factories.of(jacksonConfiguration),
             view,
             specificType,
             specificDeserializer,
@@ -346,6 +352,45 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
     }
 
     @Override
+    public boolean supportsBatchReading() {
+        return factories.batchElements() != null;
+    }
+
+    @Override
+    public <T> JsonValueBatchReader<T> createBatchReader(byte[] bytes, int offset, int length, boolean arrayElements, boolean enclosed, Argument<T> type) throws IOException {
+        JsonFactory batchElementsFactory = factories.batchElements();
+        if (batchElementsFactory == null) {
+            throw new UnsupportedOperationException("Batch reading is not supported by the settings of this mapper");
+        }
+        JsonParser parser;
+        try {
+            if (!arrayElements) {
+                parser = jsonFactory.createParser(bytes, offset, length);
+            } else if (enclosed) {
+                // the brackets of the array are at bytes[offset - 1] and bytes[offset + length]
+                parser = batchElementsFactory.createParser(bytes, offset - 1, length + 2);
+            } else {
+                // the bytes around the batch may belong to other buffers: brackets are added instead
+                parser = batchElementsFactory.createParser(new ArrayElementsInputStream(bytes, offset, length));
+            }
+        } catch (StreamReadException pe) {
+            throw new JsonSyntaxException(pe);
+        }
+        try {
+            if (arrayElements && parser.nextToken() != JsonToken.START_ARRAY) {
+                throw new IOException("Expected START_ARRAY token");
+            }
+            return new ParserBatchReader<>(parser, arrayElements, type);
+        } catch (StreamReadException pe) {
+            parser.close();
+            throw new JsonSyntaxException(pe);
+        } catch (IOException | RuntimeException | Error e) {
+            parser.close();
+            throw e;
+        }
+    }
+
+    @Override
     public void writeValue(OutputStream outputStream, @Nullable Object object) throws IOException {
         try (JsonGenerator generator = createGenerator(outputStream)) {
             if (object == null) {
@@ -437,7 +482,7 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
 
     @Override
     public JsonMapper cloneWithViewClass(Class<?> viewClass) {
-        return new JacksonJsonMapper(registry, streamConfig, serdeConfiguration, jacksonConfiguration, jsonFactory, viewClass, specificType, specificDeserializer, specificSerializer);
+        return new JacksonJsonMapper(registry, streamConfig, serdeConfiguration, jacksonConfiguration, factories, viewClass, specificType, specificDeserializer, specificSerializer);
     }
 
     @Override
@@ -567,6 +612,245 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
             return jsonFactory.createGenerator(new PrettyPrintWriteContext(), outputStream);
         }
         return jsonFactory.createGenerator(outputStream);
+    }
+
+    /**
+     * The factories of the parsers of this mapper.
+     *
+     * @param json          The factory of the parsers and generators
+     * @param batchElements The factory of the parsers of a batch of array elements, or {@code null} if one parser
+     *                      over the values of a batch could read them otherwise than a parser per value does
+     */
+    private record Factories(JsonFactory json, @Nullable JsonFactory batchElements) {
+
+        static Factories of(SerdeJacksonConfiguration jacksonConfiguration) {
+            JsonFactory json = buildJsonFactory(jacksonConfiguration);
+            return new Factories(json, batchElementsFactory(json));
+        }
+
+        /**
+         * A limit of the tokens or of the length of a document would count all the values of a batch together. The
+         * values of a batch are split by standard JSON: a read feature that extends the syntax, e.g. single quoted
+         * strings or comments, could have a parser of a whole batch join or split the values otherwise. An input
+         * decorator would see one stream of the whole batch instead of each value. And the array around the elements
+         * of a batch is one more level of nesting, which the factory of the batches of array elements allows.
+         *
+         * @param jsonFactory The factory of the parsers of single values
+         * @return The factory of the parsers of a batch of array elements, or {@code null}
+         */
+        private static @Nullable JsonFactory batchElementsFactory(JsonFactory jsonFactory) {
+            if (jsonFactory.getClass() != JsonFactory.class) {
+                // a subclass may create other parsers than the factory rebuilt below
+                return null;
+            }
+            StreamReadConstraints constraints = jsonFactory.streamReadConstraints();
+            if (constraints.hasMaxTokenCount()
+                || constraints.hasMaxDocumentLength()
+                || constraints.getMaxNestingDepth() == Integer.MAX_VALUE
+                || jsonFactory.getInputDecorator() != null) {
+                return null;
+            }
+            for (JsonReadFeature feature : JsonReadFeature.values()) {
+                if (jsonFactory.isEnabled(feature)) {
+                    return null;
+                }
+            }
+            return jsonFactory.rebuild()
+                .streamReadConstraints(constraints.rebuild().maxNestingDepth(constraints.getMaxNestingDepth() + 1).build())
+                .build();
+        }
+    }
+
+    /**
+     * Reads the values of a batch with one parser. Each value is read as {@link #readValue(byte[], Argument)} reads
+     * it alone: with a decoder and a decoder context of its own.
+     *
+     * @param <T> The type of the values
+     */
+    private final class ParserBatchReader<T> implements JsonValueBatchReader<T> {
+        private final JsonParser parser;
+        private final boolean arrayElements;
+        private final Argument<T> type;
+        /**
+         * The nesting depth of the parser between two values.
+         */
+        private final int depth;
+        /**
+         * Whether the parser points at the first token of the next value.
+         */
+        private boolean atValue;
+        private boolean done;
+        /**
+         * In a JSON stream, the offset of the end of the last value if it was {@code true}, {@code false} or
+         * {@code null}, else {@code -1}.
+         */
+        private long keywordEnd = -1;
+
+        ParserBatchReader(JsonParser parser, boolean arrayElements, Argument<T> type) {
+            this.parser = parser;
+            this.arrayElements = arrayElements;
+            this.type = type;
+            this.depth = parser.streamReadContext().getNestingDepth();
+        }
+
+        /**
+         * Move the parser to the first token of the next value.
+         *
+         * @return Whether there is a next value
+         * @throws JsonSyntaxException If a value follows a top-level keyword without whitespace
+         */
+        private boolean advance() throws JsonSyntaxException {
+            if (atValue) {
+                return true;
+            }
+            if (done) {
+                return false;
+            }
+            JsonToken token = parser.nextToken();
+            if (token == null || arrayElements && token == JsonToken.END_ARRAY) {
+                done = true;
+                return false;
+            }
+            if (!arrayElements) {
+                checkSeparated(token);
+            }
+            atValue = true;
+            return true;
+        }
+
+        /**
+         * The readers that split a JSON stream into values need whitespace after a top-level scalar. A parser checks
+         * it after a number itself, but takes a keyword as ended by any byte that cannot continue it, e.g.
+         * {@code true"false"} as two values.
+         */
+        private void checkSeparated(JsonToken token) throws JsonSyntaxException {
+            int keywordLength = switch (token) {
+                case VALUE_TRUE, VALUE_NULL -> 4;
+                case VALUE_FALSE -> 5;
+                default -> 0;
+            };
+            if (keywordEnd < 0 && keywordLength == 0) {
+                return;
+            }
+            TokenStreamLocation location = parser.currentTokenLocation();
+            long start = location.getByteOffset();
+            if (keywordEnd >= 0 && start == keywordEnd) {
+                throw new JsonSyntaxException("After top-level scalars, there must be whitespace before the next node");
+            }
+            keywordEnd = keywordLength == 0 || start < 0 ? -1 : start + keywordLength;
+        }
+
+        @Override
+        public boolean hasNext() throws IOException {
+            try {
+                return advance();
+            } catch (StreamReadException pe) {
+                throw new JsonSyntaxException(pe);
+            }
+        }
+
+        @Override
+        public @Nullable T next() throws IOException {
+            try {
+                if (!advance()) {
+                    return null;
+                }
+                atValue = false;
+                T value = readValue(parser, type);
+                // a deserializer may leave the rest of a value unread, which a value read alone ignores: the rest
+                // is read, so that the parser is between two values again
+                while (parser.streamReadContext().getNestingDepth() > depth) {
+                    if (parser.nextToken() == null) {
+                        throw new EOFException("Unexpected end of the JSON value");
+                    }
+                }
+                return value;
+            } catch (StreamReadException pe) {
+                throw new JsonSyntaxException(pe);
+            }
+        }
+
+        @Override
+        public void skip() throws IOException {
+            try {
+                if (advance()) {
+                    atValue = false;
+                    // a parser decodes a string when it is asked for, and skipChildren only skips the tokens of an
+                    // object or an array
+                    parser.finishToken();
+                    parser.skipChildren();
+                }
+            } catch (StreamReadException pe) {
+                throw new JsonSyntaxException(pe);
+            }
+        }
+
+        @Override
+        public void close() {
+            parser.close();
+        }
+    }
+
+    /**
+     * The bytes of a batch of array elements between the brackets of an array, without a copy of the bytes.
+     */
+    private static final class ArrayElementsInputStream extends InputStream {
+        private final byte[] bytes;
+        private final int end;
+        private int position;
+        private boolean started;
+        private boolean ended;
+
+        ArrayElementsInputStream(byte[] bytes, int offset, int length) {
+            this.bytes = bytes;
+            this.position = offset;
+            this.end = offset + length;
+        }
+
+        @Override
+        public int read() {
+            if (!started) {
+                started = true;
+                return '[';
+            }
+            if (position < end) {
+                return bytes[position++] & 0xFF;
+            }
+            if (!ended) {
+                ended = true;
+                return ']';
+            }
+            return -1;
+        }
+
+        @Override
+        public int read(byte[] b, int off, int len) {
+            Objects.checkFromIndexSize(off, len, b.length);
+            if (len == 0) {
+                return 0;
+            }
+            int count = 0;
+            if (!started) {
+                started = true;
+                b[off + count++] = '[';
+            }
+            int n = Math.min(len - count, end - position);
+            if (n > 0) {
+                System.arraycopy(bytes, position, b, off + count, n);
+                position += n;
+                count += n;
+            }
+            if (count < len && position == end && !ended) {
+                ended = true;
+                b[off + count++] = ']';
+            }
+            return count == 0 ? -1 : count;
+        }
+
+        @Override
+        public int available() {
+            return (started ? 0 : 1) + end - position + (ended ? 0 : 1);
+        }
     }
 
     private final class PrettyPrintWriteContext extends ObjectWriteContext.Base {
