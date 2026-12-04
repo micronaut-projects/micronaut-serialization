@@ -23,6 +23,7 @@ import io.micronaut.serde.Encoder;
 import io.micronaut.serde.FormatConfiguration;
 import io.micronaut.serde.FormattedSerde;
 import io.micronaut.serde.Serializer;
+import io.micronaut.serde.config.DeserializationConfiguration;
 import io.micronaut.serde.exceptions.SerdeException;
 import io.micronaut.serde.support.SerdeRegistrar;
 import io.micronaut.serde.support.util.SerdeFeatures;
@@ -44,21 +45,25 @@ final class MonthSerde implements FormattedSerde<Month>, SerdeRegistrar<Month> {
     private final DateTimeFormatter formatter;
     private final boolean arrayShape;
     private final boolean nameShape;
+    private final boolean caseInsensitive;
 
     MonthSerde() {
-        this(null, false, false);
+        this(null, false, false, false);
     }
 
     /**
-     * @param formatter  The formatter of a pattern
-     * @param arrayShape Whether the month is in an array
-     * @param nameShape  Whether the month is written by its name, as Jackson 3.3 does with
-     *                   {@code @JsonFormat(shape = STRING)} and no pattern
+     * @param formatter       The formatter of a pattern
+     * @param arrayShape      Whether the month is in an array
+     * @param nameShape       Whether the month is written by its name, as Jackson 3.3 does with
+     *                        {@code @JsonFormat(shape = STRING)} and no pattern
+     * @param caseInsensitive Whether a name is read in any case, as Jackson 3.3 does with
+     *                        {@link DeserializationConfiguration.Feature#ACCEPT_CASE_INSENSITIVE_VALUES}
      */
-    private MonthSerde(@Nullable DateTimeFormatter formatter, boolean arrayShape, boolean nameShape) {
+    private MonthSerde(@Nullable DateTimeFormatter formatter, boolean arrayShape, boolean nameShape, boolean caseInsensitive) {
         this.formatter = formatter;
         this.arrayShape = arrayShape;
         this.nameShape = nameShape;
+        this.caseInsensitive = caseInsensitive;
     }
 
     @Override
@@ -72,7 +77,7 @@ final class MonthSerde implements FormattedSerde<Month>, SerdeRegistrar<Month> {
     public Serializer<Month> createSpecific(EncoderContext context,
                                             Argument<? extends Month> type,
                                             FormatConfiguration format) {
-        return createSpecific(format);
+        return createSpecific(format, false);
     }
 
     @Override
@@ -80,22 +85,33 @@ final class MonthSerde implements FormattedSerde<Month>, SerdeRegistrar<Month> {
         throws SerdeException {
         context = SerdeFeatures.withFeatures(context, type.getAnnotationMetadata());
         FormatConfiguration format = FormatConfiguration.from(type.getAnnotationMetadata());
-        return format == null ? this : createSpecific(context, type, format);
+        if (format != null) {
+            return createSpecific(context, type, format);
+        }
+        boolean specificCaseInsensitive = caseInsensitive(context);
+        return specificCaseInsensitive == caseInsensitive
+            ? this
+            : new MonthSerde(formatter, arrayShape, nameShape, specificCaseInsensitive);
     }
 
     @Override
     public Deserializer<Month> createSpecific(DecoderContext context,
                                               Argument<? super Month> type,
                                               FormatConfiguration format) throws SerdeException {
-        return createSpecific(format);
+        return createSpecific(format, caseInsensitive(context));
     }
 
-    private MonthSerde createSpecific(FormatConfiguration format) {
+    private static boolean caseInsensitive(DecoderContext context) {
+        return context.getFeatures().contains(DeserializationConfiguration.Feature.ACCEPT_CASE_INSENSITIVE_VALUES);
+    }
+
+    private MonthSerde createSpecific(FormatConfiguration format, boolean specificCaseInsensitive) {
         DateTimeFormatter specificFormatter = format.createDateTimeFormatter().orElse(formatter);
         return new MonthSerde(
             specificFormatter,
             TemporalArrayShapeSupport.isNumericOrArrayShape(format),
-            specificFormatter == null && format.shape() == FormatConfiguration.Shape.STRING
+            specificFormatter == null && format.shape() == FormatConfiguration.Shape.STRING,
+            specificCaseInsensitive
         );
     }
 
@@ -140,30 +156,41 @@ final class MonthSerde implements FormattedSerde<Month>, SerdeRegistrar<Month> {
     }
 
     private Month deserializeScalar(Decoder decoder) throws IOException {
-        if (formatter == null && !nameShape) {
-            return month(decoder, decoder.decodeInt());
-        }
-        return month(decoder, decoder.decodeString());
-    }
-
-    private Month month(Decoder decoder, String value) throws IOException {
         if (formatter != null) {
+            String value = decoder.decodeString();
             try {
                 return Month.from(formatter.parse(value));
             } catch (DateTimeException e) {
                 throw decoder.createDeserializationException("Invalid Month value", value);
             }
         }
+        // As in Jackson 3.3, a month without a pattern is read from its number or its name, whatever the shape.
+        Object value = decoder.decodeArbitrary();
+        if (value instanceof String text) {
+            return month(decoder, text);
+        }
+        if (value instanceof Number number) {
+            double numeric = number.doubleValue();
+            if (numeric == Math.rint(numeric) && numeric >= Integer.MIN_VALUE && numeric <= Integer.MAX_VALUE) {
+                return month(decoder, (int) numeric);
+            }
+        }
+        throw decoder.createDeserializationException("Invalid Month value", value);
+    }
+
+    private Month month(Decoder decoder, String value) throws IOException {
         try {
             return month(decoder, Integer.parseInt(value));
         } catch (NumberFormatException ignored) {
             // Fall through to enum-name handling.
         }
-        try {
-            return Month.valueOf(value);
-        } catch (IllegalArgumentException e) {
-            throw decoder.createDeserializationException("Invalid Month value", value);
+        for (Month month : Month.values()) {
+            String name = month.name();
+            if (caseInsensitive ? name.equalsIgnoreCase(value) : name.equals(value)) {
+                return month;
+            }
         }
+        throw decoder.createDeserializationException("Invalid Month value", value);
     }
 
     private static Month month(Decoder decoder, int value) throws IOException {
