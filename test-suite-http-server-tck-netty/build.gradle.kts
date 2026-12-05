@@ -23,4 +23,6 @@ dependencies {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    // registers TckExclusions, which disables single methods of the TCK
+    systemProperty("junit.jupiter.extensions.autodetection.enabled", "true")
 }
