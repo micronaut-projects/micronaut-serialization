@@ -135,6 +135,8 @@ final class DurationSerde implements FormattedSerde<Duration>, SerdeRegistrar<Du
             case Double number -> fromSeconds(BigDecimal.valueOf(number));
             case Float number -> fromSeconds(BigDecimal.valueOf(number.doubleValue()));
             case String text -> fromText(decoder, text, stringAsNumber);
+            // another decoder's own number, such as a BSON Decimal128, by its text
+            case Number number -> fromNumberText(decoder, number);
             case null, default -> throw decoder.createDeserializationException("Invalid Duration value", value);
         };
     }
@@ -152,6 +154,17 @@ final class DurationSerde implements FormattedSerde<Duration>, SerdeRegistrar<Du
             return parse(decoder, text);
         }
         throw decoder.createDeserializationException("Cannot coerce a string to a number", text);
+    }
+
+    private Duration fromNumberText(Decoder decoder, Number number) throws IOException {
+        String text = number.toString();
+        if (IsoTemporalFormat.isPlainInteger(text, IsoTemporalFormat.MAX_LONG_DIGITS)) {
+            return fromInteger(Long.parseLong(text));
+        }
+        if (NumericSupportTemporalSerde.isPlainDecimal(text)) {
+            return fromSeconds(new BigDecimal(text));
+        }
+        throw decoder.createDeserializationException("Invalid Duration value", number);
     }
 
     private Duration fromInteger(long value) {

@@ -191,7 +191,12 @@ final class MonthSerde implements FormattedSerde<Month>, SerdeRegistrar<Month> {
                 case BigInteger integer -> new BigDecimal(integer);
                 case Double ignored -> BigDecimal.valueOf(number.doubleValue());
                 case Float ignored -> BigDecimal.valueOf(number.doubleValue());
-                default -> BigDecimal.valueOf(number.longValue());
+                case Integer whole -> BigDecimal.valueOf(whole);
+                case Long whole -> BigDecimal.valueOf(whole);
+                case Short whole -> BigDecimal.valueOf(whole);
+                case Byte whole -> BigDecimal.valueOf(whole);
+                // another decoder's own number, such as a BSON Decimal128, by its text
+                default -> new BigDecimal(number.toString());
             };
             value = decimal.intValueExact();
         } catch (ArithmeticException | NumberFormatException e) {

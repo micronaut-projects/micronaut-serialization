@@ -1,5 +1,6 @@
 package io.micronaut.serde.bson
 
+import com.fasterxml.jackson.annotation.JsonFormat
 import io.micronaut.context.ApplicationContext
 import io.micronaut.serde.annotation.Serdeable
 import io.micronaut.serde.exceptions.SerdeException
@@ -9,6 +10,10 @@ import org.bson.io.BasicOutputBuffer
 import org.bson.codecs.BsonDocumentCodec
 import org.bson.codecs.EncoderContext
 import spock.lang.Specification
+import spock.lang.Unroll
+
+import java.time.Duration
+import java.time.Month
 
 class BsonCoercionPolicySpec extends Specification {
 
@@ -57,6 +62,49 @@ class BsonCoercionPolicySpec extends Specification {
 
         cleanup:
         ctx.close()
+    }
+
+    @Unroll
+    def 'a bson #json is read into a duration and a month when strings are not read as numbers'() {
+        given:
+        def ctx = ApplicationContext.run(['micronaut.serde.deserialization.accept-string-as-number': false])
+        def mapper = ctx.getBean(BsonBinaryMapper)
+        def read = mapper.readValue(bson(json), Temporal)
+
+        expect:
+        read.duration == duration
+        read.month == month
+
+        cleanup:
+        ctx.close()
+
+        where:
+        json                                                                                  | duration                              | month
+        '{"duration": {"$numberDecimal": "123.456"}, "month": {"$numberDecimal": "9"}}'       | Duration.ofMillis(123456)             | Month.SEPTEMBER
+        '{"duration": {"$numberDecimal": "1700000000.123456789"}, "month": 9}'                 | Duration.ofSeconds(1700000000, 123456789) | Month.SEPTEMBER
+        '{"duration": {"$numberLong": "123"}, "month": "SEPTEMBER"}'                          | Duration.ofSeconds(123)               | Month.SEPTEMBER
+    }
+
+    def 'a bson decimal with a fraction is not a month'() {
+        given:
+        def ctx = ApplicationContext.run(['micronaut.serde.deserialization.accept-string-as-number': false])
+        def mapper = ctx.getBean(BsonBinaryMapper)
+
+        when:
+        mapper.readValue(bson('{"month": {"$numberDecimal": "9.5"}}'), Temporal)
+
+        then:
+        thrown SerdeException
+
+        cleanup:
+        ctx.close()
+    }
+
+    @Serdeable
+    static class Temporal {
+        @JsonFormat(shape = JsonFormat.Shape.NUMBER)
+        Duration duration
+        Month month
     }
 
     @Serdeable
