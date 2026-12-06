@@ -2323,7 +2323,7 @@ class Test {
     }
 
     @Unroll
-    void "test json format NUMBER_INT shape for duration with nanoseconds #nanoseconds"() {
+    void "test json format #shape shape for duration with nanoseconds #nanoseconds"() {
         given:
         def context = buildContext('test.Test', """
 package test;
@@ -2335,7 +2335,7 @@ import java.time.Duration;
 @Serdeable
 class Test {
     @JsonFormat(
-        shape = JsonFormat.Shape.NUMBER_INT${nanoseconds ? ''',
+        shape = JsonFormat.Shape.$shape${nanoseconds ? ''',
         with = {
             JsonFormat.Feature.WRITE_DATE_TIMESTAMPS_AS_NANOSECONDS,
             JsonFormat.Feature.READ_DATE_TIMESTAMPS_AS_NANOSECONDS
@@ -2359,16 +2359,24 @@ class Test {
         context.close()
 
         where:
-        nanoseconds | writeValue                           | expectedWriteJson          | readJson                   | readExpectedValue
-        false       | Duration.ofSeconds(123, 456789123)   | '{"value":123456}'         | '{"value":123456}'         | Duration.ofMillis(123456)
-        false       | Duration.ofSeconds(-123, 456789123)  | '{"value":-122543}'        | '{"value":-123456}'        | Duration.ofMillis(-123456)
-        false       | Duration.ofSeconds(123, 456789123)   | '{"value":123456}'         | '{"value":123.456}'        | Duration.ofMillis(123456)
-        false       | Duration.ofSeconds(123, 456789123)   | '{"value":123456}'         | '{"value":-123.456}'       | Duration.ofMillis(-123456)
-        false       | Duration.ofSeconds(123, 456789123)   | '{"value":123456}'         | '{"value":"PT2M3.456S"}'   | Duration.ofMillis(123456)
-        true        | Duration.ofSeconds(123, 456789123)   | '{"value":123.456789123}'  | '{"value":123456}'         | Duration.ofSeconds(123456)
-        true        | Duration.ofSeconds(-123, 456789123)  | '{"value":-122.543210877}' | '{"value":-123456}'        | Duration.ofSeconds(-123456)
-        true        | Duration.ofSeconds(123, 456789123)   | '{"value":123.456789123}'  | '{"value":123.456}'        | Duration.ofMillis(123456)
-        true        | Duration.ofSeconds(123, 456789123)   | '{"value":123.456789123}'  | '{"value":"PT2M3.456S"}'   | Duration.ofMillis(123456)
+        shape          | nanoseconds | writeValue                           | expectedWriteJson          | readJson                   | readExpectedValue
+        'NUMBER_INT'   | false       | Duration.ofSeconds(123, 456789123)   | '{"value":123456}'         | '{"value":123456}'         | Duration.ofMillis(123456)
+        'NUMBER_INT'   | false       | Duration.ofSeconds(-123, 456789123)  | '{"value":-122543}'        | '{"value":-123456}'        | Duration.ofMillis(-123456)
+        'NUMBER_INT'   | false       | Duration.ofSeconds(123, 456789123)   | '{"value":123456}'         | '{"value":123.456}'        | Duration.ofMillis(123456)
+        'NUMBER_INT'   | false       | Duration.ofSeconds(123, 456789123)   | '{"value":123456}'         | '{"value":-123.456}'       | Duration.ofMillis(-123456)
+        'NUMBER_INT'   | false       | Duration.ofSeconds(123, 456789123)   | '{"value":123456}'         | '{"value":"PT2M3.456S"}'   | Duration.ofMillis(123456)
+        'NUMBER_INT'   | true        | Duration.ofSeconds(123, 456789123)   | '{"value":123.456789123}'  | '{"value":123456}'         | Duration.ofSeconds(123456)
+        'NUMBER_INT'   | true        | Duration.ofSeconds(-123, 456789123)  | '{"value":-122.543210877}' | '{"value":-123456}'        | Duration.ofSeconds(-123456)
+        'NUMBER_INT'   | true        | Duration.ofSeconds(123, 456789123)   | '{"value":123.456789123}'  | '{"value":123.456}'        | Duration.ofMillis(123456)
+        'NUMBER_INT'   | true        | Duration.ofSeconds(123, 456789123)   | '{"value":123.456789123}'  | '{"value":"PT2M3.456S"}'   | Duration.ofMillis(123456)
+        'NUMBER'       | false       | Duration.ofSeconds(123, 456789123)   | '{"value":123.456789123}'  | '{"value":123456}'         | Duration.ofSeconds(123456)
+        'NUMBER'       | false       | Duration.ofSeconds(-123, 456789123)  | '{"value":-122.543210877}' | '{"value":-123.456}'       | Duration.ofMillis(-123456)
+        'NUMBER'       | false       | Duration.ofSeconds(3601)             | '{"value":3601.000000000}' | '{"value":"PT2M3.456S"}'   | Duration.ofMillis(123456)
+        'NUMBER'       | true        | Duration.ofSeconds(123, 456789123)   | '{"value":123.456789123}'  | '{"value":123}'            | Duration.ofSeconds(123)
+        'NUMBER_FLOAT' | false       | Duration.ofSeconds(123, 456789123)   | '{"value":123.456789123}'  | '{"value":123456}'         | Duration.ofSeconds(123456)
+        'NUMBER_FLOAT' | false       | Duration.ofSeconds(123, 456789123)   | '{"value":123.456789123}'  | '{"value":123.456}'        | Duration.ofMillis(123456)
+        'ARRAY'        | false       | Duration.ofSeconds(123, 456789123)   | '{"value":123.456789123}'  | '{"value":123456}'         | Duration.ofSeconds(123456)
+        'ARRAY'        | false       | Duration.ofSeconds(123, 456789123)   | '{"value":123.456789123}'  | '{"value":"PT2M3.456S"}'   | Duration.ofMillis(123456)
     }
 
     @Unroll

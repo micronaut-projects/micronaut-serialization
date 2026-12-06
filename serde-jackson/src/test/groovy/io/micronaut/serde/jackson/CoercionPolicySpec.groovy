@@ -1,5 +1,6 @@
 package io.micronaut.serde.jackson
 
+import com.fasterxml.jackson.annotation.JsonFormat
 import com.fasterxml.jackson.annotation.JsonSubTypes
 import com.fasterxml.jackson.annotation.JsonTypeInfo
 import io.micronaut.context.ApplicationContext
@@ -15,6 +16,7 @@ import spock.lang.Specification
 import spock.lang.Unroll
 import tools.jackson.core.json.JsonFactoryBuilder
 
+import java.time.Duration
 import java.time.Month
 
 class CoercionPolicySpec extends Specification {
@@ -271,6 +273,45 @@ class CoercionPolicySpec extends Specification {
 
         where:
         json << ['9', '"9"', '"SEPTEMBER"']
+    }
+
+    @Unroll
+    def 'a numeric duration is read from #json with coercion mode #mode'() {
+        given:
+        def ctx = ApplicationContext.run(['micronaut.serde.deserialization.coercion-mode': mode])
+        def mapper = ctx.getBean(ObjectMapper)
+        def read = { String input ->
+            try {
+                return mapper.readValue('{"duration":' + input + '}', DurationHolder).duration
+            } catch (SerdeException ignored) {
+                return 'error'
+            }
+        }
+
+        expect:
+        read(json) == expected
+
+        cleanup:
+        ctx.close()
+
+        where:
+        mode      | json           | expected
+        'STRICT'  | '123'          | Duration.ofSeconds(123)
+        'STRICT'  | '123.456'      | Duration.ofMillis(123456)
+        'STRICT'  | '"PT2M3.456S"' | Duration.ofMillis(123456)
+        'STRICT'  | '"123"'        | 'error'
+        'STRICT'  | '"123.456"'    | 'error'
+        'STRICT'  | 'true'         | 'error'
+        'LENIENT' | '123'          | Duration.ofSeconds(123)
+        'LENIENT' | '"PT2M3.456S"' | Duration.ofMillis(123456)
+        'LENIENT' | '"123"'        | Duration.ofSeconds(123)
+        'LENIENT' | '"P"'          | 'error'
+    }
+
+    @Serdeable
+    static class DurationHolder {
+        @JsonFormat(shape = JsonFormat.Shape.NUMBER)
+        Duration duration
     }
 
     @Serdeable

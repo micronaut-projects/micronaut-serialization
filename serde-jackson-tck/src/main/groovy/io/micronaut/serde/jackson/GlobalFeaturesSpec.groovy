@@ -19,6 +19,7 @@ import io.micronaut.core.type.Argument
 import spock.lang.Unroll
 
 import java.sql.Time
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -598,6 +599,8 @@ class Test {
             'NUMBER_FLOAT' | 'java.time.OffsetTime'     | OffsetTime.of(12, 30, 45, 456789123, ZoneOffset.ofHours(2))                     | '{"value":[12,30,45,456789123,"+02:00"]}' | '{"value":[12,30,45,456,"+02:00"]}'   | { OffsetTime v -> v }                 | OffsetTime.of(12, 30, 45, 456, ZoneOffset.ofHours(2))
             'NUMBER'       | 'java.time.Instant'        | Instant.ofEpochSecond(123, 456789123)                                           | '{"value":123456}'                        | '{"value":123456}'                    | { Instant v -> v }                    | Instant.ofEpochMilli(123456)
             'NUMBER'       | 'java.time.LocalTime'      | LocalTime.of(12, 30, 45, 123456789)                                             | '{"value":[12,30,45,123]}'                | '{"value":[12,30,45,123]}'            | { LocalTime v -> v }                  | LocalTime.of(12, 30, 45, 123000000)
+            'NUMBER'       | 'java.time.Duration'       | Duration.ofSeconds(123, 456789123)                                              | '{"value":123456}'                        | '{"value":123456}'                    | { Duration v -> v }                   | Duration.ofMillis(123456)
+            'NUMBER_FLOAT' | 'java.time.Duration'       | Duration.ofSeconds(123, 456789123)                                              | '{"value":123.456789123}'                 | '{"value":123456}'                    | { Duration v -> v }                   | Duration.ofSeconds(123456)
     }
 
     @Unroll
