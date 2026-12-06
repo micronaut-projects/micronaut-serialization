@@ -175,6 +175,9 @@ final class DurationSerde implements FormattedSerde<Duration>, SerdeRegistrar<Du
     }
 
     private static Duration fromSeconds(Decoder decoder, BigDecimal value) throws IOException {
+        if (value.signum() == 0) {
+            return Duration.ZERO;
+        }
         // a long has at most 19 digits, so a value with more before the point is out of range, and is not scaled first
         if ((long) value.precision() - value.scale() > 19) {
             throw decoder.createDeserializationException("Duration value out of range", value);

@@ -84,6 +84,7 @@ class BsonCoercionPolicySpec extends Specification {
         '{"duration": {"$numberDecimal": "1700000000.123456789"}, "month": 9}'                 | Duration.ofSeconds(1700000000, 123456789) | Month.SEPTEMBER
         '{"duration": {"$numberLong": "123"}, "month": "SEPTEMBER"}'                          | Duration.ofSeconds(123)               | Month.SEPTEMBER
         '{"duration": {"$numberDecimal": "1E+3"}, "month": 9}'                                | Duration.ofSeconds(1000)              | Month.SEPTEMBER
+        '{"duration": {"$numberDecimal": "0E+400"}, "month": 9}'                              | Duration.ZERO                         | Month.SEPTEMBER
     }
 
     def 'a bson decimal with a fraction is not a month, and one out of range is not a duration'() {
