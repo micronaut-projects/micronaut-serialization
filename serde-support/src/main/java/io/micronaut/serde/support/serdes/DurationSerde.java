@@ -114,19 +114,16 @@ final class DurationSerde implements FormattedSerde<Duration>, SerdeRegistrar<Du
         if (timestampNanoseconds == null) {
             return Duration.ofNanos(decoder.decodeLong());
         }
-        // Every decoder gives the text of a number as a string, unless its coercion policy forbids it; such a decoder
-        // reads the number or string token as it is, and a string is then only read as an ISO-8601 duration, as with
-        // Jackson.
-        if (decoder.getCoercionPolicy().isAllowed(CoercionPolicy.Coercion.SCALAR_AS_STRING)) {
-            String text = decoder.decodeString();
-            if (IsoTemporalFormat.isPlainInteger(text, IsoTemporalFormat.MAX_LONG_DIGITS)) {
-                return fromInteger(Long.parseLong(text));
-            }
-            if (NumericSupportTemporalSerde.isPlainDecimal(text)) {
-                return fromSeconds(new BigDecimal(text));
-            }
-            return parse(decoder, text);
+        // Every decoder gives the text of a number as a string, unless its coercion policy forbids it. When the policy
+        // also lets a string be read as a number, the text is all that is needed. Otherwise the number or string token
+        // is read as it is, and a number in a string, which Jackson rejects, is read only if the policy lets a string be
+        // read as a number.
+        CoercionPolicy policy = decoder.getCoercionPolicy();
+        boolean stringAsNumber = policy.isAllowed(CoercionPolicy.Coercion.STRING_AS_NUMBER);
+        if (stringAsNumber && policy.isAllowed(CoercionPolicy.Coercion.SCALAR_AS_STRING)) {
+            return fromText(decoder, decoder.decodeString(), true);
         }
+        // a decimal token arrives as the decoder's own number, a double for most, so its precision is the decoder's
         Object value = decoder.decodeArbitrary();
         return switch (value) {
             case Integer number -> fromInteger(number);
@@ -137,9 +134,24 @@ final class DurationSerde implements FormattedSerde<Duration>, SerdeRegistrar<Du
             case BigDecimal number -> fromSeconds(number);
             case Double number -> fromSeconds(BigDecimal.valueOf(number));
             case Float number -> fromSeconds(BigDecimal.valueOf(number.doubleValue()));
-            case String text -> parse(decoder, text);
+            case String text -> fromText(decoder, text, stringAsNumber);
             case null, default -> throw decoder.createDeserializationException("Invalid Duration value", value);
         };
+    }
+
+    private Duration fromText(Decoder decoder, String text, boolean numbers) throws IOException {
+        if (IsoTemporalFormat.isPlainInteger(text, IsoTemporalFormat.MAX_LONG_DIGITS)) {
+            if (numbers) {
+                return fromInteger(Long.parseLong(text));
+            }
+        } else if (NumericSupportTemporalSerde.isPlainDecimal(text)) {
+            if (numbers) {
+                return fromSeconds(new BigDecimal(text));
+            }
+        } else {
+            return parse(decoder, text);
+        }
+        throw decoder.createDeserializationException("Cannot coerce a string to a number", text);
     }
 
     private Duration fromInteger(long value) {

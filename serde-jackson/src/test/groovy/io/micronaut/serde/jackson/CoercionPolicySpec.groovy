@@ -276,9 +276,9 @@ class CoercionPolicySpec extends Specification {
     }
 
     @Unroll
-    def 'a numeric duration is read from #json with coercion mode #mode'() {
+    def 'a numeric duration is read from #json with coercion mode #mode #settings'() {
         given:
-        def ctx = ApplicationContext.run(['micronaut.serde.deserialization.coercion-mode': mode])
+        def ctx = ApplicationContext.run(['micronaut.serde.deserialization.coercion-mode': mode] + settings)
         def mapper = ctx.getBean(ObjectMapper)
         def read = { String input ->
             try {
@@ -295,17 +295,22 @@ class CoercionPolicySpec extends Specification {
         ctx.close()
 
         where:
-        mode      | json           | expected
-        'STRICT'  | '123'          | Duration.ofSeconds(123)
-        'STRICT'  | '123.456'      | Duration.ofMillis(123456)
-        'STRICT'  | '"PT2M3.456S"' | Duration.ofMillis(123456)
-        'STRICT'  | '"123"'        | 'error'
-        'STRICT'  | '"123.456"'    | 'error'
-        'STRICT'  | 'true'         | 'error'
-        'LENIENT' | '123'          | Duration.ofSeconds(123)
-        'LENIENT' | '"PT2M3.456S"' | Duration.ofMillis(123456)
-        'LENIENT' | '"123"'        | Duration.ofSeconds(123)
-        'LENIENT' | '"P"'          | 'error'
+        mode      | settings                                                         | json                      | expected
+        'STRICT'  | [:]                                                              | '123'                     | Duration.ofSeconds(123)
+        'STRICT'  | [:]                                                              | '123.456'                 | Duration.ofMillis(123456)
+        'STRICT'  | [:]                                                              | '"PT2M3.456S"'            | Duration.ofMillis(123456)
+        'STRICT'  | [:]                                                              | '"123"'                   | 'error'
+        'STRICT'  | [:]                                                              | '"123.456"'               | 'error'
+        'STRICT'  | [:]                                                              | 'true'                    | 'error'
+        'LENIENT' | [:]                                                              | '123'                     | Duration.ofSeconds(123)
+        'LENIENT' | [:]                                                              | '"PT2M3.456S"'            | Duration.ofMillis(123456)
+        'LENIENT' | [:]                                                              | '"123"'                   | Duration.ofSeconds(123)
+        'LENIENT' | [:]                                                              | '"P"'                     | 'error'
+        'STRICT'  | ['micronaut.serde.deserialization.accept-string-as-number': true] | '"123"'                   | Duration.ofSeconds(123)
+        'STRICT'  | ['micronaut.serde.deserialization.accept-string-as-number': true] | '123'                     | Duration.ofSeconds(123)
+        'STRICT'  | ['micronaut.serde.deserialization.accept-scalar-as-string': true] | '"123"'                   | 'error'
+        'STRICT'  | ['micronaut.serde.deserialization.accept-scalar-as-string': true] | '123.456'                 | Duration.ofMillis(123456)
+        'LENIENT' | [:]                                                              | '1700000000.123456789'    | Duration.ofSeconds(1700000000, 123456789)
     }
 
     @Serdeable
