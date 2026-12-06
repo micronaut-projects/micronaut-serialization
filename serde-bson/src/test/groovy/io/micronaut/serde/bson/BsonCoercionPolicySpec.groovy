@@ -83,15 +83,22 @@ class BsonCoercionPolicySpec extends Specification {
         '{"duration": {"$numberDecimal": "123.456"}, "month": {"$numberDecimal": "9"}}'       | Duration.ofMillis(123456)             | Month.SEPTEMBER
         '{"duration": {"$numberDecimal": "1700000000.123456789"}, "month": 9}'                 | Duration.ofSeconds(1700000000, 123456789) | Month.SEPTEMBER
         '{"duration": {"$numberLong": "123"}, "month": "SEPTEMBER"}'                          | Duration.ofSeconds(123)               | Month.SEPTEMBER
+        '{"duration": {"$numberDecimal": "1E+3"}, "month": 9}'                                | Duration.ofSeconds(1000)              | Month.SEPTEMBER
     }
 
-    def 'a bson decimal with a fraction is not a month'() {
+    def 'a bson decimal with a fraction is not a month, and one out of range is not a duration'() {
         given:
         def ctx = ApplicationContext.run(['micronaut.serde.deserialization.accept-string-as-number': false])
         def mapper = ctx.getBean(BsonBinaryMapper)
 
         when:
         mapper.readValue(bson('{"month": {"$numberDecimal": "9.5"}}'), Temporal)
+
+        then:
+        thrown SerdeException
+
+        when:
+        mapper.readValue(bson('{"duration": {"$numberDecimal": "1E+400"}}'), Temporal)
 
         then:
         thrown SerdeException

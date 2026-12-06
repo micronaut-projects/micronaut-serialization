@@ -131,9 +131,9 @@ final class DurationSerde implements FormattedSerde<Duration>, SerdeRegistrar<Du
             case Short number -> fromInteger(number);
             case Byte number -> fromInteger(number);
             case BigInteger number -> fromInteger(number.longValueExact());
-            case BigDecimal number -> fromSeconds(number);
-            case Double number -> fromSeconds(BigDecimal.valueOf(number));
-            case Float number -> fromSeconds(BigDecimal.valueOf(number.doubleValue()));
+            case BigDecimal number -> fromSeconds(decoder, number);
+            case Double number -> fromSeconds(decoder, BigDecimal.valueOf(number));
+            case Float number -> fromSeconds(decoder, BigDecimal.valueOf(number.doubleValue()));
             case String text -> fromText(decoder, text, stringAsNumber);
             // another decoder's own number, such as a BSON Decimal128, by its text
             case Number number -> fromNumberText(decoder, number);
@@ -148,7 +148,7 @@ final class DurationSerde implements FormattedSerde<Duration>, SerdeRegistrar<Du
             }
         } else if (NumericSupportTemporalSerde.isPlainDecimal(text)) {
             if (numbers) {
-                return fromSeconds(new BigDecimal(text));
+                return fromSeconds(decoder, new BigDecimal(text));
             }
         } else {
             return parse(decoder, text);
@@ -156,24 +156,36 @@ final class DurationSerde implements FormattedSerde<Duration>, SerdeRegistrar<Du
         throw decoder.createDeserializationException("Cannot coerce a string to a number", text);
     }
 
-    private Duration fromNumberText(Decoder decoder, Number number) throws IOException {
-        String text = number.toString();
-        if (IsoTemporalFormat.isPlainInteger(text, IsoTemporalFormat.MAX_LONG_DIGITS)) {
-            return fromInteger(Long.parseLong(text));
+    /**
+     * Another decoder's own number, such as a BSON Decimal128, is a decimal number of seconds, as a {@link BigDecimal}
+     * is.
+     */
+    private static Duration fromNumberText(Decoder decoder, Number number) throws IOException {
+        BigDecimal seconds;
+        try {
+            seconds = new BigDecimal(number.toString());
+        } catch (NumberFormatException e) {
+            throw decoder.createDeserializationException("Invalid Duration value", number);
         }
-        if (NumericSupportTemporalSerde.isPlainDecimal(text)) {
-            return fromSeconds(new BigDecimal(text));
-        }
-        throw decoder.createDeserializationException("Invalid Duration value", number);
+        return fromSeconds(decoder, seconds);
     }
 
     private Duration fromInteger(long value) {
         return Boolean.TRUE.equals(timestampNanoseconds) ? Duration.ofSeconds(value) : Duration.ofMillis(value);
     }
 
-    private static Duration fromSeconds(BigDecimal value) {
-        BigDecimal seconds = value.setScale(9, RoundingMode.DOWN);
-        return Duration.ofSeconds(seconds.longValue(), seconds.remainder(BigDecimal.ONE).unscaledValue().intValueExact());
+    private static Duration fromSeconds(Decoder decoder, BigDecimal value) throws IOException {
+        // a long has at most 19 digits, so a value with more before the point is out of range, and is not scaled first
+        if ((long) value.precision() - value.scale() > 19) {
+            throw decoder.createDeserializationException("Duration value out of range", value);
+        }
+        try {
+            BigDecimal seconds = value.setScale(9, RoundingMode.DOWN);
+            return Duration.ofSeconds(seconds.toBigInteger().longValueExact(),
+                seconds.remainder(BigDecimal.ONE).unscaledValue().intValueExact());
+        } catch (ArithmeticException e) {
+            throw decoder.createDeserializationException("Duration value out of range", value);
+        }
     }
 
     private static Duration parse(Decoder decoder, String text) throws IOException {
