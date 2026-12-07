@@ -122,8 +122,10 @@ final class BsonOutputBuffer extends OutputBuffer {
         // The characters are copied out with getChars (an array copy) and scanned from the copy, not
         // read with String.charAt: once the application has used charAt on any non-Latin-1 string,
         // C2 stops inlining part of charAt and a charAt loop runs about twice as slow (JDK-8364043)
-        for (int from = 0; from < length; from += CHUNK) {
-            int to = Math.min(from + CHUNK, length);
+        int from = 0;
+        while (from < length) {
+            // computed from the remaining length so that it cannot overflow near Integer.MAX_VALUE
+            int to = from + Math.min(CHUNK, length - from);
             str.getChars(from, to, cs, 0);
             int base = start + from;
             for (int i = 0, n = to - from; i < n; i++) {
@@ -138,6 +140,7 @@ final class BsonOutputBuffer extends OutputBuffer {
                 }
                 bytes[base + i] = (byte) c;
             }
+            from = to;
         }
         bytes[start + length] = 0;
         position = start + length + 1;
