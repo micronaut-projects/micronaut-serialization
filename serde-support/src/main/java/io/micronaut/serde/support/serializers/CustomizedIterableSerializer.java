@@ -25,6 +25,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.Collection;
+import java.util.List;
 
 /**
  * Customized iterable serializer.
@@ -47,21 +48,48 @@ final class CustomizedIterableSerializer<T> extends AbstractIterableSerializer<T
     @Override
     public void serialize(Encoder encoder, EncoderContext context, Argument<? extends Iterable<T>> type, Iterable<T> value)
         throws IOException {
-        int index = 0;
         try (Encoder array = encoder.encodeArray(type)) {
-            try {
-                for (T t : value) {
-                    if (t == null) {
-                        array.encodeNull();
-                    } else {
-                        componentSerializer.serialize(array, context, generic, t);
-                    }
-                    index++;
-                }
-            } catch (SerdeException e) {
-                e.getPath().add(ReferencePath.ofCollection(value.getClass(), type, index));
-                throw e;
+            if (isDirectIndexedList(value)) {
+                serializeIndexedList(array, context, type, (List<T>) value);
+            } else {
+                serializeIterable(array, context, type, value);
             }
+        }
+    }
+
+    private void serializeIndexedList(Encoder array, EncoderContext context, Argument<? extends Iterable<T>> type, List<T> list)
+        throws IOException {
+        int index = 0;
+        try {
+            int size = list.size();
+            for (; index < size; index++) {
+                serializeElement(array, context, list.get(index));
+            }
+        } catch (SerdeException e) {
+            e.getPath().add(ReferencePath.ofCollection(list.getClass(), type, index));
+            throw e;
+        }
+    }
+
+    private void serializeIterable(Encoder array, EncoderContext context, Argument<? extends Iterable<T>> type, Iterable<T> value)
+        throws IOException {
+        int index = 0;
+        try {
+            for (T t : value) {
+                serializeElement(array, context, t);
+                index++;
+            }
+        } catch (SerdeException e) {
+            e.getPath().add(ReferencePath.ofCollection(value.getClass(), type, index));
+            throw e;
+        }
+    }
+
+    private void serializeElement(Encoder array, EncoderContext context, @Nullable T t) throws IOException {
+        if (t == null) {
+            array.encodeNull();
+        } else {
+            componentSerializer.serialize(array, context, generic, t);
         }
     }
 

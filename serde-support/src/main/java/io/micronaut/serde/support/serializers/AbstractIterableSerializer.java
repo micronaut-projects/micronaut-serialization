@@ -24,6 +24,9 @@ import io.micronaut.serde.exceptions.SerdeException;
 import io.micronaut.serde.support.serdes.SingleElementArraySerde;
 import io.micronaut.serde.support.util.ObjectShapeSerdeHelper;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Base serializer for iterable types that can react to array-related format features.
  *
@@ -34,6 +37,15 @@ import io.micronaut.serde.support.util.ObjectShapeSerdeHelper;
 @Internal
 abstract sealed class AbstractIterableSerializer<T> implements FormattedSerializer<Iterable<T>>
     permits CustomizedIterableSerializer, RuntimeValueIterableSerializer, StringIterableSerializer {
+
+    private static final Class<?> EMPTY_LIST_CLASS = List.of().getClass();
+    private static final Class<?> LIST_12_CLASS = List.of("").getClass();
+    private static final Class<?> LIST_N_CLASS = List.of("", "", "").getClass();
+
+    static boolean isDirectIndexedList(Iterable<?> value) {
+        Class<?> type = value.getClass();
+        return type == ArrayList.class || type == LIST_12_CLASS || type == LIST_N_CLASS || type == EMPTY_LIST_CLASS;
+    }
 
     @Override
     public Serializer<Iterable<T>> createSpecific(EncoderContext context,
