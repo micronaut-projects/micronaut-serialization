@@ -72,11 +72,21 @@ public final class ZonedDateTimeSerde
                                SerdeConfiguration.TimeShape writeShape,
                                SerdeConfiguration.NumericTimeUnit numericUnit,
                                @Nullable ZoneId adjustTimeZone) {
+        this(stringFormatter, writeShape, numericUnit, numericUnit, adjustTimeZone);
+    }
+
+    private ZonedDateTimeSerde(DateTimeFormatter stringFormatter,
+                               SerdeConfiguration.TimeShape writeShape,
+                               SerdeConfiguration.NumericTimeUnit numericUnit,
+                               SerdeConfiguration.NumericTimeUnit integerUnit,
+                               @Nullable ZoneId adjustTimeZone) {
         super(
             stringFormatter,
+            null,
             SerdeConfiguration.NumericTimeUnit.MILLISECONDS,
             writeShape,
-            numericUnit
+            numericUnit,
+            integerUnit
         );
         this.adjustTimeZone = adjustTimeZone;
     }
@@ -137,6 +147,22 @@ public final class ZonedDateTimeSerde
             stringFormatter,
             timeWriteShape,
             numericUnit,
+            adjustTimeZone(format, features)
+        );
+    }
+
+    @Override
+    DefaultFormattedTemporalSerde<ZonedDateTime> createSpecificForDeserialization(DateTimeFormatter stringFormatter,
+                                                                                  SerdeConfiguration.TimeShape timeWriteShape,
+                                                                                  SerdeConfiguration.NumericTimeUnit numericUnit,
+                                                                                  SerdeConfiguration.NumericTimeUnit integerUnit,
+                                                                                  FormatConfiguration format,
+                                                                                  Set<DeserializationConfiguration.Feature> features) {
+        return new ZonedDateTimeSerde(
+            stringFormatter,
+            timeWriteShape,
+            numericUnit,
+            integerUnit,
             adjustTimeZone(format, features)
         );
     }

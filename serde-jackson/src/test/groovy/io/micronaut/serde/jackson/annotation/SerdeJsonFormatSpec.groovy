@@ -992,9 +992,9 @@ class Test {
         ], config)
 
         expect:
-        writeJson(jsonMapper, beanUnderTest) == '{"stringValue":"PT1H1S","numericValue":3601000000000}'
-        jsonMapper.readValue('{"stringValue":"PT1H1S","numericValue":3601000000000}', typeUnderTest).stringValue == Duration.ofHours(1).plusSeconds(1)
-        jsonMapper.readValue('{"stringValue":"PT1H1S","numericValue":3601000000000}', typeUnderTest).numericValue == Duration.ofHours(1).plusSeconds(1)
+        writeJson(jsonMapper, beanUnderTest) == '{"stringValue":"PT1H1S","numericValue":3601.000000000}'
+        jsonMapper.readValue('{"stringValue":"PT1H1S","numericValue":3601.000000000}', typeUnderTest).stringValue == Duration.ofHours(1).plusSeconds(1)
+        jsonMapper.readValue('{"stringValue":"PT1H1S","numericValue":3601.000000000}', typeUnderTest).numericValue == Duration.ofHours(1).plusSeconds(1)
 
         cleanup:
         context.close()

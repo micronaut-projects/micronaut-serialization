@@ -23,29 +23,46 @@ import io.micronaut.serde.Encoder;
 import io.micronaut.serde.FormatConfiguration;
 import io.micronaut.serde.FormattedSerde;
 import io.micronaut.serde.Serializer;
+import io.micronaut.serde.config.CoercionPolicy;
 import io.micronaut.serde.config.SerdeConfiguration;
 import io.micronaut.serde.exceptions.SerdeException;
 import io.micronaut.serde.support.SerdeRegistrar;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.math.RoundingMode;
 import java.time.Duration;
+import java.time.format.DateTimeParseException;
 
 @Internal
 final class DurationSerde implements FormattedSerde<Duration>, SerdeRegistrar<Duration> {
     private final boolean writeAsString;
+    /**
+     * {@code null} for a number of nanoseconds, without a numeric shape; otherwise, as Jackson 3.3 does with the
+     * numeric and array shapes, whether a duration is a decimal number of seconds rather than an integer number of
+     * milliseconds.
+     */
+    @Nullable
+    private final Boolean timestampNanoseconds;
 
     DurationSerde(SerdeConfiguration configuration) {
-        this(configuration.isWriteDurationsAsStrings());
+        this(configuration.isWriteDurationsAsStrings(), null);
     }
 
-    private DurationSerde(boolean writeAsString) {
+    private DurationSerde(boolean writeAsString, @Nullable Boolean timestampNanoseconds) {
         this.writeAsString = writeAsString;
+        this.timestampNanoseconds = timestampNanoseconds;
     }
 
     @Override
     public Serializer<Duration> createSpecific(EncoderContext context,
                                                Argument<? extends Duration> type,
                                                FormatConfiguration format) throws SerdeException {
+        if (isTimestampShape(format)) {
+            return new DurationSerde(false, TemporalTimestamps.writeNanoseconds(type, format, context.getFeatures()));
+        }
         return createSpecific(format);
     }
 
@@ -53,15 +70,25 @@ final class DurationSerde implements FormattedSerde<Duration>, SerdeRegistrar<Du
     public Deserializer<Duration> createSpecific(DecoderContext context,
                                                  Argument<? super Duration> type,
                                                  FormatConfiguration format) throws SerdeException {
+        if (isTimestampShape(format)) {
+            return new DurationSerde(false, TemporalTimestamps.readNanoseconds(type, format, context.getFeatures()));
+        }
         return createSpecific(format);
     }
 
-    private DurationSerde createSpecific(FormatConfiguration format) {
+    /**
+     * Jackson 3.3 writes a duration with a numeric or array shape as a timestamp: a decimal number of seconds, or an
+     * integer number of milliseconds when the timestamp is not in nanoseconds.
+     */
+    private static boolean isTimestampShape(FormatConfiguration format) {
         return switch (format.shape()) {
-            case STRING -> new DurationSerde(true);
-            case NUMBER, NUMBER_INT, NUMBER_FLOAT -> new DurationSerde(false);
-            default -> this;
+            case NUMBER, NUMBER_INT, NUMBER_FLOAT, ARRAY -> true;
+            default -> false;
         };
+    }
+
+    private DurationSerde createSpecific(FormatConfiguration format) {
+        return format.shape() == FormatConfiguration.Shape.STRING ? new DurationSerde(true, null) : this;
     }
 
     @Override
@@ -69,8 +96,12 @@ final class DurationSerde implements FormattedSerde<Duration>, SerdeRegistrar<Du
         throws IOException {
         if (writeAsString) {
             encoder.encodeString(value.toString());
-        } else {
+        } else if (timestampNanoseconds == null) {
             encoder.encodeLong(value.toNanos());
+        } else if (timestampNanoseconds) {
+            encoder.encodeBigDecimal(BigDecimal.valueOf(value.getSeconds()).add(BigDecimal.valueOf(value.getNano(), 9)));
+        } else {
+            encoder.encodeLong(value.toMillis());
         }
     }
 
@@ -80,7 +111,92 @@ final class DurationSerde implements FormattedSerde<Duration>, SerdeRegistrar<Du
         if (writeAsString) {
             return Duration.parse(decoder.decodeString());
         }
-        return Duration.ofNanos(decoder.decodeLong());
+        if (timestampNanoseconds == null) {
+            return Duration.ofNanos(decoder.decodeLong());
+        }
+        // Every decoder gives the text of a number as a string, unless its coercion policy forbids it. When the policy
+        // also lets a string be read as a number, the text is all that is needed. Otherwise the number or string token
+        // is read as it is, and a number in a string, which Jackson rejects, is read only if the policy lets a string be
+        // read as a number.
+        CoercionPolicy policy = decoder.getCoercionPolicy();
+        boolean stringAsNumber = policy.isAllowed(CoercionPolicy.Coercion.STRING_AS_NUMBER);
+        if (stringAsNumber && policy.isAllowed(CoercionPolicy.Coercion.SCALAR_AS_STRING)) {
+            return fromText(decoder, decoder.decodeString(), true);
+        }
+        // a decimal token arrives as the decoder's own number, a double for most, so its precision is the decoder's
+        Object value = decoder.decodeArbitrary();
+        return switch (value) {
+            case Integer number -> fromInteger(number);
+            case Long number -> fromInteger(number);
+            case Short number -> fromInteger(number);
+            case Byte number -> fromInteger(number);
+            case BigInteger number -> fromInteger(number.longValueExact());
+            case BigDecimal number -> fromSeconds(decoder, number);
+            case Double number -> fromSeconds(decoder, BigDecimal.valueOf(number));
+            case Float number -> fromSeconds(decoder, BigDecimal.valueOf(number.doubleValue()));
+            case String text -> fromText(decoder, text, stringAsNumber);
+            // another decoder's own number, such as a BSON Decimal128, by its text
+            case Number number -> fromNumberText(decoder, number);
+            case null, default -> throw decoder.createDeserializationException("Invalid Duration value", value);
+        };
+    }
+
+    private Duration fromText(Decoder decoder, String text, boolean numbers) throws IOException {
+        if (IsoTemporalFormat.isPlainInteger(text, IsoTemporalFormat.MAX_LONG_DIGITS)) {
+            if (numbers) {
+                return fromInteger(Long.parseLong(text));
+            }
+        } else if (NumericSupportTemporalSerde.isPlainDecimal(text)) {
+            if (numbers) {
+                return fromSeconds(decoder, new BigDecimal(text));
+            }
+        } else {
+            return parse(decoder, text);
+        }
+        throw decoder.createDeserializationException("Cannot coerce a string to a number", text);
+    }
+
+    /**
+     * Another decoder's own number, such as a BSON Decimal128, is a decimal number of seconds, as a {@link BigDecimal}
+     * is.
+     */
+    private static Duration fromNumberText(Decoder decoder, Number number) throws IOException {
+        BigDecimal seconds;
+        try {
+            seconds = new BigDecimal(number.toString());
+        } catch (NumberFormatException e) {
+            throw decoder.createDeserializationException("Invalid Duration value", number);
+        }
+        return fromSeconds(decoder, seconds);
+    }
+
+    private Duration fromInteger(long value) {
+        return Boolean.TRUE.equals(timestampNanoseconds) ? Duration.ofSeconds(value) : Duration.ofMillis(value);
+    }
+
+    private static Duration fromSeconds(Decoder decoder, BigDecimal value) throws IOException {
+        if (value.signum() == 0) {
+            return Duration.ZERO;
+        }
+        // a long has at most 19 digits, so a value with more before the point is out of range, and is not scaled first
+        if ((long) value.precision() - value.scale() > 19) {
+            throw decoder.createDeserializationException("Duration value out of range", value);
+        }
+        try {
+            BigDecimal seconds = value.setScale(9, RoundingMode.DOWN);
+            return Duration.ofSeconds(seconds.toBigInteger().longValueExact(),
+                seconds.remainder(BigDecimal.ONE).unscaledValue().intValueExact());
+        } catch (ArithmeticException e) {
+            throw decoder.createDeserializationException("Duration value out of range", value);
+        }
+    }
+
+    private static Duration parse(Decoder decoder, String text) throws IOException {
+        try {
+            return Duration.parse(text);
+        } catch (DateTimeParseException e) {
+            throw decoder.createDeserializationException("Invalid Duration value", text);
+        }
     }
 
     @Override

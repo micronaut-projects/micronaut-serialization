@@ -50,6 +50,30 @@ final class TemporalArrayShapeSupport {
         return context.getFeatures().contains(DeserializationConfiguration.Feature.READ_DATE_TIMESTAMPS_AS_NANOSECONDS);
     }
 
+    static boolean writeDateTimestampsAsNanos(Serializer.EncoderContext context,
+                                              Argument<?> type,
+                                              FormatConfiguration format) {
+        return TemporalTimestamps.writeNanoseconds(type, format, context.getFeatures());
+    }
+
+    static boolean readDateTimestampsAsNanos(Deserializer.DecoderContext context,
+                                             Argument<?> type,
+                                             FormatConfiguration format) {
+        return TemporalTimestamps.readNanoseconds(type, format, context.getFeatures());
+    }
+
+    /**
+     * The nanoseconds of a fraction of a second that is read. As Jackson does, a fraction read in milliseconds that
+     * is 1000 or more is nanoseconds.
+     *
+     * @param fraction  The fraction that is read
+     * @param readNanos Whether the fraction is read in nanoseconds
+     * @return The nanoseconds
+     */
+    static int fractionNanos(int fraction, boolean readNanos) {
+        return readNanos || fraction >= 1_000 ? fraction : fraction * 1_000_000;
+    }
+
     static void serializeLocalTime(Encoder encoder,
                                    LocalTime localTime,
                                    boolean writeNanos) throws IOException {
@@ -70,10 +94,7 @@ final class TemporalArrayShapeSupport {
         int minute = arrayDecoder.decodeInt();
         int second = arrayDecoder.hasNextArrayValue() ? arrayDecoder.decodeInt() : 0;
         int nano = arrayDecoder.hasNextArrayValue() ? arrayDecoder.decodeInt() : 0;
-        if (!readNanos) {
-            nano *= 1_000_000;
-        }
-        return LocalTime.of(hour, minute, second, nano);
+        return LocalTime.of(hour, minute, second, fractionNanos(nano, readNanos));
     }
 
     abstract static class AbstractSerializer<T> implements Serializer<T> {
