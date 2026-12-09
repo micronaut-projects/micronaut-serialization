@@ -21,7 +21,6 @@ import io.micronaut.serde.LimitingStream;
 import io.micronaut.serde.exceptions.SerdeException;
 import org.jspecify.annotations.NonNull;
 import org.snakeyaml.engine.v2.api.DumpSettings;
-import org.snakeyaml.engine.v2.api.YamlOutputStreamWriter;
 import org.snakeyaml.engine.v2.common.FlowStyle;
 import org.snakeyaml.engine.v2.common.ScalarStyle;
 import org.snakeyaml.engine.v2.emitter.Emitter;
@@ -46,7 +45,6 @@ import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Map;
@@ -64,7 +62,9 @@ import java.util.Optional;
  */
 public class YamlEncoder extends LimitingStream implements Encoder {
 
-    private final YamlOutputStreamWriter writer;
+    private static final ScalarResolver RESOLVER = new CoreScalarResolver(true);
+
+    private final YamlOutputBuffer writer;
     private final Emitter emitter;
     private final FlowStyle flowStyle;
     private final boolean explicitStart;
@@ -73,7 +73,6 @@ public class YamlEncoder extends LimitingStream implements Encoder {
     private final boolean literalBlockStyle;
     private final boolean useYamlNonfiniteNotation;
     private final YamlStringQuotingChecker quotingChecker;
-    private final ScalarResolver resolver = new CoreScalarResolver(true);
     private final Deque<CollectionContext> contextStack = new ArrayDeque<>();
     private boolean streamStarted;
     private boolean documentClosed;
@@ -106,7 +105,7 @@ public class YamlEncoder extends LimitingStream implements Encoder {
         minimizeQuotes = configuration.isMinimizeQuotes();
         literalBlockStyle = configuration.isLiteralBlockStyle();
         useYamlNonfiniteNotation = configuration.isUseYamlNonfiniteNotation();
-        writer = new YamlOutputStreamWriter(outputStream, StandardCharsets.UTF_8);
+        writer = new YamlOutputBuffer(outputStream);
         emitter = new Emitter(createEmitterOptions(configuration), writer);
         this.quotingChecker = Objects.requireNonNull(quotingChecker, "quotingChecker");
     }
@@ -156,18 +155,20 @@ public class YamlEncoder extends LimitingStream implements Encoder {
     public @NonNull Encoder encodeArray(@NonNull Argument<?> type) throws IOException {
         ensureDocumentOpen();
         increaseDepth();
-        contextStack.push(new CollectionContext(true));
+        CollectionContext context = new CollectionContext(true);
+        contextStack.push(context);
         emit(new SequenceStartEvent(Optional.empty(), Optional.empty(), true, flowStyle));
-        return this;
+        return new ChildEncoder(context);
     }
 
     @Override
     public @NonNull Encoder encodeObject(@NonNull Argument<?> type) throws IOException {
         ensureDocumentOpen();
         increaseDepth();
-        contextStack.push(new CollectionContext(false));
+        CollectionContext context = new CollectionContext(false);
+        contextStack.push(context);
         emit(new MappingStartEvent(Optional.empty(), Optional.empty(), true, flowStyle));
-        return this;
+        return new ChildEncoder(context);
     }
 
     @Override
@@ -177,6 +178,7 @@ public class YamlEncoder extends LimitingStream implements Encoder {
             return;
         }
         CollectionContext context = contextStack.pop();
+        context.finished = true;
         emit(context.isSequence
             ? new SequenceEndEvent()
             : new MappingEndEvent());
@@ -204,6 +206,13 @@ public class YamlEncoder extends LimitingStream implements Encoder {
         }
     }
 
+    /**
+     * Finishes every structure that is still open, closes the document and flushes the output.
+     * The structures that serializers open are closed through their own child encoders, so closing
+     * this encoder completes the whole document.
+     *
+     * @throws IOException If the document cannot be written
+     */
     @Override
     public void close() throws IOException {
         while (!contextStack.isEmpty()) {
@@ -211,6 +220,20 @@ public class YamlEncoder extends LimitingStream implements Encoder {
         }
         closeDocumentIfOpen();
         flushWriter();
+    }
+
+    /**
+     * Finishes the given structure, and any structure still open inside it. Does nothing when the
+     * structure was already finished, for example by closing an outer structure first, so that a
+     * structure opened since then at the same depth stays open.
+     *
+     * @param context The context of the structure
+     * @throws IOException If the structure cannot be written
+     */
+    private void finishStructure(CollectionContext context) throws IOException {
+        while (!context.finished && !contextStack.isEmpty()) {
+            finishStructure();
+        }
     }
 
     private void flushWriter() throws IOException {
@@ -239,8 +262,9 @@ public class YamlEncoder extends LimitingStream implements Encoder {
 
     @Override
     public void encodeString(@NonNull String value) throws IOException {
-        Tag detectedTag = resolver.resolve(value, true);
-        Tag defaultTag = resolver.resolve(value, false);
+        // the resolver is stateless, and resolves every non-implicit scalar as a string
+        Tag detectedTag = RESOLVER.resolve(value, true);
+        Tag defaultTag = Tag.STR;
         ScalarStyle style;
         if ((literalBlockStyle || minimizeQuotes) && value.indexOf('\n') != -1) {  // matches Jackson’s behavior where MINIMIZE_QUOTES also enables literal block style.
             style = ScalarStyle.LITERAL;
@@ -350,10 +374,127 @@ public class YamlEncoder extends LimitingStream implements Encoder {
     private static final class CollectionContext {
         private final boolean isSequence;
         private boolean expectingKey;
+        private boolean finished;
 
         CollectionContext(boolean isSequence) {
             this.isSequence = isSequence;
             expectingKey = !isSequence;
+        }
+    }
+
+    /**
+     * The encoder of one array or object. Finishing or closing it finishes only that structure, so a
+     * serializer can close it with try-with-resources, with or without calling
+     * {@link #finishStructure()} first.
+     */
+    private final class ChildEncoder implements Encoder {
+        private final CollectionContext context;
+        private boolean finished;
+
+        private ChildEncoder(CollectionContext context) {
+            this.context = context;
+        }
+
+        @Override
+        public Encoder encodeArray(Argument<?> type) throws IOException {
+            return YamlEncoder.this.encodeArray(type);
+        }
+
+        @Override
+        public Encoder encodeObject(Argument<?> type) throws IOException {
+            return YamlEncoder.this.encodeObject(type);
+        }
+
+        @Override
+        public void finishStructure() throws IOException {
+            if (finished) {
+                throw new IllegalStateException("The structure is already finished");
+            }
+            finished = true;
+            YamlEncoder.this.finishStructure(context);
+        }
+
+        @Override
+        public void close() throws IOException {
+            if (!finished) {
+                finished = true;
+                YamlEncoder.this.finishStructure(context);
+            }
+        }
+
+        @Override
+        public void encodeKey(String key) throws IOException {
+            YamlEncoder.this.encodeKey(key);
+        }
+
+        @Override
+        public void encodeString(String value) throws IOException {
+            YamlEncoder.this.encodeString(value);
+        }
+
+        @Override
+        public void encodeBoolean(boolean value) throws IOException {
+            YamlEncoder.this.encodeBoolean(value);
+        }
+
+        @Override
+        public void encodeByte(byte value) throws IOException {
+            YamlEncoder.this.encodeByte(value);
+        }
+
+        @Override
+        public void encodeShort(short value) throws IOException {
+            YamlEncoder.this.encodeShort(value);
+        }
+
+        @Override
+        public void encodeChar(char value) throws IOException {
+            YamlEncoder.this.encodeChar(value);
+        }
+
+        @Override
+        public void encodeInt(int value) throws IOException {
+            YamlEncoder.this.encodeInt(value);
+        }
+
+        @Override
+        public void encodeLong(long value) throws IOException {
+            YamlEncoder.this.encodeLong(value);
+        }
+
+        @Override
+        public void encodeFloat(float value) throws IOException {
+            YamlEncoder.this.encodeFloat(value);
+        }
+
+        @Override
+        public void encodeDouble(double value) throws IOException {
+            YamlEncoder.this.encodeDouble(value);
+        }
+
+        @Override
+        public void encodeBigInteger(BigInteger value) throws IOException {
+            YamlEncoder.this.encodeBigInteger(value);
+        }
+
+        @Override
+        public void encodeBigDecimal(BigDecimal value) throws IOException {
+            YamlEncoder.this.encodeBigDecimal(value);
+        }
+
+        @Override
+        public void encodeBinary(byte[] data) throws IOException {
+            YamlEncoder.this.encodeBinary(data);
+        }
+
+        @Override
+        public void encodeNull() throws IOException {
+            YamlEncoder.this.encodeNull();
+        }
+
+        @Override
+        public String currentPath() {
+            return YamlEncoder.this.currentPath();
         }
     }
 }
