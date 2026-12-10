@@ -70,6 +70,9 @@ import tools.jackson.core.util.DefaultPrettyPrinter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
@@ -83,21 +86,8 @@ import java.util.function.Consumer;
 @BootstrapContextCompatible
 public final class JacksonJsonMapper implements JacksonObjectMapper {
 
-    /**
-     * Upper bound for {@link #outputSizeHint}, matching {@code ByteArrayBuilder}'s
-     * maximum block size.
-     */
-    private static final int MAX_OUTPUT_SIZE_HINT = 1 << 17;
-
     private static final String VALUE_TO_UPDATE_NULL_MSG = "Value to update cannot be null";
     private static final String TYPE_NULL_MSG = "Type cannot be null";
-
-    /**
-     * Adaptive first-block size for {@link #writeValueAsBytes}. Plain int with benign
-     * races: it is only a lower-bound request to the per-thread {@link BufferRecycler},
-     * which itself retains the largest buffer released to it.
-     */
-    private int outputSizeHint;
 
     private final SerdeRegistry registry;
     private final JsonStreamConfig streamConfig;
@@ -369,54 +359,28 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
 
     @Override
     public byte[] writeValueAsBytes(@Nullable Object object) throws IOException {
-        BufferRecycler bufferRecycler = jsonFactory._getBufferRecycler();
-        byte[] firstBlock = bufferRecycler.allocByteBuffer(BufferRecycler.BYTE_WRITE_CONCAT_BUFFER, outputSizeHint);
-        try {
-            ByteArrayBuilder bb = ByteArrayBuilder.fromInitial(firstBlock, 0);
-            try (JsonGenerator generator = createGenerator(bb)) {
-                if (object == null) {
-                    generator.writeNull();
-                } else {
-                    writeValue0(generator, object);
-                }
+        ChunkedByteArrayOutputStream out = new ChunkedByteArrayOutputStream();
+        try (JsonGenerator generator = createGenerator(out)) {
+            if (object == null) {
+                generator.writeNull();
+            } else {
+                writeValue0(generator, object);
             }
-            return toByteArrayUpdatingSizeHint(bb, firstBlock);
-        } finally {
-            bufferRecycler.releaseByteBuffer(BufferRecycler.BYTE_WRITE_CONCAT_BUFFER, firstBlock);
-            bufferRecycler.releaseToPool();
         }
+        return out.toByteArray();
     }
 
     @Override
     public <T> byte[] writeValueAsBytes(Argument<T> type, @Nullable T object) throws IOException {
-        BufferRecycler bufferRecycler = jsonFactory._getBufferRecycler();
-        byte[] firstBlock = bufferRecycler.allocByteBuffer(BufferRecycler.BYTE_WRITE_CONCAT_BUFFER, outputSizeHint);
-        try {
-            ByteArrayBuilder bb = ByteArrayBuilder.fromInitial(firstBlock, 0);
-            try (JsonGenerator generator = createGenerator(bb)) {
-                if (object == null) {
-                    generator.writeNull();
-                } else {
-                    writeValue(generator, object, type);
-                }
+        ChunkedByteArrayOutputStream out = new ChunkedByteArrayOutputStream();
+        try (JsonGenerator generator = createGenerator(out)) {
+            if (object == null) {
+                generator.writeNull();
+            } else {
+                writeValue(generator, object, type);
             }
-            return toByteArrayUpdatingSizeHint(bb, firstBlock);
-        } finally {
-            bufferRecycler.releaseByteBuffer(BufferRecycler.BYTE_WRITE_CONCAT_BUFFER, firstBlock);
-            bufferRecycler.releaseToPool();
         }
-    }
-
-    private byte[] toByteArrayUpdatingSizeHint(ByteArrayBuilder bb, byte[] firstBlock) {
-        byte[] result = bb.toByteArray();
-        if (result.length > firstBlock.length) {
-            // The output overflowed into extra segments; ask the recycler for a larger
-            // first block next time so a steady-state payload is built without growth
-            // allocations. The recycler keeps the largest released buffer per thread,
-            // so this unsynchronized hint only has to trigger the initial growth.
-            outputSizeHint = Math.min(result.length + (result.length >> 1), MAX_OUTPUT_SIZE_HINT);
-        }
-        return result;
+        return out.toByteArray();
     }
 
     @Override
@@ -559,7 +523,7 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
     }
 
     private boolean isSpecificType(Argument<?> type) {
-        return type == specificType || type.equalsType(specificType);
+        return specificType != null && (type == specificType || type.equalsType(specificType));
     }
 
     private JsonGenerator createGenerator(OutputStream outputStream) {
@@ -567,6 +531,66 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
             return jsonFactory.createGenerator(new PrettyPrintWriteContext(), outputStream);
         }
         return jsonFactory.createGenerator(outputStream);
+    }
+
+    /**
+     * Captures a single {@link #write(byte[], int, int)} flush (the common case when Jackson's
+     * internal generator buffer holds the entire JSON document) in one copy without acquiring a
+     * second {@link BufferRecycler}, and collects additional flushes as fixed chunks that are
+     * assembled once in {@link #toByteArray()} without repeated buffer-growth copies.
+     */
+    private static final class ChunkedByteArrayOutputStream extends OutputStream {
+        private static final byte[] EMPTY = new byte[0];
+
+        private byte @Nullable [] firstChunk;
+        @Nullable
+        private List<byte[]> moreChunks;
+        private int totalLength;
+
+        @Override
+        public void write(int b) {
+            appendChunk(new byte[] {(byte) b});
+        }
+
+        @Override
+        public void write(byte[] b, int off, int len) {
+            if (len > 0) {
+                appendChunk(Arrays.copyOfRange(b, off, off + len));
+            }
+        }
+
+        private void appendChunk(byte[] chunk) {
+            totalLength = Math.addExact(totalLength, chunk.length);
+            if (firstChunk == null) {
+                firstChunk = chunk;
+                return;
+            }
+            List<byte[]> chunks = moreChunks;
+            if (chunks == null) {
+                chunks = new ArrayList<>(4);
+                moreChunks = chunks;
+            }
+            chunks.add(chunk);
+        }
+
+        byte[] toByteArray() {
+            byte[] first = firstChunk;
+            if (first == null) {
+                return EMPTY;
+            }
+            List<byte[]> chunks = moreChunks;
+            if (chunks == null) {
+                return first;
+            }
+            byte[] result = new byte[totalLength];
+            int offset = first.length;
+            System.arraycopy(first, 0, result, 0, offset);
+            for (byte[] chunk : chunks) {
+                System.arraycopy(chunk, 0, result, offset, chunk.length);
+                offset += chunk.length;
+            }
+            return result;
+        }
     }
 
     private final class PrettyPrintWriteContext extends ObjectWriteContext.Base {

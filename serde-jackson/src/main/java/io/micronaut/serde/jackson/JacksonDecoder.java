@@ -30,6 +30,8 @@ import io.micronaut.serde.config.CoercionPolicy.Target;
 import io.micronaut.serde.exceptions.InvalidFormatException;
 import io.micronaut.serde.exceptions.NullValueSerdeException;
 import io.micronaut.serde.exceptions.SerdeException;
+import io.micronaut.serde.exceptions.path.ReferencePath;
+import io.micronaut.serde.support.deserializers.collect.StringListDecoder;
 import io.micronaut.serde.support.util.JsonNodeDecoder;
 import io.micronaut.serde.util.BinaryCodecUtil;
 import org.jspecify.annotations.Nullable;
@@ -43,6 +45,7 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -55,7 +58,7 @@ import java.util.Objects;
  * @author Denis Stepanov
  */
 @Internal
-public final class JacksonDecoder extends LimitingStream implements KeysAwareDecoder {
+public final class JacksonDecoder extends LimitingStream implements KeysAwareDecoder, StringListDecoder {
     /**
      * Default value for {@link JsonParser#nextIntValue(int)}. If this value is encountered, we
      * enter the slow parse path.
@@ -95,6 +98,17 @@ public final class JacksonDecoder extends LimitingStream implements KeysAwareDec
     private PropertyNameMatcher currentPropertyNameMatcher = EMPTY_PROPERTY_NAME_MATCHER;
     private boolean sequentialKeyMatching;
     private int sequentialKeyIndex;
+    private int objectDepth;
+    @Nullable
+    private Keys pendingRestoredKeys;
+    @Nullable
+    private Keys savedKeys0;
+    private int savedState0;
+    @Nullable
+    private Keys savedKeys1;
+    private int savedState1;
+    private @Nullable Keys @Nullable [] savedObjectKeys;
+    private int @Nullable [] savedObjectKeyStates;
     private boolean currentlyUnwrappingArray;
     @Nullable
     private Keys currentValues;
@@ -165,10 +179,11 @@ public final class JacksonDecoder extends LimitingStream implements KeysAwareDec
         if (keyIndex >= 0) {
             return keyIndex;
         }
-        peekedToken = parser.currentToken();
         if (keyIndex == PropertyNameMatcher.MATCH_END_OBJECT) {
+            peekedToken = JsonToken.END_OBJECT;
             return MATCH_END_OBJECT;
         }
+        peekedToken = parser.currentToken();
         // The parser matched neither the supplied Keys nor the end marker.
         // The caller can read this unknown name with decodeKey().
         return MATCH_UNKNOWN_NAME;
@@ -176,27 +191,38 @@ public final class JacksonDecoder extends LimitingStream implements KeysAwareDec
 
     private int nextKeyIndex(Keys keys) {
         jacksonKeys(keys);
-        if (sequentialKeyMatching) {
-            SerializableString[] serializableKeys = currentSerializableKeys;
-            int keyIndex = sequentialKeyIndex;
-            if (keyIndex < serializableKeys.length) {
-                if (parser.nextName(serializableKeys[keyIndex])) {
-                    sequentialKeyIndex = keyIndex + 1;
-                    return keyIndex;
-                }
-                sequentialKeyMatching = false;
-                JsonToken token = parser.currentToken();
-                if (token == JsonToken.END_OBJECT) {
-                    return PropertyNameMatcher.MATCH_END_OBJECT;
-                }
-                if (token == JsonToken.PROPERTY_NAME) {
-                    return parser.currentNameMatch(currentPropertyNameMatcher);
-                }
-                return PropertyNameMatcher.MATCH_ODD_TOKEN;
-            }
-            sequentialKeyMatching = false;
+        if (!sequentialKeyMatching) {
+            return parser.nextNameMatch(currentPropertyNameMatcher);
         }
+        SerializableString[] serializableKeys = currentSerializableKeys;
+        int keyIndex = sequentialKeyIndex;
+        if (keyIndex < serializableKeys.length) {
+            if (parser.nextName(serializableKeys[keyIndex])) {
+                sequentialKeyIndex = keyIndex + 1;
+                return keyIndex;
+            }
+            return matchSequentialMiss(parser.currentToken());
+        }
+        if (keyIndex == serializableKeys.length) {
+            JsonToken token = parser.nextToken();
+            if (token == JsonToken.END_OBJECT) {
+                return PropertyNameMatcher.MATCH_END_OBJECT;
+            }
+            return matchSequentialMiss(token);
+        }
+        sequentialKeyMatching = false;
         return parser.nextNameMatch(currentPropertyNameMatcher);
+    }
+
+    private int matchSequentialMiss(@Nullable JsonToken token) {
+        sequentialKeyMatching = false;
+        if (token == JsonToken.END_OBJECT) {
+            return PropertyNameMatcher.MATCH_END_OBJECT;
+        }
+        if (token == JsonToken.PROPERTY_NAME) {
+            return parser.currentNameMatch(currentPropertyNameMatcher);
+        }
+        return PropertyNameMatcher.MATCH_ODD_TOKEN;
     }
 
     private int matchCurrentKey(Keys keys) {
@@ -259,8 +285,19 @@ public final class JacksonDecoder extends LimitingStream implements KeysAwareDec
             currentKeys = keys;
             currentSerializableKeys = (SerializableString[]) jacksonKeys[JacksonKeysProvider.SERIALIZABLE_KEYS_INDEX];
             currentPropertyNameMatcher = (PropertyNameMatcher) jacksonKeys[JacksonKeysProvider.PROPERTY_NAME_MATCHER_INDEX];
-            sequentialKeyMatching = !keys.caseInsensitive();
-            sequentialKeyIndex = 0;
+            if (keys == pendingRestoredKeys) {
+                pendingRestoredKeys = null;
+            } else {
+                pendingRestoredKeys = null;
+                sequentialKeyMatching = !keys.caseInsensitive();
+                sequentialKeyIndex = 0;
+            }
+        } else if (pendingRestoredKeys != null) {
+            if (keys != pendingRestoredKeys) {
+                sequentialKeyMatching = !keys.caseInsensitive();
+                sequentialKeyIndex = 0;
+            }
+            pendingRestoredKeys = null;
         }
     }
 
@@ -299,21 +336,40 @@ public final class JacksonDecoder extends LimitingStream implements KeysAwareDec
                 }
             } while (t != JsonToken.END_OBJECT && t != JsonToken.END_ARRAY && t != null);
         }
-        decreaseDepth();
-    }
-
-    @Override
-    public void finishStructure() throws IOException {
-        JsonToken token = nextToken();
-        if (token != JsonToken.END_ARRAY && token != JsonToken.END_OBJECT) {
-            throw new IllegalStateException("Not all elements have been consumed yet");
+        if (t == JsonToken.END_OBJECT) {
+            exitObject();
         }
         decreaseDepth();
     }
 
     @Override
+    public void finishStructure() throws IOException {
+        JsonToken token = peekedToken;
+        if (token != null) {
+            peekedToken = null;
+        } else {
+            token = parser.nextToken();
+        }
+        if (token == JsonToken.END_OBJECT) {
+            exitObject();
+            decreaseDepth();
+            return;
+        }
+        if (token == JsonToken.END_ARRAY) {
+            decreaseDepth();
+            return;
+        }
+        throw new IllegalStateException("Not all elements have been consumed yet");
+    }
+
+    @Override
     public boolean hasNextArrayValue() throws IOException {
-        return peekToken() != JsonToken.END_ARRAY;
+        JsonToken t = peekedToken;
+        if (t == null) {
+            t = parser.nextToken();
+            peekedToken = t;
+        }
+        return t != JsonToken.END_ARRAY;
     }
 
     @Nullable
@@ -364,7 +420,7 @@ public final class JacksonDecoder extends LimitingStream implements KeysAwareDec
             throw unexpectedToken(JsonToken.START_OBJECT, t);
         }
         increaseDepth();
-        resetSequentialKeyMatching();
+        enterObject();
         return this;
     }
 
@@ -375,14 +431,127 @@ public final class JacksonDecoder extends LimitingStream implements KeysAwareDec
             throw unexpectedToken(JsonToken.START_OBJECT, t);
         }
         increaseDepth();
-        resetSequentialKeyMatching();
+        enterObject();
         return this;
     }
 
-    private void resetSequentialKeyMatching() {
+    @Override
+    public boolean decodeStringListInto(List<@Nullable String> target, Argument<?> collectionArgument) throws IOException {
+        JsonToken start = nextToken();
+        if (start != JsonToken.START_ARRAY) {
+            throw unexpectedToken(JsonToken.START_ARRAY, start);
+        }
+        increaseDepth();
+        int index = 0;
+        try {
+            while (true) {
+                String value = parser.nextStringValue();
+                if (value != null) {
+                    target.add(value);
+                } else {
+                    JsonToken t = parser.currentToken();
+                    if (t == JsonToken.END_ARRAY) {
+                        decreaseDepth();
+                        return true;
+                    }
+                    if (t == JsonToken.VALUE_NULL) {
+                        target.add(null);
+                    } else {
+                        peekedToken = t;
+                        target.add(decodeStringNullable());
+                    }
+                }
+                index++;
+            }
+        } catch (SerdeException e) {
+            e.getPath().add(ReferencePath.ofCollection(target.getClass(), collectionArgument, index));
+            throw e;
+        }
+    }
+
+    private void enterObject() {
+        int d = objectDepth;
+        if (d > 0) {
+            Keys toSave = pendingRestoredKeys != null ? pendingRestoredKeys : currentKeys;
+            int stateToSave = sequentialKeyMatching ? sequentialKeyIndex : -1;
+            switch (d) {
+                case 1 -> {
+                    savedKeys0 = toSave;
+                    savedState0 = stateToSave;
+                }
+                case 2 -> {
+                    savedKeys1 = toSave;
+                    savedState1 = stateToSave;
+                }
+                default -> saveDeepObjectState(d - 3, toSave, stateToSave);
+            }
+            pendingRestoredKeys = null;
+        }
+        objectDepth = d + 1;
         sequentialKeyIndex = 0;
         if (currentKeys != null) {
             sequentialKeyMatching = !currentKeys.caseInsensitive();
+        }
+    }
+
+    private void saveDeepObjectState(int slot, @Nullable Keys toSave, int stateToSave) {
+        @Nullable Keys[] savedKeys = savedObjectKeys;
+        int[] savedStates = savedObjectKeyStates;
+        if (savedKeys == null || savedStates == null) {
+            savedKeys = new Keys[8];
+            savedStates = new int[8];
+            savedObjectKeys = savedKeys;
+            savedObjectKeyStates = savedStates;
+        } else if (slot >= savedKeys.length) {
+            int newLength = savedKeys.length << 1;
+            savedKeys = Arrays.copyOf(savedKeys, newLength);
+            savedStates = Arrays.copyOf(savedStates, newLength);
+            savedObjectKeys = savedKeys;
+            savedObjectKeyStates = savedStates;
+        }
+        savedKeys[slot] = toSave;
+        savedStates[slot] = stateToSave;
+    }
+
+    private void exitObject() {
+        int d = objectDepth;
+        if (d > 0) {
+            d--;
+            objectDepth = d;
+            switch (d) {
+                case 0 -> pendingRestoredKeys = null;
+                case 1 -> {
+                    pendingRestoredKeys = savedKeys0;
+                    savedKeys0 = null;
+                    restoreKeyState(savedState0);
+                }
+                case 2 -> {
+                    pendingRestoredKeys = savedKeys1;
+                    savedKeys1 = null;
+                    restoreKeyState(savedState1);
+                }
+                default -> restoreDeepObjectState(d - 3);
+            }
+        }
+    }
+
+    private void restoreDeepObjectState(int slot) {
+        if (savedObjectKeys != null && savedObjectKeyStates != null) {
+            pendingRestoredKeys = savedObjectKeys[slot];
+            savedObjectKeys[slot] = null;
+            restoreKeyState(savedObjectKeyStates[slot]);
+        } else {
+            pendingRestoredKeys = null;
+        }
+    }
+
+    private void restoreKeyState(int state) {
+        if (state >= 0) {
+            sequentialKeyMatching = true;
+            sequentialKeyIndex = state;
+        } else {
+            sequentialKeyMatching = false;
+            sequentialKeyIndex = 0;
         }
     }
 
@@ -1249,14 +1418,18 @@ public final class JacksonDecoder extends LimitingStream implements KeysAwareDec
 
     @Override
     public boolean decodeNull() throws IOException {
-        if (peekToken() == JsonToken.VALUE_NULL) {
-            nextToken();
-            return true;
-        } else {
-            // we don't support unwrapping null values from arrays, because the api user wouldn't be able to distinguish
-            // `[null]` and `null` anymore.
-            return false;
+        JsonToken t = peekedToken;
+        if (t == null) {
+            t = parser.nextToken();
+            peekedToken = t;
         }
+        if (t == JsonToken.VALUE_NULL) {
+            peekedToken = null;
+            return true;
+        }
+        // we don't support unwrapping null values from arrays, because the api user wouldn't be able to distinguish
+        // `[null]` and `null` anymore.
+        return false;
     }
 
     private boolean beginUnwrapArray(JsonToken currentToken) throws IOException {
