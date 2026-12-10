@@ -21,11 +21,12 @@ import io.micronaut.serde.Decoder;
 import io.micronaut.serde.Encoder;
 import io.micronaut.serde.support.SerdeRegistrar;
 import io.micronaut.serde.support.util.DecoderValueKind;
+import io.micronaut.serde.util.BuiltInScalarSerializer;
 
 import java.io.IOException;
 import java.util.Arrays;
 
-final class LongSerde implements SerdeRegistrar<Long>, NumberSerde<Long>, DecoderValueKind.Provider {
+final class LongSerde implements SerdeRegistrar<Long>, NumberSerde<Long>, DecoderValueKind.Provider, BuiltInScalarSerializer {
     @Override
     public Long deserialize(Decoder decoder,
                             DecoderContext decoderContext,
