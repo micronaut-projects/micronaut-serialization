@@ -73,6 +73,7 @@ loadScripts(document, 'script');</script>
 <li><a href="#decodeArray()" tabindex="0">decodeArray()</a></li>
 <li><a href="#decodeObject(io.micronaut.core.type.Argument)" tabindex="0">decodeObject(Argument)</a></li>
 <li><a href="#decodeObject()" tabindex="0">decodeObject()</a></li>
+<li><a href="#decodeStringListInto(java.util.List,io.micronaut.core.type.Argument)" tabindex="0">decodeStringListInto(List, Argument)</a></li>
 <li><a href="#decodeString()" tabindex="0">decodeString()</a></li>
 <li><a href="#decodeStringNullable()" tabindex="0">decodeStringNullable()</a></li>
 <li><a href="#decodeBoolean()" tabindex="0">decodeBoolean()</a></li>
@@ -122,14 +123,14 @@ loadScripts(document, 'script');</script>
 <section class="class-description" id="class-description">
 <dl class="notes">
 <dt>All Implemented Interfaces:</dt>
-<dd><code><a href="../Decoder.html" title="interface in io.micronaut.serde">Decoder</a>, <a href="../KeysAwareDecoder.html" title="interface in io.micronaut.serde">KeysAwareDecoder</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/AutoCloseable.html" title="class or interface in java.lang" class="external-link">AutoCloseable</a></code></dd>
+<dd><code><a href="../Decoder.html" title="interface in io.micronaut.serde">Decoder</a>, <a href="../KeysAwareDecoder.html" title="interface in io.micronaut.serde">KeysAwareDecoder</a>, <a href="../support/deserializers/collect/StringListDecoder.html" title="interface in io.micronaut.serde.support.deserializers.collect">StringListDecoder</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/AutoCloseable.html" title="class or interface in java.lang" class="external-link">AutoCloseable</a></code></dd>
 </dl>
 <hr>
 <div class="horizontal-scroll">
 <div class="type-signature"><span class="annotations">@Internal
 </span><span class="modifiers">public final class </span><span class="element-name type-name-label">JacksonDecoder</span>
 <span class="extends-implements">extends <a href="../LimitingStream.html" title="class in io.micronaut.serde">LimitingStream</a>
-implements <a href="../KeysAwareDecoder.html" title="interface in io.micronaut.serde">KeysAwareDecoder</a></span></div>
+implements <a href="../KeysAwareDecoder.html" title="interface in io.micronaut.serde">KeysAwareDecoder</a>, <a href="../support/deserializers/collect/StringListDecoder.html" title="interface in io.micronaut.serde.support.deserializers.collect">StringListDecoder</a></span></div>
 <div class="block">Implementation of the <a href="../Decoder.html" title="interface in io.micronaut.serde"><code>Decoder</code></a> interface for Jackson.</div>
 <dl class="notes">
 <dt>Author:</dt>
@@ -353,49 +354,55 @@ implements <a href="../KeysAwareDecoder.html" title="interface in io.micronaut.s
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Decodes a string.</div>
 </div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@Nullable <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#decodeStringNullable()" class="member-name-link">decodeStringNullable</a>()</code></div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>boolean</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#decodeStringListInto(java.util.List,io.micronaut.core.type.Argument)" class="member-name-link">decodeStringListInto</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/List.html" title="class or interface in java.util" class="external-link">List</a>&lt;@Nullable <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&gt;&nbsp;target,
+ io.micronaut.core.type.Argument&lt;?&gt;&nbsp;collectionArgument)</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="block">Optional fast path for decoding an array of nullable strings directly into <code>target</code>.</div>
+</div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>@Nullable <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#decodeStringNullable()" class="member-name-link">decodeStringNullable</a>()</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Equivalent to <code>decodeNull() ? null : decodeString()</code>.</div>
 </div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>int</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#decodeStringValue(io.micronaut.serde.Keys)" class="member-name-link">decodeStringValue</a><wbr>(<a href="../Keys.html" title="interface in io.micronaut.serde">Keys</a>&nbsp;values)</code></div>
-<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>int</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#decodeStringValue(io.micronaut.serde.Keys)" class="member-name-link">decodeStringValue</a><wbr>(<a href="../Keys.html" title="interface in io.micronaut.serde">Keys</a>&nbsp;values)</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Decode the next value if it is a string that is one of the supplied constant values, such as
 the serialized names of the constants of an enum.</div>
 </div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>void</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#finishStructure()" class="member-name-link">finishStructure</a>()</code></div>
-<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
 <div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>void</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#finishStructure(boolean)" class="member-name-link">finishStructure</a><wbr>(boolean&nbsp;consumeLeftElements)</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#finishStructure()" class="member-name-link">finishStructure</a>()</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="../config/CoercionPolicy.html" title="class in io.micronaut.serde.config">CoercionPolicy</a></code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getCoercionPolicy()" class="member-name-link">getCoercionPolicy</a>()</code></div>
-<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>void</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#finishStructure(boolean)" class="member-name-link">finishStructure</a><wbr>(boolean&nbsp;consumeLeftElements)</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="../config/CoercionPolicy.html" title="class in io.micronaut.serde.config">CoercionPolicy</a></code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getCoercionPolicy()" class="member-name-link">getCoercionPolicy</a>()</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">The coercions this decoder performs.</div>
 </div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>boolean</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#hasNextArrayValue()" class="member-name-link">hasNextArrayValue</a>()</code></div>
-<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>tools.jackson.core.JsonToken</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#nextTokenForStreaming()" class="member-name-link">nextTokenForStreaming</a>()</code></div>
-<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>boolean</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#hasNextArrayValue()" class="member-name-link">hasNextArrayValue</a>()</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>tools.jackson.core.JsonToken</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#nextTokenForStreaming()" class="member-name-link">nextTokenForStreaming</a>()</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Consumes the next token for integrations that need direct JSON token streaming.</div>
 </div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>tools.jackson.core.JsonParser</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#parserForStreaming()" class="member-name-link">parserForStreaming</a>()</code></div>
-<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>tools.jackson.core.JsonParser</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#parserForStreaming()" class="member-name-link">parserForStreaming</a>()</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Returns the underlying parser for current-token scalar access.</div>
 </div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>tools.jackson.core.JsonToken</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#peekTokenForStreaming()" class="member-name-link">peekTokenForStreaming</a>()</code></div>
-<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>tools.jackson.core.JsonToken</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#peekTokenForStreaming()" class="member-name-link">peekTokenForStreaming</a>()</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Peeks the next token for integrations that need direct JSON token streaming.</div>
 </div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>void</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#skipValue()" class="member-name-link">skipValue</a>()</code></div>
-<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>void</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#skipValue()" class="member-name-link">skipValue</a>()</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Skips the current value.</div>
 </div>
 </div>
@@ -684,6 +691,29 @@ and the caller decodes it as usual.</div>
 <dd><code><a href="../Decoder.html#decodeObject()">decodeObject</a></code>&nbsp;in interface&nbsp;<code><a href="../Decoder.html" title="interface in io.micronaut.serde">Decoder</a></code></dd>
 <dt>Returns:</dt>
 <dd>The object decoder</dd>
+<dt>Throws:</dt>
+<dd><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/IOException.html" title="class or interface in java.io" class="external-link">IOException</a></code> - If an unrecoverable error occurs</dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="decodeStringListInto(java.util.List,io.micronaut.core.type.Argument)">
+<h3>decodeStringListInto</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type">boolean</span>&nbsp;<span class="element-name">decodeStringListInto</span><wbr><span class="parameters">(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/List.html" title="class or interface in java.util" class="external-link">List</a>&lt;@Nullable <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&gt;&nbsp;target,
+ io.micronaut.core.type.Argument&lt;?&gt;&nbsp;collectionArgument)</span>
+                             throws <span class="exceptions"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/IOException.html" title="class or interface in java.io" class="external-link">IOException</a></span></div>
+<div class="block"><span class="description-from-type-label">Description copied from interface:&nbsp;<code><a href="../support/deserializers/collect/StringListDecoder.html#decodeStringListInto(java.util.List,io.micronaut.core.type.Argument)">StringListDecoder</a></code></span></div>
+<div class="block">Optional fast path for decoding an array of nullable strings directly into <code>target</code>.</div>
+<dl class="notes">
+<dt>Specified by:</dt>
+<dd><code><a href="../support/deserializers/collect/StringListDecoder.html#decodeStringListInto(java.util.List,io.micronaut.core.type.Argument)">decodeStringListInto</a></code>&nbsp;in interface&nbsp;<code><a href="../support/deserializers/collect/StringListDecoder.html" title="interface in io.micronaut.serde.support.deserializers.collect">StringListDecoder</a></code></dd>
+<dt>Parameters:</dt>
+<dd><code>target</code> - The target list</dd>
+<dd><code>collectionArgument</code> - The collection argument for error path reporting</dd>
+<dt>Returns:</dt>
+<dd><code>true</code> if handled, <code>false</code> to fall back to standard array iteration</dd>
 <dt>Throws:</dt>
 <dd><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/IOException.html" title="class or interface in java.io" class="external-link">IOException</a></code> - If an unrecoverable error occurs</dd>
 </dl>

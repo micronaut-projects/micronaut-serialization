@@ -2213,6 +2213,12 @@ from the given package locations.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/xml/XmlStaxDecoder.html#decodeString()" class="member-name-link">decodeString()</a> - Method in class io.micronaut.serde.xml.<a href="io/micronaut/serde/xml/XmlStaxDecoder.html" title="class in io.micronaut.serde.xml">XmlStaxDecoder</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/serde/jackson/JacksonDecoder.html#decodeStringListInto(java.util.List,io.micronaut.core.type.Argument)" class="member-name-link">decodeStringListInto(List, Argument)</a> - Method in class io.micronaut.serde.jackson.<a href="io/micronaut/serde/jackson/JacksonDecoder.html" title="class in io.micronaut.serde.jackson">JacksonDecoder</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/serde/support/deserializers/collect/StringListDecoder.html#decodeStringListInto(java.util.List,io.micronaut.core.type.Argument)" class="member-name-link">decodeStringListInto(List, Argument)</a> - Method in interface io.micronaut.serde.support.deserializers.collect.<a href="io/micronaut/serde/support/deserializers/collect/StringListDecoder.html" title="interface in io.micronaut.serde.support.deserializers.collect">StringListDecoder</a></dt>
+<dd>
+<div class="block">Optional fast path for decoding an array of nullable strings directly into <code>target</code>.</div>
+</dd>
 <dt><a href="io/micronaut/serde/Decoder.html#decodeStringNullable()" class="member-name-link">decodeStringNullable()</a> - Method in interface io.micronaut.serde.<a href="io/micronaut/serde/Decoder.html" title="interface in io.micronaut.serde">Decoder</a></dt>
 <dd>
 <div class="block">Equivalent to <code>decodeNull() ? null : decodeString()</code>.</div>
@@ -9997,6 +10003,10 @@ token.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/support/serdes/Serdes.html#STRING_SERDE" class="member-name-link">STRING_SERDE</a> - Static variable in class io.micronaut.serde.support.serdes.<a href="io/micronaut/serde/support/serdes/Serdes.html" title="class in io.micronaut.serde.support.serdes">Serdes</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/serde/support/deserializers/collect/StringListDecoder.html" class="type-name-link" title="interface in io.micronaut.serde.support.deserializers.collect">StringListDecoder</a> - Interface in <a href="io/micronaut/serde/support/deserializers/collect/package-summary.html">io.micronaut.serde.support.deserializers.collect</a></dt>
+<dd>
+<div class="block">Optional internal decoder capability for decoding a string array directly into a target list.</div>
+</dd>
 <dt><a href="io/micronaut/serde/toon/util/ToonEscapes.html#stripTrailingWhitespace(java.lang.String)" class="member-name-link">stripTrailingWhitespace(String)</a> - Static method in class io.micronaut.serde.toon.util.<a href="io/micronaut/serde/toon/util/ToonEscapes.html" title="class in io.micronaut.serde.toon.util">ToonEscapes</a></dt>
 <dd>
 <div class="block">Strips trailing spaces from the given line.</div>
