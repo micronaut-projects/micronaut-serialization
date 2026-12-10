@@ -126,6 +126,11 @@ final class JsonStreamEncoder extends LimitingStream implements Encoder {
     }
 
     @Override
+    public boolean allowsWholeFloatsAsIntegers() {
+        return true;
+    }
+
+    @Override
     public void encodeDouble(double value) throws IOException {
         jsonGenerator.write(value);
         postEncodeValue();
