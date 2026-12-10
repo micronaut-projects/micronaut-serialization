@@ -75,7 +75,7 @@ final class ObjectMappers {
     }
 
     @SuppressWarnings("java:S2095")
-    private static ApplicationContext resolveBeanContext() {
+    static ApplicationContext resolveBeanContext() {
         ApplicationContext context = beanContext;
         if (context == null) {
             synchronized (CONTEXT_LOCK) {

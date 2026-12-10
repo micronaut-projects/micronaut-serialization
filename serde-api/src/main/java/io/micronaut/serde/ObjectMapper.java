@@ -16,6 +16,7 @@
 package io.micronaut.serde;
 
 import io.micronaut.core.annotation.Experimental;
+import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.io.buffer.ByteBuffer;
 import io.micronaut.core.type.Argument;
 import io.micronaut.json.JsonFeatures;
@@ -219,6 +220,17 @@ public interface ObjectMapper extends JsonMapper {
      */
     static ObjectMapper getDefault() {
         return ObjectMappers.resolveDefault();
+    }
+
+    /**
+     * Resolves a format-specific mapper from the shared standalone serialization context.
+     * @param mapperType The mapper implementation
+     * @param <T> The mapper type
+     * @return The standalone mapper
+     */
+    @Internal
+    static <T extends ObjectMapper> T getDefault(Class<T> mapperType) {
+        return ObjectMappers.resolveBeanContext().getBean(mapperType);
     }
 
     /**
