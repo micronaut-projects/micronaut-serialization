@@ -28,6 +28,7 @@ import java.util.List;
 final class StringValueMatcher {
 
     private final char[][] values;
+    private final String[] strings;
     /**
      * Open addressing table of value indexes plus one, zero marks an empty slot.
      */
@@ -36,6 +37,7 @@ final class StringValueMatcher {
 
     StringValueMatcher(List<String> values) {
         this.values = new char[values.size()][];
+        this.strings = values.toArray(new String[0]);
         int size = Integer.highestOneBit(Math.max(1, values.size() * 2 - 1)) << 1;
         this.table = new int[size];
         this.mask = size - 1;
@@ -76,30 +78,19 @@ final class StringValueMatcher {
      * @return The index of the first matching value or -1
      */
     int match(String value) {
-        int length = value.length();
-        int h = 0;
-        for (int i = 0; i < length; i++) {
-            h = 31 * h + value.charAt(i);
-        }
+        // String.hashCode() is the same polynomial as hash(char[], int, int), and it is cached and
+        // does not loop over String.charAt(), whose JIT profile any non-Latin-1 string in the
+        // application degrades (JDK-8364043)
+        int h = value.hashCode();
         int slot = (h ^ (h >>> 16)) & mask;
         int entry;
         while ((entry = table[slot]) != 0) {
-            char[] candidate = values[entry - 1];
-            if (candidate.length == length && matches(candidate, value)) {
+            if (strings[entry - 1].equals(value)) {
                 return entry - 1;
             }
             slot = (slot + 1) & mask;
         }
         return -1;
-    }
-
-    private static boolean matches(char[] candidate, String value) {
-        for (int i = 0; i < candidate.length; i++) {
-            if (candidate[i] != value.charAt(i)) {
-                return false;
-            }
-        }
-        return true;
     }
 
     private static int hash(char[] chars, int offset, int length) {
