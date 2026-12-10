@@ -4,10 +4,6 @@ plugins {
     id("io.micronaut.build.internal.parent")
 }
 
-repositories {
-    mavenCentral()
-}
-
 tasks.register("jakartaJsonpTck") {
     group = "verification"
     description = "Runs the standalone Jakarta JSON-P TCK module."
