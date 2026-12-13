@@ -81,7 +81,7 @@ public final class SpecificSerdeCache {
         // when the context finds the same serde, so that the context could tell whether it is bound
         cacheable = cacheable && (locator == context || context.findSerializer(type) == found);
         Serializer<T> serializer = (Serializer<T>) found.createSpecific(context, type);
-        if (cacheable && !DocumentContextTracker.isDocumentBound(context)) {
+        if (cacheable && !DocumentContextTracker.isDocumentBound(context) && !BeanInitializations.isActive()) {
             serializers.putIfAbsent(type, serializer);
         }
         return serializer;
@@ -125,7 +125,7 @@ public final class SpecificSerdeCache {
         // when the context finds the same serde, so that the context could tell whether it is bound
         cacheable = cacheable && (locator == context || context.findDeserializer(type) == found);
         Deserializer<T> deserializer = (Deserializer<T>) found.createSpecific(context, type);
-        if (cacheable && !DocumentContextTracker.isDocumentBound(context)) {
+        if (cacheable && !DocumentContextTracker.isDocumentBound(context) && !BeanInitializations.isActive()) {
             deserializers.putIfAbsent(type, deserializer);
         }
         return deserializer;
