@@ -19,6 +19,7 @@ import com.fasterxml.jackson.annotation.JsonMerge;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import io.micronaut.context.ApplicationContext;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.core.annotation.Internal;
@@ -678,6 +679,23 @@ class ConcurrentCyclicDeserBeanInitTest {
             );
             SiblingLeafB leafB = assertInstanceOf(SiblingLeafB.class, siblingResult);
             assertEquals("from-sibling:sync-a:worker-a", leafB.val().value());
+        }
+    }
+
+    @Test
+    void customSerdeReadingNestedBeanWithSharedPreclaimedUnwrappedChildThenWaitingOnWorkerDoesNotDeadlock() throws Exception {
+        try (ApplicationContext context = ApplicationContext.run(Map.of(
+            ENABLED_PROPERTY, StringUtils.TRUE,
+            "micronaut.serde.deserialization.disable-generated-deserializer", true
+        ))) {
+            ObjectMapper mapper = context.getBean(ObjectMapper.class);
+
+            SharedUnwrappedOuter result = mapper.readValue(
+                "{\"childValue\":\"outer-child\",\"trigger\":\"from-outer\"}",
+                SharedUnwrappedOuter.class
+            );
+            assertEquals("outer-child", result.child().childValue());
+            assertEquals("from-outer:sync-child/sync-nested:worker-child/worker-nested", result.trigger().value());
         }
     }
 
@@ -2396,6 +2414,66 @@ class ConcurrentCyclicDeserBeanInitTest {
         @Override
         public PreclaimedRetryTriggerVal deserialize(Decoder decoder, DecoderContext context, Argument<? super PreclaimedRetryTriggerVal> type) throws IOException {
             return new PreclaimedRetryTriggerVal(decoder.decodeString());
+        }
+    }
+
+    public record SharedUnwrappedTrigger(String value) {
+    }
+
+    @Serdeable
+    public record SharedUnwrappedChild(String childValue) {
+    }
+
+    @Serdeable
+    public record SharedUnwrappedNested(
+        @JsonUnwrapped SharedUnwrappedChild child,
+        String nestedLabel
+    ) {
+    }
+
+    @Serdeable
+    public record SharedUnwrappedOuter(
+        @JsonUnwrapped SharedUnwrappedChild child,
+        @Serdeable.Deserializable(using = SharedUnwrappedWorkerSerde.class) SharedUnwrappedTrigger trigger
+    ) {
+    }
+
+    @Singleton
+    @Requires(property = ENABLED_PROPERTY, value = StringUtils.TRUE)
+    static final class SharedUnwrappedWorkerSerde implements Deserializer<SharedUnwrappedTrigger> {
+        private final ObjectMapper mapper;
+
+        SharedUnwrappedWorkerSerde(ObjectMapper mapper) {
+            this.mapper = mapper;
+        }
+
+        @Override
+        public Deserializer<SharedUnwrappedTrigger> createSpecific(DecoderContext context, Argument<? super SharedUnwrappedTrigger> type) throws SerdeException {
+            ExecutorService worker = Executors.newSingleThreadExecutor();
+            try {
+                SharedUnwrappedNested syncResult = mapper.readValue(
+                    "{\"childValue\":\"sync-child\",\"nestedLabel\":\"sync-nested\"}",
+                    SharedUnwrappedNested.class
+                );
+                SharedUnwrappedNested workerResult = worker.submit(
+                    () -> mapper.readValue(
+                        "{\"childValue\":\"worker-child\",\"nestedLabel\":\"worker-nested\"}",
+                        SharedUnwrappedNested.class
+                    )
+                ).get(2, TimeUnit.SECONDS);
+                String suffix = syncResult.child().childValue() + "/" + syncResult.nestedLabel()
+                    + ":" + workerResult.child().childValue() + "/" + workerResult.nestedLabel();
+                return (decoder, c, t) -> new SharedUnwrappedTrigger(decoder.decodeString() + ":" + suffix);
+            } catch (Exception e) {
+                throw new SerdeException("Shared unwrapped child nested-then-worker lookup failed or deadlocked", e);
+            } finally {
+                worker.shutdownNow();
+            }
+        }
+
+        @Override
+        public SharedUnwrappedTrigger deserialize(Decoder decoder, DecoderContext context, Argument<? super SharedUnwrappedTrigger> type) throws IOException {
+            throw new SerdeException("Specific deserializer expected");
         }
     }
 
