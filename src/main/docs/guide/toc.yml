@@ -9,6 +9,7 @@ quickStart:
   jsonpQuick: JSON-B Annotations & JSON-P
   bsonQuick: BSON Annotations and BSON
   cborQuick: CBOR
+  oracleJdbcQuick: Oracle JDBC JSON Provider
   yamlQuick: YAML
   toonQuick: TOON
   tomlQuick: TOML
