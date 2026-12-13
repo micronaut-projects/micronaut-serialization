@@ -1333,6 +1333,7 @@ final class DeserBean<T> {
          * decode-and-set a plain scalar property with one branch instead of re-deriving the
          * same decision from five flags on every property of every object.
          */
+        private boolean directStringSet;
         private boolean directNullableSet;
         private boolean directPrimitiveKeepDefault;
 
@@ -1555,34 +1556,21 @@ final class DeserBean<T> {
                 && !merge
                 && !explicitlyRequired;
             directNullableSet = plain && !primitive && !rejectsNullValue;
+            directStringSet = directNullableSet && decoderValueKind == DecoderValueKind.STRING_CODE;
             directPrimitiveKeepDefault = plain && primitive && !failOnNullForPrimitives && !rejectsNullValue;
         }
 
-        @SuppressWarnings("NullAway")
         void deserializeAndSetSimplePropertyValue(Decoder objectDecoder, Deserializer.DecoderContext decoderContext, B beanInstance) throws IOException {
+            if (directStringSet) {
+                setUnsafePropertyValue(beanInstance, decodeStringPropertyValue(objectDecoder));
+                return;
+            }
             if (directNullableSet) {
-                P value;
-                try {
-                    value = deserializeDirectValue(objectDecoder);
-                } catch (Exception e) {
-                    throw convertException(e, false);
-                }
-                try {
-                    setPropertyValue(beanInstance, value);
-                } catch (Exception e) {
-                    throw convertException(e, true); // Only convert exceptions from `setUnsafe`
-                }
+                setUnsafePropertyValue(beanInstance, deserializeDirectNullableValue(objectDecoder));
                 return;
             }
             if (directPrimitiveKeepDefault) {
-                try {
-                    P value = deserializeDirectNullableValue(objectDecoder);
-                    if (value != null) {
-                        setPropertyValue(beanInstance, value);
-                    }
-                } catch (Exception e) {
-                    throw convertException(e, true); // Only convert exceptions from `setUnsafe`
-                }
+                deserializeAndSetDirectPrimitiveKeepDefault(objectDecoder, beanInstance);
                 return;
             }
             if (!rejectsNullValue || decoderValueKind == DecoderValueKind.NONE_CODE) {
@@ -1601,6 +1589,25 @@ final class DeserBean<T> {
             }
             try {
                 setPropertyValue(beanInstance, value);
+            } catch (Exception e) {
+                throw convertException(e, true); // Only convert exceptions from `setUnsafe`
+            }
+        }
+
+        @SuppressWarnings("unchecked")
+        @Nullable
+        private P decodeStringPropertyValue(Decoder objectDecoder) throws IOException {
+            try {
+                return (P) objectDecoder.decodeStringNullable();
+            } catch (Exception e) {
+                throw convertException(e, false);
+            }
+        }
+
+        @SuppressWarnings("NullAway")
+        private void setUnsafePropertyValue(B beanInstance, @Nullable P value) throws SerdeException {
+            try {
+                beanProperty.setUnsafe(beanInstance, value);
             } catch (Exception e) {
                 throw convertException(e, true); // Only convert exceptions from `setUnsafe`
             }
@@ -1902,6 +1909,17 @@ final class DeserBean<T> {
                     }
                 }
                 default -> throw new IllegalStateException("Unsupported primitive decoder value kind: " + decoderValueKind);
+            }
+        }
+
+        private void deserializeAndSetDirectPrimitiveKeepDefault(Decoder objectDecoder, B beanInstance) throws IOException {
+            P value = deserializeDirectNullableValue(objectDecoder);
+            if (value != null) {
+                try {
+                    setPropertyValue(beanInstance, value);
+                } catch (Exception e) {
+                    throw convertException(e, true);
+                }
             }
         }
 
