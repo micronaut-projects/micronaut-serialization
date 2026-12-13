@@ -261,7 +261,7 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
             if (isSpecificType(argument)) {
                 serializer = specificSerializer != null
                     ? (Serializer<? super T>) specificSerializer
-                    : (Serializer<? super T>) findSerializer(context, Objects.requireNonNull(specificType));
+                    : (Serializer<? super T>) serdeCache.findSerializer(registry, context, Objects.requireNonNull(specificType));
             } else {
                 serializer = (Serializer<? super T>) findSerializer(context, argument);
             }
@@ -282,7 +282,7 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
             if (isSpecificType(type)) {
                 deserializer = specificDeserializer != null
                     ? specificDeserializer
-                    : findDeserializer(context, Objects.requireNonNull(specificType));
+                    : serdeCache.findDeserializer(registry, context, Objects.requireNonNull(specificType));
             } else {
                 deserializer = findDeserializer(context, type);
             }
@@ -493,12 +493,15 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
     private <T> T updateValue(JsonParser parser, T value, Argument<T> type) throws IOException {
         // A context lives for one document: managed references and object identities do not leak between documents
         try (var context = registry.newDecoderContext(JsonViewUtil.extractView(serdeConfiguration, type, view))) {
-            Argument<?> effectiveType = isSpecificType(type) ? Objects.requireNonNull(specificType) : type;
+            boolean specific = isSpecificType(type);
+            Argument<?> effectiveType = specific ? Objects.requireNonNull(specificType) : type;
             Deserializer<T> deserializer;
-            if (isSpecificType(type) && specificDeserializer != null) {
-                deserializer = (Deserializer<T>) specificDeserializer;
+            if (specific) {
+                deserializer = specificDeserializer != null
+                    ? (Deserializer<T>) specificDeserializer
+                    : (Deserializer<T>) registry.findDeserializer(effectiveType).createSpecific(context, (Argument) effectiveType);
             } else {
-                deserializer = (Deserializer<T>) context.findDeserializer(effectiveType).createSpecific(context, (Argument) effectiveType);
+                deserializer = (Deserializer<T>) context.findDeserializer(type).createSpecific(context, type);
             }
             if (!(deserializer instanceof UpdatingDeserializer<T>)) {
                 deserializer = context.findDeserializer(Argument.OBJECT_ARGUMENT)

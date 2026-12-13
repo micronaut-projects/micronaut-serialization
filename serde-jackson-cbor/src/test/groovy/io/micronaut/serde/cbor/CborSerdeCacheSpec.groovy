@@ -6,13 +6,22 @@ import io.micronaut.core.annotation.Internal
 import io.micronaut.core.type.Argument
 import io.micronaut.inject.annotation.MutableAnnotationMetadata
 import io.micronaut.json.JsonMapper
+import io.micronaut.json.tree.JsonNode
 import io.micronaut.serde.Decoder
 import io.micronaut.serde.Deserializer
 import io.micronaut.serde.Encoder
+import io.micronaut.serde.ObjectMapper
+import io.micronaut.serde.Serde
+import io.micronaut.serde.SerdeIntrospections
+import io.micronaut.serde.SerdeRegistry
 import io.micronaut.serde.Serializer
+import io.micronaut.serde.UpdatingDeserializer
 import io.micronaut.serde.annotation.Serdeable
 import io.micronaut.serde.annotation.SerdeableGenerated
 import io.micronaut.serde.cbor.data.Book
+import io.micronaut.serde.config.DeserializationConfiguration
+import io.micronaut.serde.config.SerdeConfiguration
+import io.micronaut.serde.config.SerializationConfiguration
 import io.micronaut.serde.config.annotation.SerdeConfig
 import io.micronaut.serde.exceptions.SerdeException
 import io.micronaut.test.extensions.spock.annotation.MicronautTest
@@ -21,6 +30,7 @@ import jakarta.inject.Singleton
 import spock.lang.Specification
 
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 @MicronautTest
@@ -121,6 +131,93 @@ class CborSerdeCacheSpec extends Specification {
         ctx.close()
     }
 
+    def "deferred createSpecific uses the mapper registry when it overrides the document context"() {
+        given:
+        def ctx = ApplicationContext.run([
+            'spec.name': 'cborDeferredRegistryOverride',
+            'micronaut.serde.serialization.disable-generated-serializer': true,
+            'micronaut.serde.deserialization.disable-generated-deserializer': true
+        ])
+        def baseRegistry = ctx.getBean(SerdeRegistry)
+        def overridingRegistry = new OverridingCborRegistry(baseRegistry)
+        def overridingMapper = new CborObjectMapper(
+            overridingRegistry,
+            ctx.getBean(SerdeConfiguration),
+            ctx.getBean(SerdeCborConfiguration)
+        )
+        byte[] holderBytes = overridingMapper.writeValueAsBytes([trigger: 'go'])
+        byte[] rawStringX = overridingMapper.writeValueAsBytes('x')
+        byte[] rawStringY = overridingMapper.writeValueAsBytes('y')
+        byte[] rawStringZ = overridingMapper.writeValueAsBytes('z')
+        byte[] rawStringR3 = overridingMapper.writeValueAsBytes('r3')
+        byte[] rawStringR4 = overridingMapper.writeValueAsBytes('r4')
+        byte[] rawStringR5 = overridingMapper.writeValueAsBytes('r5')
+        CborOverrideWaveState.MAPPER.set(overridingMapper)
+        CborOverrideWaveState.SPECIFIC.set(null)
+        CborOverrideWaveState.SPECIFIC_REGISTRY_ONLY.set(null)
+
+        when: 'createSpecific is deferred during an active initialization wave'
+        overridingMapper.readValue(holderBytes, CborOverrideWaveHolder)
+        JsonMapper specific = CborOverrideWaveState.SPECIFIC.get()
+        JsonMapper registryOnly = CborOverrideWaveState.SPECIFIC_REGISTRY_ONLY.get()
+
+        then:
+        specific != null
+        overridingMapper.readValue(specific.writeValueAsBytes(new CborOverrideTarget(name: 'a')), String) == 'overridden:a'
+        overridingMapper.readValue(specific.writeValueAsBytes(new CborOverrideTarget(name: 'b')), String) == 'overridden:b'
+        overridingRegistry.serializerLookups.get() == 2
+        specific.readValue(rawStringX, CborOverrideTarget).name == 'overridden-read:x'
+        specific.readValue(rawStringZ, CborOverrideTarget).name == 'overridden-read:z'
+        overridingRegistry.deserializerLookups.get() == 2
+        specific.@serdeCache.size() == 0
+        specific.writeValueToTree(new CborOverrideTarget(name: 'tree')).getStringValue() == 'overridden:tree'
+        specific.readValueFromTree(JsonNode.createStringNode('t'), CborOverrideTarget).name == 'overridden-read:t'
+        overridingRegistry.serializerLookups.get() == 3
+        overridingRegistry.deserializerLookups.get() == 3
+
+        when: 'updating an existing instance through the deferred specific mapper'
+        def existing = new CborOverrideTarget(name: 'before')
+        ((ObjectMapper) specific).updateValue(existing, Argument.of(CborOverrideTarget), rawStringY)
+
+        then:
+        existing.name == 'overridden-update:y'
+        overridingRegistry.deserializerLookups.get() == 4
+        overridingMapper.writeValueToTree(new CborOverrideTarget(name: 'plain')).get('name').getStringValue() == 'plain'
+
+        when: 'using a deferred specific mapper when the document context throws SerdeException on lookup'
+        def existingRegistryOnly = new CborRegistryOnlyTarget(name: 'before')
+        byte[] regBytes1 = registryOnly.writeValueAsBytes(new CborRegistryOnlyTarget(name: 'r1'))
+        byte[] regBytes2 = registryOnly.writeValueAsBytes(new CborRegistryOnlyTarget(name: 'r2'))
+        def regIn1 = registryOnly.readValue(rawStringR3, CborRegistryOnlyTarget)
+        def regIn2 = registryOnly.readValue(rawStringR4, CborRegistryOnlyTarget)
+        int regSerLookupsBeforeTree = overridingRegistry.registryOnlySerializerLookups.get()
+        int regDeserLookupsBeforeTree = overridingRegistry.registryOnlyDeserializerLookups.get()
+        def regTreeOut = registryOnly.writeValueToTree(new CborRegistryOnlyTarget(name: 'tree'))
+        def regTreeIn = registryOnly.readValueFromTree(JsonNode.createStringNode('rt'), CborRegistryOnlyTarget)
+        ((ObjectMapper) registryOnly).updateValue(existingRegistryOnly, Argument.of(CborRegistryOnlyTarget), rawStringR5)
+
+        then:
+        registryOnly != null
+        overridingMapper.readValue(regBytes1, String) == 'registry-only:r1'
+        overridingMapper.readValue(regBytes2, String) == 'registry-only:r2'
+        regSerLookupsBeforeTree == 2
+        regIn1.name == 'registry-only-read:r3'
+        regIn2.name == 'registry-only-read:r4'
+        regDeserLookupsBeforeTree == 2
+        regTreeOut.getStringValue() == 'registry-only:tree'
+        regTreeIn.name == 'registry-only-read:rt'
+        existingRegistryOnly.name == 'registry-only-update:r5'
+        overridingRegistry.registryOnlySerializerLookups.get() == 3
+        overridingRegistry.registryOnlyDeserializerLookups.get() == 4
+        registryOnly.@serdeCache.size() == 0
+
+        cleanup:
+        CborOverrideWaveState.MAPPER.set(null)
+        CborOverrideWaveState.SPECIFIC.set(null)
+        CborOverrideWaveState.SPECIFIC_REGISTRY_ONLY.set(null)
+        ctx.close()
+    }
+
     static class CborWaveState {
         static final AtomicReference<CborObjectMapper> MAPPER = new AtomicReference<>()
         static final AtomicReference<byte[]> EMPTY_B_BYTES = new AtomicReference<>()
@@ -194,6 +291,188 @@ class CborSerdeCacheSpec extends Specification {
         @Override
         void serialize(Encoder encoder, EncoderContext context, Argument<? extends CborWaveTrigger> type, CborWaveTrigger value) throws IOException {
             encoder.encodeString(value.value)
+        }
+    }
+
+    static class CborOverrideWaveState {
+        static final AtomicReference<CborObjectMapper> MAPPER = new AtomicReference<>()
+        static final AtomicReference<JsonMapper> SPECIFIC = new AtomicReference<>()
+        static final AtomicReference<JsonMapper> SPECIFIC_REGISTRY_ONLY = new AtomicReference<>()
+    }
+
+    static class CborOverrideTrigger {
+        String value
+    }
+
+    @Serdeable
+    @SerdeableGenerated(skip = true)
+    static class CborOverrideWaveHolder {
+        CborOverrideTrigger trigger
+    }
+
+    @Serdeable
+    @SerdeableGenerated(skip = true)
+    static class CborOverrideTarget {
+        String name
+    }
+
+    static class CborRegistryOnlyTarget {
+        String name
+    }
+
+    @Singleton
+    @Requires(property = 'spec.name', value = 'cborDeferredRegistryOverride')
+    static class AmbiguousCborRegistryOnlySerdeA implements Serde<CborRegistryOnlyTarget> {
+        @Override
+        void serialize(Encoder encoder, EncoderContext context, Argument<? extends CborRegistryOnlyTarget> type, CborRegistryOnlyTarget value) throws IOException {
+            throw new AssertionError("Should be overridden by mapper registry")
+        }
+
+        @Override
+        CborRegistryOnlyTarget deserialize(Decoder decoder, DecoderContext context, Argument<? super CborRegistryOnlyTarget> type) throws IOException {
+            throw new AssertionError("Should be overridden by mapper registry")
+        }
+    }
+
+    @Singleton
+    @Requires(property = 'spec.name', value = 'cborDeferredRegistryOverride')
+    static class AmbiguousCborRegistryOnlySerdeB implements Serde<CborRegistryOnlyTarget> {
+        @Override
+        void serialize(Encoder encoder, EncoderContext context, Argument<? extends CborRegistryOnlyTarget> type, CborRegistryOnlyTarget value) throws IOException {
+            throw new AssertionError("Should be overridden by mapper registry")
+        }
+
+        @Override
+        CborRegistryOnlyTarget deserialize(Decoder decoder, DecoderContext context, Argument<? super CborRegistryOnlyTarget> type) throws IOException {
+            throw new AssertionError("Should be overridden by mapper registry")
+        }
+    }
+
+    @Singleton
+    @Internal
+    @Requires(property = 'spec.name', value = 'cborDeferredRegistryOverride')
+    static class CborOverrideTriggerSerde implements Deserializer<CborOverrideTrigger> {
+        @Override
+        Deserializer<CborOverrideTrigger> createSpecific(DecoderContext context, Argument<? super CborOverrideTrigger> type) {
+            def mapper = CborOverrideWaveState.MAPPER.get()
+            if (mapper != null && CborOverrideWaveState.SPECIFIC.get() == null) {
+                CborOverrideWaveState.SPECIFIC.set(mapper.createSpecific(Argument.of(CborOverrideTarget)))
+                CborOverrideWaveState.SPECIFIC_REGISTRY_ONLY.set(mapper.createSpecific(Argument.of(CborRegistryOnlyTarget)))
+            }
+            return this
+        }
+
+        @Override
+        CborOverrideTrigger deserialize(Decoder decoder, DecoderContext context, Argument<? super CborOverrideTrigger> type) throws IOException {
+            return new CborOverrideTrigger(value: decoder.decodeString())
+        }
+    }
+
+    static class OverridingCborRegistry implements SerdeRegistry {
+        @Delegate
+        final SerdeRegistry delegate
+        final AtomicInteger serializerLookups
+        final AtomicInteger deserializerLookups
+        final AtomicInteger registryOnlySerializerLookups
+        final AtomicInteger registryOnlyDeserializerLookups
+
+        OverridingCborRegistry(SerdeRegistry delegate) {
+            this(delegate, new AtomicInteger(), new AtomicInteger(), new AtomicInteger(), new AtomicInteger())
+        }
+
+        private OverridingCborRegistry(SerdeRegistry delegate,
+                                       AtomicInteger serializerLookups,
+                                       AtomicInteger deserializerLookups,
+                                       AtomicInteger registryOnlySerializerLookups,
+                                       AtomicInteger registryOnlyDeserializerLookups) {
+            this.delegate = delegate
+            this.serializerLookups = serializerLookups
+            this.deserializerLookups = deserializerLookups
+            this.registryOnlySerializerLookups = registryOnlySerializerLookups
+            this.registryOnlyDeserializerLookups = registryOnlyDeserializerLookups
+        }
+
+        @Override
+        SerdeRegistry cloneWithConfiguration(SerdeConfiguration configuration,
+                                             SerializationConfiguration serializationConfiguration,
+                                             DeserializationConfiguration deserializationConfiguration) {
+            return new OverridingCborRegistry(
+                delegate.cloneWithConfiguration(configuration, serializationConfiguration, deserializationConfiguration),
+                serializerLookups,
+                deserializerLookups,
+                registryOnlySerializerLookups,
+                registryOnlyDeserializerLookups
+            )
+        }
+
+        @Override
+        SerdeRegistry cloneWithConfiguration(SerdeConfiguration configuration,
+                                             SerializationConfiguration serializationConfiguration,
+                                             DeserializationConfiguration deserializationConfiguration,
+                                             SerdeIntrospections introspections) {
+            return new OverridingCborRegistry(
+                delegate.cloneWithConfiguration(configuration, serializationConfiguration, deserializationConfiguration, introspections),
+                serializerLookups,
+                deserializerLookups,
+                registryOnlySerializerLookups,
+                registryOnlyDeserializerLookups
+            )
+        }
+
+        @Override
+        <T> Serializer<? super T> findSerializer(Argument<? extends T> forType) throws SerdeException {
+            if (forType.type == CborOverrideTarget) {
+                serializerLookups.incrementAndGet()
+                return new Serializer<Object>() {
+                    @Override
+                    void serialize(Encoder encoder, Serializer.EncoderContext ctx, Argument<?> type, Object value) throws IOException {
+                        encoder.encodeString("overridden:${((CborOverrideTarget) value).name}")
+                    }
+                }
+            }
+            if (forType.type == CborRegistryOnlyTarget) {
+                registryOnlySerializerLookups.incrementAndGet()
+                return new Serializer<Object>() {
+                    @Override
+                    void serialize(Encoder encoder, Serializer.EncoderContext ctx, Argument<?> type, Object value) throws IOException {
+                        encoder.encodeString("registry-only:${((CborRegistryOnlyTarget) value).name}")
+                    }
+                }
+            }
+            return delegate.findSerializer(forType)
+        }
+
+        @Override
+        <T> Deserializer<? extends T> findDeserializer(Argument<? extends T> type) throws SerdeException {
+            if (type.type == CborOverrideTarget) {
+                deserializerLookups.incrementAndGet()
+                return new UpdatingDeserializer<CborOverrideTarget>() {
+                    @Override
+                    CborOverrideTarget deserialize(Decoder decoder, Deserializer.DecoderContext ctx, Argument<? super CborOverrideTarget> arg) throws IOException {
+                        return new CborOverrideTarget(name: "overridden-read:${decoder.decodeString()}")
+                    }
+
+                    @Override
+                    void deserializeInto(Decoder decoder, Deserializer.DecoderContext ctx, Argument<? super CborOverrideTarget> arg, CborOverrideTarget value) throws IOException {
+                        value.name = "overridden-update:${decoder.decodeString()}"
+                    }
+                }
+            }
+            if (type.type == CborRegistryOnlyTarget) {
+                registryOnlyDeserializerLookups.incrementAndGet()
+                return new UpdatingDeserializer<CborRegistryOnlyTarget>() {
+                    @Override
+                    CborRegistryOnlyTarget deserialize(Decoder decoder, Deserializer.DecoderContext ctx, Argument<? super CborRegistryOnlyTarget> arg) throws IOException {
+                        return new CborRegistryOnlyTarget(name: "registry-only-read:${decoder.decodeString()}")
+                    }
+
+                    @Override
+                    void deserializeInto(Decoder decoder, Deserializer.DecoderContext ctx, Argument<? super CborRegistryOnlyTarget> arg, CborRegistryOnlyTarget value) throws IOException {
+                        value.name = "registry-only-update:${decoder.decodeString()}"
+                    }
+                }
+            }
+            return delegate.findDeserializer(type)
         }
     }
 }

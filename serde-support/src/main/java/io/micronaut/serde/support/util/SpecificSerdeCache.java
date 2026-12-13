@@ -79,7 +79,7 @@ public final class SpecificSerdeCache {
         Serializer<? super T> found = locator.findSerializer(type);
         // A locator other than the context, such as a registry that overrides some serdes, is cached only
         // when the context finds the same serde, so that the context could tell whether it is bound
-        cacheable = cacheable && (locator == context || context.findSerializer(type) == found);
+        cacheable = cacheable && (locator == context || sameSerializer(context, type, found));
         Serializer<T> serializer = (Serializer<T>) found.createSpecific(context, type);
         if (cacheable && !DocumentContextTracker.isDocumentBound(context) && !BeanInitializations.isActive()) {
             serializers.putIfAbsent(type, serializer);
@@ -123,7 +123,7 @@ public final class SpecificSerdeCache {
         Deserializer<? extends T> found = locator.findDeserializer(type);
         // A locator other than the context, such as a registry that overrides some serdes, is cached only
         // when the context finds the same serde, so that the context could tell whether it is bound
-        cacheable = cacheable && (locator == context || context.findDeserializer(type) == found);
+        cacheable = cacheable && (locator == context || sameDeserializer(context, type, found));
         Deserializer<T> deserializer = (Deserializer<T>) found.createSpecific(context, type);
         if (cacheable && !DocumentContextTracker.isDocumentBound(context) && !BeanInitializations.isActive()) {
             deserializers.putIfAbsent(type, deserializer);
@@ -138,6 +138,26 @@ public final class SpecificSerdeCache {
      */
     public int size() {
         return serializers.size() + deserializers.size();
+    }
+
+    private static <T> boolean sameSerializer(Serializer.EncoderContext context,
+                                              Argument<T> type,
+                                              Serializer<? super T> found) {
+        try {
+            return context.findSerializer(type) == found;
+        } catch (SerdeException e) {
+            return false;
+        }
+    }
+
+    private static <T> boolean sameDeserializer(Deserializer.DecoderContext context,
+                                                Argument<T> type,
+                                                Deserializer<? extends T> found) {
+        try {
+            return context.findDeserializer(type) == found;
+        } catch (SerdeException e) {
+            return false;
+        }
     }
 
     /**

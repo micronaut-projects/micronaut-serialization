@@ -1,10 +1,27 @@
 package io.micronaut.serde.jackson
 
 import io.micronaut.context.ApplicationContext
+import io.micronaut.context.annotation.Requires
+import io.micronaut.core.annotation.Internal
 import io.micronaut.core.type.Argument
 import io.micronaut.json.JsonMapper
+import io.micronaut.serde.Decoder
+import io.micronaut.serde.Deserializer
+import io.micronaut.serde.Encoder
 import io.micronaut.serde.ObjectMapper
+import io.micronaut.serde.Serde
+import io.micronaut.serde.SerdeRegistry
+import io.micronaut.serde.Serializer
+import io.micronaut.serde.UpdatingDeserializer
+import io.micronaut.serde.annotation.Serdeable
+import io.micronaut.serde.annotation.SerdeableGenerated
+import io.micronaut.serde.config.SerdeConfiguration
 import io.micronaut.serde.config.SerializationConfiguration
+import io.micronaut.serde.exceptions.SerdeException
+import jakarta.inject.Singleton
+
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * The serdes a mapper keeps between documents.
@@ -505,5 +522,216 @@ class RenamingStringDeserializer implements Deserializer<String> {
 
         cleanup:
         context.close()
+    }
+
+    void "deferred createSpecific uses the mapper registry when it overrides the document context"() {
+        given:
+        def context = ApplicationContext.run([
+            'spec.name': 'jacksonDeferredRegistryOverride',
+            'micronaut.serde.serialization.disable-generated-serializer': true,
+            'micronaut.serde.deserialization.disable-generated-deserializer': true
+        ])
+        def baseRegistry = context.getBean(SerdeRegistry)
+        def overridingRegistry = new OverridingJacksonRegistry(baseRegistry)
+        def overridingMapper = new JacksonJsonMapper(
+            overridingRegistry,
+            context.getBean(SerdeConfiguration),
+            context.getBean(SerdeJacksonConfiguration)
+        )
+        JacksonOverrideWaveState.MAPPER.set(overridingMapper)
+        JacksonOverrideWaveState.SPECIFIC.set(null)
+        JacksonOverrideWaveState.SPECIFIC_REGISTRY_ONLY.set(null)
+
+        when: 'createSpecific is deferred during an active initialization wave'
+        overridingMapper.readValue('{"trigger":"go"}', JacksonOverrideWaveHolder)
+        JsonMapper specific = JacksonOverrideWaveState.SPECIFIC.get()
+        JsonMapper registryOnly = JacksonOverrideWaveState.SPECIFIC_REGISTRY_ONLY.get()
+
+        then:
+        specific != null
+        specific.writeValueAsString(new JacksonOverrideTarget(name: 'a')) == '"overridden:a"'
+        specific.writeValueAsString(new JacksonOverrideTarget(name: 'b')) == '"overridden:b"'
+        overridingRegistry.serializerLookups.get() == 2
+        specific.readValue('"x"', JacksonOverrideTarget).name == 'overridden-read:x'
+        specific.readValue('"z"', JacksonOverrideTarget).name == 'overridden-read:z'
+        overridingRegistry.deserializerLookups.get() == 2
+        specific.@serdeCache.size() == 0
+
+        when: 'updating an existing instance through the deferred specific mapper'
+        def existing = new JacksonOverrideTarget(name: 'before')
+        ((ObjectMapper) specific).updateValue(existing, Argument.of(JacksonOverrideTarget), '"y"'.bytes)
+
+        then:
+        existing.name == 'overridden-update:y'
+        overridingRegistry.deserializerLookups.get() == 3
+        overridingMapper.writeValueAsString(new JacksonOverrideTarget(name: 'plain')) == '{"name":"plain"}'
+
+        when: 'using a deferred specific mapper when the document context throws SerdeException on lookup'
+        def existingRegistryOnly = new JacksonRegistryOnlyTarget(name: 'before')
+        def regOut1 = registryOnly.writeValueAsString(new JacksonRegistryOnlyTarget(name: 'r1'))
+        def regOut2 = registryOnly.writeValueAsString(new JacksonRegistryOnlyTarget(name: 'r2'))
+        def regIn1 = registryOnly.readValue('"r3"', JacksonRegistryOnlyTarget)
+        def regIn2 = registryOnly.readValue('"r4"', JacksonRegistryOnlyTarget)
+        ((ObjectMapper) registryOnly).updateValue(existingRegistryOnly, Argument.of(JacksonRegistryOnlyTarget), '"r5"'.bytes)
+
+        then:
+        registryOnly != null
+        regOut1 == '"registry-only:r1"'
+        regOut2 == '"registry-only:r2"'
+        overridingRegistry.registryOnlySerializerLookups.get() == 2
+        regIn1.name == 'registry-only-read:r3'
+        regIn2.name == 'registry-only-read:r4'
+        existingRegistryOnly.name == 'registry-only-update:r5'
+        overridingRegistry.registryOnlyDeserializerLookups.get() == 3
+        registryOnly.@serdeCache.size() == 0
+
+        cleanup:
+        JacksonOverrideWaveState.MAPPER.set(null)
+        JacksonOverrideWaveState.SPECIFIC.set(null)
+        JacksonOverrideWaveState.SPECIFIC_REGISTRY_ONLY.set(null)
+        context.close()
+    }
+
+    static class JacksonOverrideWaveState {
+        static final AtomicReference<JacksonJsonMapper> MAPPER = new AtomicReference<>()
+        static final AtomicReference<JsonMapper> SPECIFIC = new AtomicReference<>()
+        static final AtomicReference<JsonMapper> SPECIFIC_REGISTRY_ONLY = new AtomicReference<>()
+    }
+
+    static class JacksonOverrideTrigger {
+        String value
+    }
+
+    @Serdeable
+    @SerdeableGenerated(skip = true)
+    static class JacksonOverrideWaveHolder {
+        JacksonOverrideTrigger trigger
+    }
+
+    @Serdeable
+    @SerdeableGenerated(skip = true)
+    static class JacksonOverrideTarget {
+        String name
+    }
+
+    static class JacksonRegistryOnlyTarget {
+        String name
+    }
+
+    @Singleton
+    @Requires(property = 'spec.name', value = 'jacksonDeferredRegistryOverride')
+    static class AmbiguousJacksonRegistryOnlySerdeA implements Serde<JacksonRegistryOnlyTarget> {
+        @Override
+        void serialize(Encoder encoder, EncoderContext context, Argument<? extends JacksonRegistryOnlyTarget> type, JacksonRegistryOnlyTarget value) throws IOException {
+            throw new AssertionError("Should be overridden by mapper registry")
+        }
+
+        @Override
+        JacksonRegistryOnlyTarget deserialize(Decoder decoder, DecoderContext context, Argument<? super JacksonRegistryOnlyTarget> type) throws IOException {
+            throw new AssertionError("Should be overridden by mapper registry")
+        }
+    }
+
+    @Singleton
+    @Requires(property = 'spec.name', value = 'jacksonDeferredRegistryOverride')
+    static class AmbiguousJacksonRegistryOnlySerdeB implements Serde<JacksonRegistryOnlyTarget> {
+        @Override
+        void serialize(Encoder encoder, EncoderContext context, Argument<? extends JacksonRegistryOnlyTarget> type, JacksonRegistryOnlyTarget value) throws IOException {
+            throw new AssertionError("Should be overridden by mapper registry")
+        }
+
+        @Override
+        JacksonRegistryOnlyTarget deserialize(Decoder decoder, DecoderContext context, Argument<? super JacksonRegistryOnlyTarget> type) throws IOException {
+            throw new AssertionError("Should be overridden by mapper registry")
+        }
+    }
+
+    @Singleton
+    @Internal
+    @Requires(property = 'spec.name', value = 'jacksonDeferredRegistryOverride')
+    static class JacksonOverrideTriggerSerde implements Deserializer<JacksonOverrideTrigger> {
+        @Override
+        Deserializer<JacksonOverrideTrigger> createSpecific(DecoderContext context, Argument<? super JacksonOverrideTrigger> type) {
+            def mapper = JacksonOverrideWaveState.MAPPER.get()
+            if (mapper != null && JacksonOverrideWaveState.SPECIFIC.get() == null) {
+                JacksonOverrideWaveState.SPECIFIC.set(mapper.createSpecific(Argument.of(JacksonOverrideTarget)))
+                JacksonOverrideWaveState.SPECIFIC_REGISTRY_ONLY.set(mapper.createSpecific(Argument.of(JacksonRegistryOnlyTarget)))
+            }
+            return this
+        }
+
+        @Override
+        JacksonOverrideTrigger deserialize(Decoder decoder, DecoderContext context, Argument<? super JacksonOverrideTrigger> type) throws IOException {
+            return new JacksonOverrideTrigger(value: decoder.decodeString())
+        }
+    }
+
+    static class OverridingJacksonRegistry implements SerdeRegistry {
+        @Delegate
+        final SerdeRegistry delegate
+        final AtomicInteger serializerLookups = new AtomicInteger()
+        final AtomicInteger deserializerLookups = new AtomicInteger()
+        final AtomicInteger registryOnlySerializerLookups = new AtomicInteger()
+        final AtomicInteger registryOnlyDeserializerLookups = new AtomicInteger()
+
+        OverridingJacksonRegistry(SerdeRegistry delegate) {
+            this.delegate = delegate
+        }
+
+        @Override
+        <T> Serializer<? super T> findSerializer(Argument<? extends T> forType) throws SerdeException {
+            if (forType.type == JacksonOverrideTarget) {
+                serializerLookups.incrementAndGet()
+                return new Serializer<Object>() {
+                    @Override
+                    void serialize(Encoder encoder, Serializer.EncoderContext ctx, Argument<?> type, Object value) throws IOException {
+                        encoder.encodeString("overridden:${((JacksonOverrideTarget) value).name}")
+                    }
+                }
+            }
+            if (forType.type == JacksonRegistryOnlyTarget) {
+                registryOnlySerializerLookups.incrementAndGet()
+                return new Serializer<Object>() {
+                    @Override
+                    void serialize(Encoder encoder, Serializer.EncoderContext ctx, Argument<?> type, Object value) throws IOException {
+                        encoder.encodeString("registry-only:${((JacksonRegistryOnlyTarget) value).name}")
+                    }
+                }
+            }
+            return delegate.findSerializer(forType)
+        }
+
+        @Override
+        <T> Deserializer<? extends T> findDeserializer(Argument<? extends T> type) throws SerdeException {
+            if (type.type == JacksonOverrideTarget) {
+                deserializerLookups.incrementAndGet()
+                return new UpdatingDeserializer<JacksonOverrideTarget>() {
+                    @Override
+                    JacksonOverrideTarget deserialize(Decoder decoder, Deserializer.DecoderContext ctx, Argument<? super JacksonOverrideTarget> arg) throws IOException {
+                        return new JacksonOverrideTarget(name: "overridden-read:${decoder.decodeString()}")
+                    }
+
+                    @Override
+                    void deserializeInto(Decoder decoder, Deserializer.DecoderContext ctx, Argument<? super JacksonOverrideTarget> arg, JacksonOverrideTarget value) throws IOException {
+                        value.name = "overridden-update:${decoder.decodeString()}"
+                    }
+                }
+            }
+            if (type.type == JacksonRegistryOnlyTarget) {
+                registryOnlyDeserializerLookups.incrementAndGet()
+                return new UpdatingDeserializer<JacksonRegistryOnlyTarget>() {
+                    @Override
+                    JacksonRegistryOnlyTarget deserialize(Decoder decoder, Deserializer.DecoderContext ctx, Argument<? super JacksonRegistryOnlyTarget> arg) throws IOException {
+                        return new JacksonRegistryOnlyTarget(name: "registry-only-read:${decoder.decodeString()}")
+                    }
+
+                    @Override
+                    void deserializeInto(Decoder decoder, Deserializer.DecoderContext ctx, Argument<? super JacksonRegistryOnlyTarget> arg, JacksonRegistryOnlyTarget value) throws IOException {
+                        value.name = "registry-only-update:${decoder.decodeString()}"
+                    }
+                }
+            }
+            return delegate.findDeserializer(type)
+        }
     }
 }

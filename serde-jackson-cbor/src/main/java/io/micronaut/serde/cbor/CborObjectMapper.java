@@ -312,7 +312,7 @@ public final class CborObjectMapper implements ObjectMapper {
             if (isSpecificType(argument)) {
                 serializer = specificSerializer != null
                     ? (Serializer<? super T>) specificSerializer
-                    : (Serializer<? super T>) serdeCache.findSerializer(context, Objects.requireNonNull(specificType));
+                    : (Serializer<? super T>) serdeCache.findSerializer(registry, context, Objects.requireNonNull(specificType));
             } else {
                 serializer = serdeCache.findSerializer(context, argument);
             }
@@ -329,7 +329,7 @@ public final class CborObjectMapper implements ObjectMapper {
             if (isSpecificType(type)) {
                 deserializer = specificDeserializer != null
                     ? specificDeserializer
-                    : serdeCache.findDeserializer(context, Objects.requireNonNull(specificType));
+                    : serdeCache.findDeserializer(registry, context, Objects.requireNonNull(specificType));
             } else {
                 deserializer = serdeCache.findDeserializer(context, type);
             }
@@ -347,7 +347,7 @@ public final class CborObjectMapper implements ObjectMapper {
                 Argument<?> resolvedType = Objects.requireNonNull(specificType);
                 deserializer = specificDeserializer != null
                     ? specificDeserializer
-                    : context.findDeserializer(resolvedType).createSpecific(context, (Argument) resolvedType);
+                    : registry.findDeserializer(resolvedType).createSpecific(context, (Argument) resolvedType);
             } else {
                 deserializer = context.findDeserializer(type).createSpecific(context, type);
             }
@@ -388,7 +388,7 @@ public final class CborObjectMapper implements ObjectMapper {
                 Argument<?> resolvedType = Objects.requireNonNull(specificType);
                 serializer = specificSerializer != null
                     ? (Serializer<? super T>) specificSerializer
-                    : (Serializer<? super T>) context.findSerializer(resolvedType).createSpecific(context, (Argument) resolvedType);
+                    : (Serializer<? super T>) registry.findSerializer(resolvedType).createSpecific(context, (Argument) resolvedType);
             } else {
                 serializer = context.findSerializer(type).createSpecific(context, type);
             }
@@ -584,12 +584,15 @@ public final class CborObjectMapper implements ObjectMapper {
     private <T> void updateValue(Decoder decoder, T value, Argument<T> type) throws IOException {
         // A context lives for one document: managed references and object identities do not leak between documents
         try (var context = registry.newDecoderContext(JsonViewUtil.extractView(serdeConfiguration, type, view))) {
-            Argument<?> effectiveType = isSpecificType(type) ? Objects.requireNonNull(specificType) : type;
+            boolean specific = isSpecificType(type);
+            Argument<?> effectiveType = specific ? Objects.requireNonNull(specificType) : type;
             Deserializer deserializer;
-            if (isSpecificType(type) && specificDeserializer != null) {
-                deserializer = specificDeserializer;
+            if (specific) {
+                deserializer = specificDeserializer != null
+                    ? specificDeserializer
+                    : registry.findDeserializer(effectiveType).createSpecific(context, (Argument) effectiveType);
             } else {
-                deserializer = context.findDeserializer(effectiveType).createSpecific(context, (Argument) effectiveType);
+                deserializer = context.findDeserializer(type).createSpecific(context, type);
             }
             if (!(deserializer instanceof UpdatingDeserializer)) {
                 deserializer = context.findDeserializer(Argument.OBJECT_ARGUMENT)
