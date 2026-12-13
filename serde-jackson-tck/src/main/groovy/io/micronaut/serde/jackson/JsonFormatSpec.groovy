@@ -63,6 +63,16 @@ abstract class JsonFormatSpec extends JsonCompileSpec {
         true
     }
 
+    /**
+     * The instant read from an integer with {@code @JsonFormat(shape = NUMBER_INT)}.
+     *
+     * @param value The integer
+     * @return The instant
+     */
+    protected Instant numberIntInstant(long value) {
+        Instant.ofEpochSecond(value)
+    }
+
     protected List<Map<String, Object>> jsonFormatLiteralZPatternTemporalCases() {
         [
                 [
@@ -2153,7 +2163,7 @@ class Test {
         'STRING'       | '{"value":"1970-01-01T00:02:03Z"}' | Instant.ofEpochSecond(123)
         'NUMBER'       | '{"value":123.456789123}'          | Instant.ofEpochSecond(123, 456789123)
         'NUMBER_FLOAT' | '{"value":123.456789123}'          | Instant.ofEpochSecond(123, 456789123)
-        'NUMBER_INT'   | '{"value":123456}'                 | Instant.ofEpochSecond(123456)
+        'NUMBER_INT'   | '{"value":123456}'                 | numberIntInstant(123456)
         'ARRAY'        | '{"value":123.456789123}'          | Instant.ofEpochSecond(123, 456789123)
     }
 
@@ -2899,7 +2909,13 @@ class Test {
         Year           | NumericTimeUnit.SECONDS      | "2024"                        | [pattern: "yyyy", timezone: "UTC"]                       | { Year y -> y.toString() }                                               | "2024"
     }
 
-    private static List<Map<String, Object>> temporalShapeVariations() {
+    /**
+     * The temporal types written and read with every shape: the JSON written for each shape, and the JSON read for
+     * each shape with the value it is expected to read.
+     *
+     * @return The variations, one per type
+     */
+    protected List<Map<String, Object>> temporalShapeVariations() {
         [
             [
                 typeName: 'java.util.Date',
@@ -3045,7 +3061,7 @@ class Test {
         field.substring(0, 1).toUpperCase(Locale.ROOT) + field.substring(1)
     }
 
-    private static Map<String, String> temporalShapeExpected(String defaultJson,
+    protected static Map<String, String> temporalShapeExpected(String defaultJson,
                                                              String stringJson,
                                                              String decimalJson,
                                                              String integerJson,

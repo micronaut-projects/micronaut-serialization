@@ -611,8 +611,10 @@ final class SerBean<T> {
         final List<BeanMethod<T, Object>> jsonGetters = new ArrayList<>(introspection.getBeanMethods().size());
         for (BeanMethod<T, Object> beanMethod : introspection.getBeanMethods()) {
             AnnotationMetadata annotationMetadata = beanMethod.getAnnotationMetadata();
+            // only a method without arguments reads a property: an introspected setter can carry the annotation of its field
             if ((beanMethod.isAnnotationPresent(SerdeConfig.SerGetter.class)
                 || beanMethod.isAnnotationPresent(SerdeConfig.SerAnyGetter.class))
+                && beanMethod.getArguments().length == 0
                 && !annotationMetadata.booleanValue(SerdeConfig.class, SerdeConfig.IGNORED).orElse(false)
                 && !annotationMetadata.booleanValue(SerdeConfig.class, SerdeConfig.IGNORED_SERIALIZATION).orElse(false)
                 && SerdePropertyAccess.canSerialize(annotationMetadata)) {

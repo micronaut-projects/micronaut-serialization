@@ -370,7 +370,10 @@ final class DeserBean<T> {
             BeanMethod<T, Object> anySetter = null;
             for (BeanMethod<T, Object> method : beanMethods) {
                 if (method.isAnnotationPresent(SerdeConfig.SerSetter.class)) {
-                    jsonSetters.add(method);
+                    // only a method of one argument sets a property: an introspected getter can carry the annotation of its field
+                    if (method.getArguments().length == 1) {
+                        jsonSetters.add(method);
+                    }
                 } else if (method.isAnnotationPresent(SerdeConfig.SerAnySetter.class) && ArrayUtils.isNotEmpty(method.getArguments())) {
                     anySetter = method;
                 } else if (method.isAnnotationPresent(SerdeConfig.SerValue.class) && ArrayUtils.isEmpty(method.getArguments())) {
