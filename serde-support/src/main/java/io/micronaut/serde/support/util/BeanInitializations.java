@@ -39,11 +39,15 @@ import java.util.function.BooleanSupplier;
  * <ul>
  *     <li>All beans created or initialized during an active call graph on a thread belong to that thread's
  *     {@link Wave}, even across nested registries.</li>
- *     <li>Publication of both {@code initialized} flags and cache entries is deferred until the outermost
- *     wave scope succeeds, while any failed nested scope rolls back and evicts only its own subtree.</li>
- *     <li>Concurrent threads reaching a key claimed by another wave wait on a condition until that wave
- *     finishes. If waiting would create a cross-wave cycle (e.g. opposite-order nested registries), the
- *     detecting wave rolls back its claims, waits for the blocking wave to complete, and retries cleanly.</li>
+ *     <li>Publication of both {@code initialized} flags and cache entries is deferred while a bean depends on
+ *     an enclosing unfinished scope (cycles or uninitialized structural claims). Once a nested scope finishes
+ *     as a self-contained closed subgraph with no unresolved enclosing dependencies, its beans are published
+ *     immediately and waiting threads are woken; any failed nested scope rolls back and evicts only its own
+ *     subtree.</li>
+ *     <li>Concurrent threads reaching a key claimed by another wave wait on a condition until that claim is
+ *     published or evicted, or the wave finishes. If waiting would create a cross-wave cycle (e.g. opposite-order
+ *     nested registries), the detecting wave rolls back its claims, waits for the blocking claim or wave, and
+ *     retries cleanly.</li>
  * </ul>
  *
  * @since 3.3.0
@@ -77,6 +81,24 @@ public final class BeanInitializations {
     public boolean isActiveOnCurrentThread() {
         Wave wave = CURRENT_WAVE.get();
         return wave != null && wave.scopeDepth > 0;
+    }
+
+    /**
+     * Records that every bean currently initializing on the current thread's active wave depends on a
+     * document-bound bean, preserving document-binding propagation even across separate contexts or
+     * cached published lookups.
+     *
+     * @param source The document-bound bean
+     */
+    public void recordDocumentBoundActive(BeanNode source) {
+        Wave wave = CURRENT_WAVE.get();
+        if (wave != null && !wave.active.isEmpty()) {
+            for (BeanNode activeBean : wave.active) {
+                if (activeBean != source) {
+                    wave.inheritedDocumentBounds.add(activeBean);
+                }
+            }
+        }
     }
 
     /**
@@ -153,9 +175,12 @@ public final class BeanInitializations {
         Wave wave;
         Claim<V> claim;
         boolean createdClaim = false;
+        int myScopeDepth;
+        int parentLowScope;
         int pendingMark;
         int completedMark;
         int dependencyMark;
+        int inheritedMark;
 
         stateLock.lock();
         try {
@@ -178,15 +203,19 @@ public final class BeanInitializations {
                 if (outermost) {
                     CURRENT_WAVE.set(wave);
                 }
-                claim = new Claim<>(wave);
+                claim = new Claim<>(wave, wave.scopeDepth + 1);
                 inProgressMap.put(key, claim);
                 createdClaim = true;
                 break;
             }
             wave.scopeDepth++;
+            myScopeDepth = wave.scopeDepth;
+            parentLowScope = wave.currentLowScope;
+            wave.currentLowScope = createdClaim ? myScopeDepth : Math.min(myScopeDepth, claim.ownerScopeDepth);
             pendingMark = wave.pendingEntries.size();
             completedMark = wave.completed.size();
             dependencyMark = wave.dependencyEdges.size();
+            inheritedMark = wave.inheritedDocumentBounds.size();
             if (createdClaim) {
                 wave.pendingEntries.add(new MapPendingEntry<>(inProgressMap, publishedMap, key, claim));
             }
@@ -204,6 +233,7 @@ public final class BeanInitializations {
                     if (claim.bean == null) {
                         claim.bean = created;
                         created.setOwnerWave(wave);
+                        wave.recordBeanScopeDepth(created, claim.ownerScopeDepth);
                     }
                     bean = claim.bean;
                 } finally {
@@ -216,7 +246,7 @@ public final class BeanInitializations {
             succeeded = true;
             return bean;
         } finally {
-            finishScope(wave, outermost, succeeded, pendingMark, completedMark, dependencyMark);
+            finishScope(wave, outermost, succeeded, myScopeDepth, parentLowScope, pendingMark, completedMark, dependencyMark, inheritedMark);
         }
     }
 
@@ -226,9 +256,12 @@ public final class BeanInitializations {
                                                                boolean outermost) throws SerdeException {
         Wave wave;
         boolean claimedBean = false;
+        int myScopeDepth;
+        int parentLowScope;
         int pendingMark;
         int completedMark;
         int dependencyMark;
+        int inheritedMark;
 
         stateLock.lock();
         try {
@@ -254,11 +287,18 @@ public final class BeanInitializations {
                 break;
             }
             wave.scopeDepth++;
+            myScopeDepth = wave.scopeDepth;
+            parentLowScope = wave.currentLowScope;
             pendingMark = wave.pendingEntries.size();
             completedMark = wave.completed.size();
             dependencyMark = wave.dependencyEdges.size();
+            inheritedMark = wave.inheritedDocumentBounds.size();
             if (claimedBean) {
+                wave.recordBeanScopeDepth(bean, myScopeDepth);
                 wave.pendingEntries.add(new StandalonePendingEntry(bean));
+                wave.currentLowScope = myScopeDepth;
+            } else {
+                wave.currentLowScope = Math.min(myScopeDepth, wave.beanScopeDepth(bean));
             }
         } finally {
             stateLock.unlock();
@@ -269,7 +309,7 @@ public final class BeanInitializations {
             initializer.initialize(bean, wave);
             succeeded = true;
         } finally {
-            finishScope(wave, outermost, succeeded, pendingMark, completedMark, dependencyMark);
+            finishScope(wave, outermost, succeeded, myScopeDepth, parentLowScope, pendingMark, completedMark, dependencyMark, inheritedMark);
         }
     }
 
@@ -314,17 +354,47 @@ public final class BeanInitializations {
     private void finishScope(Wave wave,
                              boolean outermost,
                              boolean succeeded,
+                             int myScopeDepth,
+                             int parentLowScope,
                              int pendingMark,
                              int completedMark,
-                             int dependencyMark) {
+                             int dependencyMark,
+                             int inheritedMark) {
         stateLock.lock();
         try {
             wave.scopeDepth--;
             boolean releasedAny = false;
             if (!succeeded) {
-                releasedAny = rollbackTo(wave, pendingMark, completedMark, dependencyMark);
+                releasedAny = rollbackTo(wave, pendingMark, completedMark, dependencyMark, inheritedMark);
+                wave.currentLowScope = parentLowScope;
             } else if (outermost) {
-                publishWave(wave);
+                publishSubtree(wave, 0, 0, 0, 0);
+                wave.inheritedDocumentBounds.clear();
+                wave.currentLowScope = parentLowScope;
+            } else if (canPublishSubtree(wave, myScopeDepth, pendingMark, completedMark)) {
+                publishSubtree(wave, pendingMark, completedMark, dependencyMark, inheritedMark);
+                releasedAny = true;
+                wave.currentLowScope = parentLowScope;
+            } else {
+                int pendingSize = wave.pendingEntries.size();
+                int completedSize = wave.completed.size();
+                if (pendingSize > pendingMark || completedSize > completedMark) {
+                    int handoffScope = Math.min(wave.currentLowScope, myScopeDepth - 1);
+                    for (int i = pendingMark; i < pendingSize; i++) {
+                        PendingEntry entry = wave.pendingEntries.get(i);
+                        entry.demoteScopeDepth(handoffScope);
+                        BeanNode entryBean = entry.bean();
+                        if (entryBean != null) {
+                            wave.demoteBeanScopeDepth(entryBean, handoffScope);
+                        }
+                    }
+                    for (int i = completedMark; i < completedSize; i++) {
+                        wave.recordUnresolvedScopeDepth(wave.completed.get(i), handoffScope);
+                    }
+                    wave.currentLowScope = Math.min(parentLowScope, handoffScope);
+                } else {
+                    wave.currentLowScope = Math.min(parentLowScope, wave.currentLowScope);
+                }
             }
             if (outermost) {
                 wave.finished = true;
@@ -338,62 +408,147 @@ public final class BeanInitializations {
         }
     }
 
-    private static void publishWave(Wave wave) {
-        if (!wave.completed.isEmpty()) {
+    private static boolean canPublishSubtree(Wave wave,
+                                             int myScopeDepth,
+                                             int pendingMark,
+                                             int completedMark) {
+        if (wave.currentLowScope < myScopeDepth) {
+            return false;
+        }
+        int pendingSize = wave.pendingEntries.size();
+        int completedSize = wave.completed.size();
+        if (pendingSize == pendingMark && completedSize == completedMark) {
+            return false;
+        }
+        for (int i = pendingMark; i < pendingSize; i++) {
+            if (!wave.pendingEntries.get(i).isReadyToPublish()) {
+                return false;
+            }
+        }
+        for (int i = completedMark; i < completedSize; i++) {
+            if (wave.beanScopeDepth(wave.completed.get(i)) < myScopeDepth) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static void publishSubtree(Wave wave,
+                                       int pendingMark,
+                                       int completedMark,
+                                       int dependencyMark,
+                                       int inheritedMark) {
+        int completedSize = wave.completed.size();
+        if (completedSize > completedMark) {
+            IdentityHashMap<BeanNode, Boolean> publishingBeans = new IdentityHashMap<>(completedSize - completedMark);
             ArrayDeque<BeanNode> boundQueue = new ArrayDeque<>();
-            for (BeanNode bean : wave.completed) {
+            for (int i = completedMark; i < completedSize; i++) {
+                BeanNode bean = wave.completed.get(i);
+                publishingBeans.put(bean, Boolean.TRUE);
                 if (bean.isDocumentBound()) {
                     boundQueue.addLast(bean);
                 }
             }
-            if (!boundQueue.isEmpty() && !wave.dependencyEdges.isEmpty()) {
+            int inheritedSize = wave.inheritedDocumentBounds.size();
+            if (inheritedSize > inheritedMark) {
+                int writeIndex = inheritedMark;
+                for (int i = inheritedMark; i < inheritedSize; i++) {
+                    BeanNode inherited = wave.inheritedDocumentBounds.get(i);
+                    if (publishingBeans.containsKey(inherited)) {
+                        if (inherited.ownerWave() == wave && !inherited.isDocumentBound()) {
+                            inherited.markDocumentBound();
+                            boundQueue.addLast(inherited);
+                        }
+                    } else {
+                        wave.inheritedDocumentBounds.set(writeIndex++, inherited);
+                    }
+                }
+                wave.inheritedDocumentBounds.subList(writeIndex, inheritedSize).clear();
+            }
+            int dependencySize = wave.dependencyEdges.size();
+            if (!boundQueue.isEmpty() && dependencySize > dependencyMark) {
                 IdentityHashMap<BeanNode, List<BeanNode>> dependentsBySource = new IdentityHashMap<>();
-                for (DependencyEdge edge : wave.dependencyEdges) {
-                    dependentsBySource.computeIfAbsent(edge.source(), ignored -> new ArrayList<>()).add(edge.dependent());
+                for (int i = dependencyMark; i < dependencySize; i++) {
+                    DependencyEdge edge = wave.dependencyEdges.get(i);
+                    if (publishingBeans.containsKey(edge.source())) {
+                        dependentsBySource.computeIfAbsent(edge.source(), ignored -> new ArrayList<>()).add(edge.dependent());
+                    }
                 }
                 while (!boundQueue.isEmpty()) {
                     BeanNode boundBean = boundQueue.removeFirst();
                     List<BeanNode> dependents = dependentsBySource.remove(boundBean);
                     if (dependents != null) {
                         for (BeanNode dependent : dependents) {
-                            if (dependent.ownerWave() == wave && !dependent.isDocumentBound()) {
-                                dependent.markDocumentBound();
-                                boundQueue.addLast(dependent);
+                            if (dependent.ownerWave() == wave) {
+                                if (publishingBeans.containsKey(dependent)) {
+                                    if (!dependent.isDocumentBound()) {
+                                        dependent.markDocumentBound();
+                                        boundQueue.addLast(dependent);
+                                    }
+                                } else {
+                                    wave.inheritedDocumentBounds.add(dependent);
+                                }
                             }
                         }
                     }
                 }
             }
-            for (BeanNode bean : wave.completed) {
+            for (int i = completedMark; i < completedSize; i++) {
+                BeanNode bean = wave.completed.get(i);
                 bean.setOwnerWave(null);
                 bean.markPublished();
+                wave.clearBeanState(bean);
             }
-            wave.completed.clear();
+            wave.completed.subList(completedMark, completedSize).clear();
         }
-        wave.dependencyEdges.clear();
-        if (!wave.pendingEntries.isEmpty()) {
-            for (PendingEntry entry : wave.pendingEntries) {
+        int dependencySize = wave.dependencyEdges.size();
+        if (dependencySize > dependencyMark) {
+            wave.dependencyEdges.subList(dependencyMark, dependencySize).clear();
+        }
+        int pendingSize = wave.pendingEntries.size();
+        if (pendingSize > pendingMark) {
+            for (int i = pendingMark; i < pendingSize; i++) {
+                PendingEntry entry = wave.pendingEntries.get(i);
                 entry.publishIfReady();
+                BeanNode entryBean = entry.bean();
+                if (entryBean != null) {
+                    wave.clearBeanState(entryBean);
+                }
             }
-            wave.pendingEntries.clear();
+            wave.pendingEntries.subList(pendingMark, pendingSize).clear();
         }
     }
 
-    private static boolean rollbackTo(Wave wave, int pendingMark, int completedMark, int dependencyMark) {
+    private static boolean rollbackTo(Wave wave,
+                                      int pendingMark,
+                                      int completedMark,
+                                      int dependencyMark,
+                                      int inheritedMark) {
+        int inheritedSize = wave.inheritedDocumentBounds.size();
+        if (inheritedSize > inheritedMark) {
+            wave.inheritedDocumentBounds.subList(inheritedMark, inheritedSize).clear();
+        }
         int dependencySize = wave.dependencyEdges.size();
         if (dependencySize > dependencyMark) {
             wave.dependencyEdges.subList(dependencyMark, dependencySize).clear();
         }
         int completedSize = wave.completed.size();
         for (int i = completedMark; i < completedSize; i++) {
-            wave.completed.get(i).rollbackLocalInit();
+            BeanNode bean = wave.completed.get(i);
+            bean.rollbackLocalInit();
+            wave.unresolvedScopeDepths.remove(bean);
         }
         if (completedSize > completedMark) {
             wave.completed.subList(completedMark, completedSize).clear();
         }
         int pendingSize = wave.pendingEntries.size();
         for (int i = pendingMark; i < pendingSize; i++) {
-            wave.pendingEntries.get(i).evict();
+            PendingEntry entry = wave.pendingEntries.get(i);
+            entry.evict();
+            BeanNode entryBean = entry.bean();
+            if (entryBean != null) {
+                wave.clearBeanState(entryBean);
+            }
         }
         if (pendingSize > pendingMark) {
             wave.pendingEntries.subList(pendingMark, pendingSize).clear();
@@ -408,15 +563,52 @@ public final class BeanInitializations {
      */
     public static final class Wave {
         private int scopeDepth;
+        private int currentLowScope = Integer.MAX_VALUE;
         private final ArrayDeque<BeanNode> active = new ArrayDeque<>();
         private final List<BeanNode> completed = new ArrayList<>();
         private final List<DependencyEdge> dependencyEdges = new ArrayList<>();
+        private final List<BeanNode> inheritedDocumentBounds = new ArrayList<>();
         private final List<PendingEntry> pendingEntries = new ArrayList<>();
+        private final IdentityHashMap<BeanNode, Integer> beanScopeDepths = new IdentityHashMap<>();
+        private final IdentityHashMap<BeanNode, Integer> unresolvedScopeDepths = new IdentityHashMap<>();
         @Nullable
         private Wave waitingOn;
         private boolean finished;
 
         private Wave() {
+        }
+
+        private void recordBeanScopeDepth(BeanNode bean, int depth) {
+            beanScopeDepths.put(bean, depth);
+        }
+
+        private void demoteBeanScopeDepth(BeanNode bean, int depth) {
+            Integer existing = beanScopeDepths.get(bean);
+            if (existing == null || depth < existing) {
+                beanScopeDepths.put(bean, depth);
+            }
+        }
+
+        private int beanScopeDepth(BeanNode bean) {
+            Integer depth = beanScopeDepths.get(bean);
+            return depth != null ? depth : 1;
+        }
+
+        private void recordUnresolvedScopeDepth(BeanNode bean, int depth) {
+            Integer existing = unresolvedScopeDepths.get(bean);
+            if (existing == null || depth < existing) {
+                unresolvedScopeDepths.put(bean, depth);
+            }
+        }
+
+        private int unresolvedScopeDepth(BeanNode bean) {
+            Integer depth = unresolvedScopeDepths.get(bean);
+            return depth != null ? depth : beanScopeDepth(bean);
+        }
+
+        private void clearBeanState(BeanNode bean) {
+            beanScopeDepths.remove(bean);
+            unresolvedScopeDepths.remove(bean);
         }
 
         /**
@@ -446,7 +638,7 @@ public final class BeanInitializations {
 
         /**
          * Records that every bean currently initializing beneath {@code source} depends on {@code source}'s
-         * final document-bound state once the wave completes.
+         * final document-bound state once the enclosing cycle completes.
          *
          * @param source A bean still being initialized, reached again through a cycle
          */
@@ -455,6 +647,10 @@ public final class BeanInitializations {
             for (Iterator<BeanNode> iterator = active.descendingIterator(); iterator.hasNext(); ) {
                 BeanNode dependent = iterator.next();
                 if (dependent == source) {
+                    int sourceScope = beanScopeDepth(source);
+                    if (sourceScope < currentLowScope) {
+                        currentLowScope = sourceScope;
+                    }
                     return;
                 }
                 dependencyEdges.add(new DependencyEdge(source, dependent));
@@ -466,7 +662,7 @@ public final class BeanInitializations {
 
         /**
          * Records that every bean currently active on this wave's initialization stack depends on {@code source}'s
-         * final document-bound state once the wave completes.
+         * final document-bound state once the enclosing cycle completes.
          *
          * @param source A bean already locally initialized in this wave
          */
@@ -475,6 +671,10 @@ public final class BeanInitializations {
                 if (dependent != source) {
                     dependencyEdges.add(new DependencyEdge(source, dependent));
                 }
+            }
+            int sourceScope = unresolvedScopeDepth(source);
+            if (sourceScope < currentLowScope) {
+                currentLowScope = sourceScope;
             }
         }
     }
@@ -486,12 +686,14 @@ public final class BeanInitializations {
      */
     public static final class Claim<V extends BeanNode> {
         private final Wave wave;
+        private int ownerScopeDepth;
         @Nullable
         private V bean;
         private boolean released;
 
-        private Claim(Wave wave) {
+        private Claim(Wave wave, int ownerScopeDepth) {
             this.wave = wave;
+            this.ownerScopeDepth = ownerScopeDepth;
         }
     }
 
@@ -541,6 +743,13 @@ public final class BeanInitializations {
         boolean isPublished();
 
         /**
+         * Returns whether this bean has finished local initialization within its owning wave.
+         *
+         * @return {@code true} once local initialization completes
+         */
+        boolean isLocalInitialized();
+
+        /**
          * Returns the wave currently owning this bean, or {@code null} when unowned or published.
          *
          * @return The owning wave, or {@code null}
@@ -582,6 +791,13 @@ public final class BeanInitializations {
     }
 
     private interface PendingEntry {
+        @Nullable
+        BeanNode bean();
+
+        boolean isReadyToPublish();
+
+        void demoteScopeDepth(int scopeDepth);
+
         void publishIfReady();
 
         void evict();
@@ -593,6 +809,25 @@ public final class BeanInitializations {
         K key,
         Claim<V> claim
     ) implements PendingEntry {
+        @Override
+        @Nullable
+        public BeanNode bean() {
+            return claim.bean;
+        }
+
+        @Override
+        public boolean isReadyToPublish() {
+            V bean = claim.bean;
+            return bean != null && bean.isLocalInitialized();
+        }
+
+        @Override
+        public void demoteScopeDepth(int scopeDepth) {
+            if (scopeDepth < claim.ownerScopeDepth) {
+                claim.ownerScopeDepth = scopeDepth;
+            }
+        }
+
         @Override
         public void publishIfReady() {
             inProgressMap.remove(key, claim);
@@ -619,6 +854,15 @@ public final class BeanInitializations {
     }
 
     private record StandalonePendingEntry(BeanNode bean) implements PendingEntry {
+        @Override
+        public boolean isReadyToPublish() {
+            return bean.isLocalInitialized();
+        }
+
+        @Override
+        public void demoteScopeDepth(int scopeDepth) {
+        }
+
         @Override
         public void publishIfReady() {
             bean.setOwnerWave(null);

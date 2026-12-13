@@ -894,6 +894,11 @@ final class SerBean<T> implements BeanInitializations.BeanNode {
     }
 
     @Override
+    public boolean isLocalInitialized() {
+        return localInitialized;
+    }
+
+    @Override
     public BeanInitializations.@Nullable Wave ownerWave() {
         return ownerWave;
     }
@@ -937,6 +942,7 @@ final class SerBean<T> implements BeanInitializations.BeanNode {
     void markDocumentBound(Serializer.EncoderContext encoderContext) {
         if (documentBound) {
             DocumentContextTracker.markDocumentBound(encoderContext);
+            BeanInitializations.instance().recordDocumentBoundActive(this);
         }
     }
 
@@ -961,7 +967,7 @@ final class SerBean<T> implements BeanInitializations.BeanNode {
                     for (Initializer initializer : Objects.requireNonNull(initializers)) {
                         initializer.initialize(encoderContext);
                     }
-                    documentBound = DocumentContextTracker.documentBindings(encoderContext) != bindings;
+                    documentBound = documentBound || DocumentContextTracker.documentBindings(encoderContext) != bindings;
                     localInitialized = true;
                 } finally {
                     initializing = false;

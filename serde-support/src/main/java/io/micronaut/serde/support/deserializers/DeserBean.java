@@ -684,6 +684,11 @@ final class DeserBean<T> implements BeanInitializations.BeanNode {
     }
 
     @Override
+    public boolean isLocalInitialized() {
+        return localInitialized;
+    }
+
+    @Override
     public BeanInitializations.@Nullable Wave ownerWave() {
         return ownerWave;
     }
@@ -717,6 +722,7 @@ final class DeserBean<T> implements BeanInitializations.BeanNode {
     void markDocumentBound(Deserializer.DecoderContext decoderContext) {
         if (documentBound) {
             DocumentContextTracker.markDocumentBound(decoderContext);
+            BeanInitializations.instance().recordDocumentBoundActive(this);
         }
     }
 

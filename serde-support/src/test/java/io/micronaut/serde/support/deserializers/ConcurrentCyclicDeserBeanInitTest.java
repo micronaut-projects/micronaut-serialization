@@ -619,6 +619,140 @@ class ConcurrentCyclicDeserBeanInitTest {
     }
 
     @Test
+    void customSerdeSynchronouslyInitializingIndependentTypeThenWaitingOnWorkerDoesNotDeadlock() throws Exception {
+        try (ApplicationContext context1 = ApplicationContext.run(Map.of(
+            ENABLED_PROPERTY, StringUtils.TRUE,
+            "micronaut.serde.deserialization.disable-generated-deserializer", true
+        ));
+             ApplicationContext context2 = ApplicationContext.run(Map.of(
+                 "micronaut.serde.deserialization.disable-generated-deserializer", true
+             ))) {
+            ObjectMapper mapper1 = context1.getBean(ObjectMapper.class);
+            ObjectMapper mapper2 = context2.getBean(ObjectMapper.class);
+            SyncThenAsyncWorkerSerde workerSerde = context1.getBean(SyncThenAsyncWorkerSerde.class);
+            workerSerde.bindIndependentMapper(mapper2);
+
+            SyncThenAsyncWorkerOuter result = mapper1.readValue("{\"value\":\"from-outer\"}", SyncThenAsyncWorkerOuter.class);
+            assertEquals("from-outer:sync-ok:worker-ok", result.value().value());
+        }
+    }
+
+    @Test
+    void customSerdeSynchronouslyInitializingSelfContainedCycleThenWaitingOnWorkerDoesNotDeadlock() throws Exception {
+        try (ApplicationContext context1 = ApplicationContext.run(Map.of(
+            ENABLED_PROPERTY, StringUtils.TRUE,
+            "micronaut.serde.deserialization.disable-generated-deserializer", true
+        ));
+             ApplicationContext context2 = ApplicationContext.run(Map.of(
+                 "micronaut.serde.deserialization.disable-generated-deserializer", true
+             ))) {
+            ObjectMapper mapper1 = context1.getBean(ObjectMapper.class);
+            ObjectMapper mapper2 = context2.getBean(ObjectMapper.class);
+            NestedCycleWorkerSerde workerSerde = context1.getBean(NestedCycleWorkerSerde.class);
+            workerSerde.bindIndependentMapper(mapper2);
+
+            NestedCycleWorkerOuter result = mapper1.readValue("{\"value\":\"from-outer\"}", NestedCycleWorkerOuter.class);
+            assertEquals("from-outer:sync-cycle:worker-cycle", result.value().value());
+        }
+    }
+
+    @Test
+    void transitiveDependentOnUnpublishedCycleDoesNotPublishEarly() throws Exception {
+        String jsonA = """
+            {"b":[],"c":[],"gate":"a-ok"}""";
+        String jsonC = """
+            {"b":[{"a":[{"b":[],"c":[],"gate":"c-ok"}]}]}""";
+
+        try (ApplicationContext context = ApplicationContext.run(Map.of(
+            ENABLED_PROPERTY, StringUtils.TRUE,
+            "micronaut.serde.deserialization.disable-generated-deserializer", true
+        ))) {
+            ObjectMapper mapper = context.getBean(ObjectMapper.class);
+            GateSerde gate = context.getBean(GateSerde.class);
+
+            ExecutorService executor = Executors.newFixedThreadPool(2);
+            try {
+                Future<TransitiveA> first = executor.submit(() -> mapper.readValue(jsonA, TransitiveA.class));
+                assertTrue(gate.awaitFirstEntered(5, TimeUnit.SECONDS),
+                    "first thread should reach GateSerde after TransitiveB and TransitiveC finish locally");
+
+                CountDownLatch secondStarted = new CountDownLatch(1);
+                AtomicReference<Thread> secondThread = new AtomicReference<>();
+                Future<TransitiveC> second = executor.submit(() -> {
+                    secondThread.set(Thread.currentThread());
+                    secondStarted.countDown();
+                    return mapper.readValue(jsonC, TransitiveC.class);
+                });
+                assertTrue(secondStarted.await(5, TimeUnit.SECONDS));
+
+                awaitBlockedOnInitializationOrDone(second, secondThread);
+                assertFalse(second.isDone(),
+                    "TransitiveC depends transitively on unfinished TransitiveA via TransitiveB and must not publish early");
+
+                gate.releaseFirst();
+
+                TransitiveA firstResult = first.get(5, TimeUnit.SECONDS);
+                TransitiveC secondResult = second.get(5, TimeUnit.SECONDS);
+
+                assertEquals("a-ok", firstResult.gate().value());
+                assertEquals("c-ok", secondResult.b().get(0).a().get(0).gate().value());
+            } finally {
+                gate.releaseFirst();
+                executor.shutdownNow();
+            }
+        }
+    }
+
+    @Test
+    void earlyPublicationPropagatesLateDocumentBindingToEnclosingBeanAcrossSeparateContext() throws Exception {
+        try (ApplicationContext context = ApplicationContext.run(Map.of(
+            ENABLED_PROPERTY, StringUtils.TRUE,
+            "micronaut.serde.deserialization.disable-generated-deserializer", true
+        ))) {
+            SerdeRegistry registry = context.getBean(SerdeRegistry.class);
+            DocumentBoundGateSerde boundGate = context.getBean(DocumentBoundGateSerde.class);
+            boundGate.releaseFirst();
+
+            Deserializer.DecoderContext initCtx = registry.newDecoderContext(null);
+            Argument<SeparateCtxOuter> outerArg = Argument.of(SeparateCtxOuter.class);
+            Deserializer<? extends SeparateCtxOuter> outerDeser = initCtx.findDeserializer(outerArg).createSpecific(initCtx, outerArg);
+            assertNotNull(outerDeser);
+
+            Deserializer.DecoderContext checkCtx = registry.newDecoderContext(null);
+            checkCtx.findDeserializer(outerArg).createSpecific(checkCtx, outerArg);
+            assertTrue(DocumentContextTracker.documentBindings(checkCtx) > 0,
+                "enclosing bean must inherit late document binding from early-published nested cycle across a separate context");
+        }
+    }
+
+    @Test
+    void enclosingBeanRetryAfterEarlyPublishedCyclePreservesDocumentBindingAcrossSeparateContext() throws Exception {
+        try (ApplicationContext context = ApplicationContext.run(Map.of(
+            ENABLED_PROPERTY, StringUtils.TRUE,
+            "micronaut.serde.deserialization.disable-generated-deserializer", true
+        ))) {
+            SerdeRegistry registry = context.getBean(SerdeRegistry.class);
+            DocumentBoundGateSerde boundGate = context.getBean(DocumentBoundGateSerde.class);
+            boundGate.releaseFirst();
+
+            Argument<SeparateCtxRetryOuter> outerArg = Argument.of(SeparateCtxRetryOuter.class);
+            Deserializer.DecoderContext firstAttemptCtx = registry.newDecoderContext(null);
+            assertThrows(SerdeException.class,
+                () -> firstAttemptCtx.findDeserializer(outerArg).createSpecific(firstAttemptCtx, outerArg));
+
+            Deserializer.DecoderContext retryCtx = registry.newDecoderContext(null);
+            Deserializer<? extends SeparateCtxRetryOuter> outerDeser =
+                retryCtx.findDeserializer(outerArg).createSpecific(retryCtx, outerArg);
+            assertNotNull(outerDeser);
+
+            Deserializer.DecoderContext checkCtx = registry.newDecoderContext(null);
+            checkCtx.findDeserializer(outerArg).createSpecific(checkCtx, outerArg);
+            assertTrue(DocumentContextTracker.documentBindings(checkCtx) > 0,
+                "retried enclosing bean must preserve document binding when reusing an early-published cycle across a separate context");
+        }
+    }
+
+    @Test
     void nestedRollbackWakesWorkerWaitingOnEvictedClaim() throws Exception {
         try (ApplicationContext context = ApplicationContext.run(Map.of(
             ENABLED_PROPERTY, StringUtils.TRUE,
@@ -1876,6 +2010,174 @@ class ConcurrentCyclicDeserBeanInitTest {
 
         @Override
         public AsyncWorkerValue deserialize(Decoder decoder, DecoderContext context, Argument<? super AsyncWorkerValue> type) throws IOException {
+            throw new SerdeException("Specific deserializer expected");
+        }
+    }
+
+    public record SyncThenAsyncWorkerValue(String value) {
+    }
+
+    @Serdeable
+    public record SyncThenAsyncWorkerOuter(
+        @Serdeable.Deserializable(using = SyncThenAsyncWorkerSerde.class) SyncThenAsyncWorkerValue value
+    ) {
+    }
+
+    @Singleton
+    @Requires(property = ENABLED_PROPERTY, value = StringUtils.TRUE)
+    static final class SyncThenAsyncWorkerSerde implements Deserializer<SyncThenAsyncWorkerValue> {
+        private volatile ObjectMapper independentMapper;
+
+        void bindIndependentMapper(ObjectMapper independentMapper) {
+            this.independentMapper = independentMapper;
+        }
+
+        @Override
+        public Deserializer<SyncThenAsyncWorkerValue> createSpecific(DecoderContext context, Argument<? super SyncThenAsyncWorkerValue> type) throws SerdeException {
+            ExecutorService worker = Executors.newSingleThreadExecutor();
+            try {
+                SimpleBox syncResult = independentMapper.readValue("{\"value\":\"sync-ok\"}", SimpleBox.class);
+                SimpleBox workerResult = worker.submit(
+                    () -> independentMapper.readValue("{\"value\":\"worker-ok\"}", SimpleBox.class)
+                ).get(2, TimeUnit.SECONDS);
+                String suffix = syncResult.value() + ":" + workerResult.value();
+                return (decoder, c, t) -> new SyncThenAsyncWorkerValue(decoder.decodeString() + ":" + suffix);
+            } catch (Exception e) {
+                throw new SerdeException("Synchronous-then-worker independent lookup failed or deadlocked", e);
+            } finally {
+                worker.shutdownNow();
+            }
+        }
+
+        @Override
+        public SyncThenAsyncWorkerValue deserialize(Decoder decoder, DecoderContext context, Argument<? super SyncThenAsyncWorkerValue> type) throws IOException {
+            throw new SerdeException("Specific deserializer expected");
+        }
+    }
+
+    @Serdeable
+    public record SelfContainedCycleM(String label, List<SelfContainedCycleN> children) {
+    }
+
+    @Serdeable
+    public record SelfContainedCycleN(List<SelfContainedCycleM> parents) {
+    }
+
+    @Serdeable
+    public record TransitiveA(
+        List<TransitiveB> b,
+        List<TransitiveC> c,
+        @Serdeable.Deserializable(using = GateSerde.class) GateValue gate
+    ) {
+    }
+
+    @Serdeable
+    public record TransitiveB(List<TransitiveA> a) {
+    }
+
+    @Serdeable
+    public record TransitiveC(List<TransitiveB> b) {
+    }
+
+    public record SeparateCtxVal(String value) {
+    }
+
+    @Serdeable
+    public record SeparateCtxOuter(
+        @Serdeable.Deserializable(using = SeparateCtxOuterSerde.class) SeparateCtxVal val
+    ) {
+    }
+
+    @Serdeable
+    public record SeparateCtxRetryOuter(
+        @Serdeable.Deserializable(using = SeparateCtxOuterSerde.class) SeparateCtxVal val,
+        @Serdeable.Deserializable(using = RollbackEdgeFlakySerde.class) RollbackEdgeFlakyVal flaky
+    ) {
+    }
+
+    @Serdeable
+    public record LateBoundCycleA(
+        List<LateBoundCycleB> b,
+        List<LateBoundCycleC> c,
+        @Serdeable.Deserializable(using = DocumentBoundGateSerde.class) BoundToken bound
+    ) {
+    }
+
+    @Serdeable
+    public record LateBoundCycleB(List<LateBoundCycleA> a) {
+    }
+
+    @Serdeable
+    public record LateBoundCycleC(List<LateBoundCycleB> b) {
+    }
+
+    @Internal
+    @Singleton
+    @Requires(property = ENABLED_PROPERTY, value = StringUtils.TRUE)
+    static final class SeparateCtxOuterSerde implements Deserializer<SeparateCtxVal> {
+        private final SerdeRegistry registry;
+
+        SeparateCtxOuterSerde(SerdeRegistry registry) {
+            this.registry = registry;
+        }
+
+        @Override
+        public Deserializer<SeparateCtxVal> createSpecific(DecoderContext context, Argument<? super SeparateCtxVal> type) throws SerdeException {
+            DecoderContext separateContext = registry.newDecoderContext(null);
+            Argument<LateBoundCycleA> cycleArg = Argument.of(LateBoundCycleA.class);
+            separateContext.findDeserializer(cycleArg).createSpecific(separateContext, cycleArg);
+            return this;
+        }
+
+        @Override
+        public SeparateCtxVal deserialize(Decoder decoder, DecoderContext context, Argument<? super SeparateCtxVal> type) throws IOException {
+            return new SeparateCtxVal(decoder.decodeString());
+        }
+    }
+
+    public record NestedCycleWorkerValue(String value) {
+    }
+
+    @Serdeable
+    public record NestedCycleWorkerOuter(
+        @Serdeable.Deserializable(using = NestedCycleWorkerSerde.class) NestedCycleWorkerValue value
+    ) {
+    }
+
+    @Singleton
+    @Requires(property = ENABLED_PROPERTY, value = StringUtils.TRUE)
+    static final class NestedCycleWorkerSerde implements Deserializer<NestedCycleWorkerValue> {
+        private volatile ObjectMapper independentMapper;
+
+        void bindIndependentMapper(ObjectMapper independentMapper) {
+            this.independentMapper = independentMapper;
+        }
+
+        @Override
+        public Deserializer<NestedCycleWorkerValue> createSpecific(DecoderContext context, Argument<? super NestedCycleWorkerValue> type) throws SerdeException {
+            ExecutorService worker = Executors.newSingleThreadExecutor();
+            try {
+                SelfContainedCycleM syncResult = independentMapper.readValue(
+                    "{\"label\":\"sync-cycle\",\"children\":[{\"parents\":[]}]}",
+                    SelfContainedCycleM.class
+                );
+                SelfContainedCycleN workerResult = worker.submit(
+                    () -> independentMapper.readValue(
+                        "{\"parents\":[{\"label\":\"worker-cycle\",\"children\":[]}]}",
+                        SelfContainedCycleN.class
+                    )
+                ).get(2, TimeUnit.SECONDS);
+                String suffix = syncResult.label() + ":" + workerResult.parents().get(0).label();
+                return (decoder, c, t) -> new NestedCycleWorkerValue(decoder.decodeString() + ":" + suffix);
+            } catch (Exception e) {
+                throw new SerdeException("Self-contained nested cycle lookup failed or deadlocked", e);
+            } finally {
+                worker.shutdownNow();
+            }
+        }
+
+        @Override
+        public NestedCycleWorkerValue deserialize(Decoder decoder, DecoderContext context, Argument<? super NestedCycleWorkerValue> type) throws IOException {
             throw new SerdeException("Specific deserializer expected");
         }
     }
