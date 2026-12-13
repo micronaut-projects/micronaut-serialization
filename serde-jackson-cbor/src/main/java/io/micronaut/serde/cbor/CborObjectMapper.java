@@ -39,6 +39,7 @@ import io.micronaut.serde.config.SerializationConfiguration;
 import io.micronaut.serde.jackson.JacksonDecoder;
 import io.micronaut.serde.jackson.JacksonEncoder;
 import io.micronaut.serde.support.util.BufferingJsonNodeProcessor;
+import io.micronaut.serde.support.util.BeanInitializations;
 import io.micronaut.serde.support.util.JsonNodeDecoder;
 import io.micronaut.serde.support.util.JsonNodeEncoder;
 import io.micronaut.serde.support.util.JsonViewUtil;
@@ -177,6 +178,19 @@ public final class CborObjectMapper implements ObjectMapper {
 
     @Override
     public JsonMapper createSpecific(Argument<?> type) {
+        @Nullable Class<?> viewClass = JsonViewUtil.extractView(serdeConfiguration, type, view);
+        if (BeanInitializations.isActive()) {
+            return new CborObjectMapper(
+                registry,
+                serdeConfiguration,
+                cborConfiguration,
+                cborFactory,
+                viewClass,
+                type,
+                null,
+                null
+            );
+        }
         CborObjectMapper mapper;
         try {
             mapper = new CborObjectMapper(
@@ -193,7 +207,6 @@ public final class CborObjectMapper implements ObjectMapper {
             // In a case of unknown type return this non-specific mapper
             mapper = this;
         }
-        @Nullable Class<?> viewClass = JsonViewUtil.extractView(serdeConfiguration, type, view);
         if (viewClass != view) {
             return new CborObjectMapper(
                 registry,
@@ -297,7 +310,9 @@ public final class CborObjectMapper implements ObjectMapper {
         try (var context = registry.newEncoderContext(JsonViewUtil.extractView(serdeConfiguration, argument, view))) {
             Serializer<? super T> serializer;
             if (isSpecificType(argument)) {
-                serializer = (Serializer<? super T>) Objects.requireNonNull(specificSerializer);
+                serializer = specificSerializer != null
+                    ? (Serializer<? super T>) specificSerializer
+                    : (Serializer<? super T>) serdeCache.findSerializer(context, Objects.requireNonNull(specificType));
             } else {
                 serializer = serdeCache.findSerializer(context, argument);
             }
@@ -312,7 +327,9 @@ public final class CborObjectMapper implements ObjectMapper {
         try (var context = registry.newDecoderContext(JsonViewUtil.extractView(serdeConfiguration, type, view))) {
             Deserializer deserializer;
             if (isSpecificType(type)) {
-                deserializer = Objects.requireNonNull(specificDeserializer);
+                deserializer = specificDeserializer != null
+                    ? specificDeserializer
+                    : serdeCache.findDeserializer(context, Objects.requireNonNull(specificType));
             } else {
                 deserializer = serdeCache.findDeserializer(context, type);
             }
@@ -327,7 +344,10 @@ public final class CborObjectMapper implements ObjectMapper {
         try (var context = registry.newDecoderContext(JsonViewUtil.extractView(serdeConfiguration, type, view))) {
             Deserializer deserializer;
             if (isSpecificType(type)) {
-                deserializer = Objects.requireNonNull(specificDeserializer);
+                Argument<?> resolvedType = Objects.requireNonNull(specificType);
+                deserializer = specificDeserializer != null
+                    ? specificDeserializer
+                    : context.findDeserializer(resolvedType).createSpecific(context, (Argument) resolvedType);
             } else {
                 deserializer = context.findDeserializer(type).createSpecific(context, type);
             }
@@ -365,7 +385,10 @@ public final class CborObjectMapper implements ObjectMapper {
         try (var context = registry.newEncoderContext(JsonViewUtil.extractView(serdeConfiguration, type, view))) {
             Serializer<? super T> serializer;
             if (isSpecificType(type)) {
-                serializer = (Serializer<? super T>) Objects.requireNonNull(specificSerializer);
+                Argument<?> resolvedType = Objects.requireNonNull(specificType);
+                serializer = specificSerializer != null
+                    ? (Serializer<? super T>) specificSerializer
+                    : (Serializer<? super T>) context.findSerializer(resolvedType).createSpecific(context, (Argument) resolvedType);
             } else {
                 serializer = context.findSerializer(type).createSpecific(context, type);
             }
@@ -561,15 +584,16 @@ public final class CborObjectMapper implements ObjectMapper {
     private <T> void updateValue(Decoder decoder, T value, Argument<T> type) throws IOException {
         // A context lives for one document: managed references and object identities do not leak between documents
         try (var context = registry.newDecoderContext(JsonViewUtil.extractView(serdeConfiguration, type, view))) {
+            Argument<?> effectiveType = isSpecificType(type) ? Objects.requireNonNull(specificType) : type;
             Deserializer deserializer;
-            if (isSpecificType(type)) {
-                deserializer = Objects.requireNonNull(specificDeserializer);
+            if (isSpecificType(type) && specificDeserializer != null) {
+                deserializer = specificDeserializer;
             } else {
-                deserializer = context.findDeserializer(type).createSpecific(context, type);
+                deserializer = context.findDeserializer(effectiveType).createSpecific(context, (Argument) effectiveType);
             }
             if (!(deserializer instanceof UpdatingDeserializer)) {
                 deserializer = context.findDeserializer(Argument.OBJECT_ARGUMENT)
-                    .createSpecific(context, (Argument) type);
+                    .createSpecific(context, (Argument) effectiveType);
             }
             if (!(deserializer instanceof UpdatingDeserializer updatingDeserializer)) {
                 throw new UnsupportedOperationException("Updating existing value of type [" + type + "] is not supported");
@@ -579,6 +603,6 @@ public final class CborObjectMapper implements ObjectMapper {
     }
 
     private boolean isSpecificType(Argument<?> type) {
-        return type == specificType || type.equalsType(specificType);
+        return specificType != null && (type == specificType || type.equalsType(specificType));
     }
 }

@@ -709,6 +709,20 @@ final class DeserBean<T> extends BeanInitializations.Bean {
     }
 
     private void initializeInternal(Deserializer.DecoderContext decoderContext) throws SerdeException {
+        if (creatorUnwrapped != null) {
+            for (DerProperty<T, Object> unwrappedProperty : creatorUnwrapped) {
+                if (unwrappedProperty.unwrapped != null) {
+                    initializeChild(unwrappedProperty.unwrapped, decoderContext);
+                }
+            }
+        }
+        if (unwrappedProperties != null) {
+            for (DerProperty<T, Object> unwrappedProperty : unwrappedProperties) {
+                if (unwrappedProperty.unwrapped != null) {
+                    initializeChild(unwrappedProperty.unwrapped, decoderContext);
+                }
+            }
+        }
         if (injectProperties != null) {
             for (DerProperty<T, Object> property : injectProperties.getProperties()) {
                 initProperty(property, decoderContext);
@@ -727,18 +741,12 @@ final class DeserBean<T> extends BeanInitializations.Bean {
         }
         if (unwrappedProperties != null) {
             for (DerProperty<T, Object> unwrappedProperty : unwrappedProperties) {
-                if (unwrappedProperty.unwrapped != null) {
-                    initializeChild(unwrappedProperty.unwrapped, decoderContext);
-                }
                 initProperty(unwrappedProperty, decoderContext);
                 initUnwrappedMap(unwrappedProperty, decoderContext);
             }
         }
         if (creatorUnwrapped != null) {
             for (DerProperty<T, Object> unwrappedProperty : creatorUnwrapped) {
-                if (unwrappedProperty.unwrapped != null) {
-                    initializeChild(unwrappedProperty.unwrapped, decoderContext);
-                }
                 initUnwrappedMap(unwrappedProperty, decoderContext);
             }
         }
@@ -757,6 +765,12 @@ final class DeserBean<T> extends BeanInitializations.Bean {
             if (subtypeBean != null && subtypeBean != this) {
                 initializeChild(subtypeBean, decoderContext);
             }
+        }
+    }
+
+    void ensureChildInitialized(DeserBean<?> child, Deserializer.DecoderContext decoderContext) throws SerdeException {
+        if (!child.isInitialized() && child != this) {
+            initializeChild(child, documentContext(decoderContext));
         }
     }
 

@@ -10,6 +10,8 @@ import io.micronaut.context.annotation.Requires;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.beans.BeanIntrospection;
 import io.micronaut.core.type.Argument;
+import io.micronaut.inject.annotation.MutableAnnotationMetadata;
+import io.micronaut.json.JsonMapper;
 import io.micronaut.json.tree.JsonNode;
 import io.micronaut.serde.Decoder;
 import io.micronaut.serde.Deserializer;
@@ -23,6 +25,7 @@ import io.micronaut.serde.annotation.Serdeable;
 import io.micronaut.serde.annotation.SerdeableGenerated;
 import io.micronaut.serde.config.DeserializationConfiguration;
 import io.micronaut.serde.config.SerdeConfiguration;
+import io.micronaut.serde.config.annotation.SerdeConfig;
 import io.micronaut.serde.exceptions.SerdeException;
 import io.micronaut.serde.support.util.DecoderValueKind;
 import io.micronaut.serde.support.util.JsonNodeDecoder;
@@ -411,6 +414,7 @@ class ConcurrentCyclicDeserBeanInitTest {
         FlakyState.DESER_FAIL.set(true);
         FlakyState.SER_FAIL.set(true);
         FlakyState.CAUGHT_LEAF_ATTEMPTS.set(0);
+        FlakyState.CAUGHT_HELPER_ATTEMPTS.set(0);
         FlakyState.CAUGHT_LEAF_FAIL_ONCE.set(true);
         FlakyState.CAUGHT_TRIGGER_ONCE.set(true);
         try (ApplicationContext ctx = runContext(spec)) {
@@ -433,16 +437,102 @@ class ConcurrentCyclicDeserBeanInitTest {
 
             // 3. Caught nested failure on a pre-created polymorphic subtype rolls back cleanly, then parent retries it.
             CaughtPolySuper caughtResult = mapper.readValue(
-                "{\"type\":\"leaf\",\"value\":\"ok\"}",
+                "{\"type\":\"leaf\",\"helper\":{\"note\":\"h\"},\"value\":\"ok\"}",
                 CaughtPolySuper.class
             );
             assertEquals("ok", assertInstanceOf(CaughtPolyLeaf.class, caughtResult).value().value());
+            assertEquals("h", assertInstanceOf(CaughtPolyLeaf.class, caughtResult).helper().note().value());
             assertEquals(2, FlakyState.CAUGHT_LEAF_ATTEMPTS.get(),
                 "CaughtPolyLeaf should fail once inside try/catch and succeed once when parent initializes subtypes");
-            // Subsequent direct lookup reuses the published CaughtPolyLeaf without a third initialization.
-            CaughtPolyLeaf directLeaf = mapper.readValue("{\"type\":\"leaf\",\"value\":\"direct\"}", CaughtPolyLeaf.class);
+            assertEquals(2, FlakyState.CAUGHT_HELPER_ATTEMPTS.get(),
+                "CaughtLeafHelper should be initialized once in the rolled-back attempt and once on retry");
+            // Subsequent direct lookups reuse both published beans without re-initializing either.
+            CaughtPolyLeaf directLeaf = mapper.readValue(
+                "{\"type\":\"leaf\",\"helper\":{\"note\":\"h2\"},\"value\":\"direct\"}",
+                CaughtPolyLeaf.class
+            );
             assertEquals("direct", directLeaf.value().value());
             assertEquals(2, FlakyState.CAUGHT_LEAF_ATTEMPTS.get());
+            CaughtLeafHelper directHelper = mapper.readValue("{\"note\":\"direct-helper\"}", CaughtLeafHelper.class);
+            assertEquals("direct-helper", directHelper.note().value());
+            assertEquals(2, FlakyState.CAUGHT_HELPER_ATTEMPTS.get(),
+                "CaughtLeafHelper must be evicted from pendingIndex on rollback so the retry re-adds and publishes it");
+        }
+    }
+
+    @Test
+    void reentrantBaseReadDuringBasePropertyInitDecodesNonEmptyConcreteSubtype() throws Exception {
+        String spec = "reentrantBaseSubtypeRead";
+        try (ApplicationContext ctx = runContext(spec)) {
+            ObjectMapper mapper = ctx.getBean(ObjectMapper.class);
+            ReentrantBaseState.MAPPER.set(mapper);
+            ReentrantBaseState.TRIGGER_ONCE.set(true);
+            ReentrantBaseState.NESTED_LABEL.set(null);
+            try {
+                ReentrantBase outer = mapper.readValue(
+                    "{\"type\":\"leaf\",\"label\":\"outer-value\"}",
+                    ReentrantBase.class
+                );
+                assertEquals("outer-value", assertInstanceOf(ReentrantLeaf.class, outer).label());
+                assertEquals("nested-value", ReentrantBaseState.NESTED_LABEL.get());
+            } finally {
+                ReentrantBaseState.MAPPER.set(null);
+            }
+        }
+    }
+
+    @Test
+    void specializedJacksonMapperCreatedDuringFailingWaveSurvivesRollbackAndRetry() throws Exception {
+        String spec = "specificMapperWave";
+        try (ApplicationContext ctx = runContext(spec)) {
+            ObjectMapper mapper = ctx.getBean(ObjectMapper.class);
+            SpecificMapperWaveState.MAPPER.set(mapper);
+            SpecificMapperWaveState.SAVED_DESER_MAPPER.set(null);
+            SpecificMapperWaveState.SAVED_SER_MAPPER.set(null);
+            SpecificMapperWaveState.FAIL_DESER_ONCE.set(true);
+            SpecificMapperWaveState.FAIL_SER_ONCE.set(true);
+            try {
+                // Deserialization: createSpecific during a failing wave must not retain the rolled-back SpecJsonA.
+                assertThrows(SerdeException.class, () ->
+                    mapper.readValue("{\"trigger\":\"t\",\"tail\":\"x\"}", SpecJsonA.class));
+                JsonMapper savedDeserMapper = SpecificMapperWaveState.SAVED_DESER_MAPPER.get();
+                assertNotNull(savedDeserMapper);
+
+                // Retry succeeds and publishes SpecJsonA.
+                SpecJsonA recovered = mapper.readValue("{\"trigger\":\"t\",\"tail\":\"ok\"}", SpecJsonA.class);
+                assertEquals("ok", recovered.tail());
+
+                // Reusing the specialized mapper returned during the failed wave must decode a non-empty cyclic SpecJsonB.
+                SpecJsonB decodedB = savedDeserMapper.readValue(
+                    "{\"items\":[{\"trigger\":\"t2\",\"tail\":\"from-specific\"}],\"secret\":\"ignored\"}",
+                    SpecJsonB.class
+                );
+                assertEquals(1, decodedB.items().size());
+                assertEquals("from-specific", decodedB.items().get(0).tail());
+                assertNull(decodedB.secret(), "Annotated Argument metadata on createSpecific must be preserved across deferral");
+
+                // Serialization: createSpecific during a failing wave must not retain the rolled-back SpecJsonA serializer.
+                SpecJsonA sampleA = new SpecJsonA(new SpecJsonTrigger("s"), "done");
+                assertThrows(SerdeException.class, () -> mapper.writeValueAsString(sampleA));
+                JsonMapper savedSerMapper = SpecificMapperWaveState.SAVED_SER_MAPPER.get();
+                assertNotNull(savedSerMapper);
+
+                // Retry succeeds and publishes SpecJsonA serializer.
+                assertTrue(mapper.writeValueAsString(sampleA).contains("\"done\""));
+
+                // Untyped write through the specialized mapper must both encode the cyclic SpecJsonA and honor the annotated Argument.
+                String encodedB = savedSerMapper.writeValueAsString(
+                    new SpecJsonB(List.of(new SpecJsonA(new SpecJsonTrigger("s2"), "ser-specific")), "omit-me")
+                );
+                assertTrue(encodedB.contains("\"ser-specific\""), encodedB);
+                assertFalse(encodedB.contains("omit-me"), "Annotated Argument metadata on createSpecific must apply to untyped writes: " + encodedB);
+            } finally {
+                SpecificMapperWaveState.MAPPER.set(null);
+                SpecificMapperWaveState.SAVED_DESER_MAPPER.set(null);
+                SpecificMapperWaveState.SAVED_SER_MAPPER.set(null);
+                SpecificMapperWaveState.FAIL_DESER_ONCE.set(false);
+                SpecificMapperWaveState.FAIL_SER_ONCE.set(false);
+            }
         }
     }
 
@@ -1339,6 +1429,7 @@ class ConcurrentCyclicDeserBeanInitTest {
         static final AtomicBoolean CAUGHT_LEAF_FAIL_ONCE = new AtomicBoolean();
         static final AtomicBoolean CAUGHT_TRIGGER_ONCE = new AtomicBoolean();
         static final AtomicInteger CAUGHT_LEAF_ATTEMPTS = new AtomicInteger();
+        static final AtomicInteger CAUGHT_HELPER_ATTEMPTS = new AtomicInteger();
     }
 
     record FlakyDeserValue(String value) {
@@ -1427,13 +1518,43 @@ class ConcurrentCyclicDeserBeanInitTest {
         }
     }
 
+    record CaughtHelperValue(String value) {
+    }
+
+    @Serdeable
+    @SerdeableGenerated(skip = true)
+    record CaughtLeafHelper(CaughtHelperValue note) {
+    }
+
+    @Singleton
+    @Internal
+    @Requires(property = SPEC_NAME, value = "rollbackAndRetry")
+    static class CaughtHelperValueSerde implements Deserializer<CaughtHelperValue> {
+        @Override
+        public Deserializer<CaughtHelperValue> createSpecific(DecoderContext context, Argument<? super CaughtHelperValue> type) {
+            FlakyState.CAUGHT_HELPER_ATTEMPTS.incrementAndGet();
+            return this;
+        }
+
+        @Override
+        public CaughtHelperValue deserialize(Decoder decoder, DecoderContext context, Argument<? super CaughtHelperValue> type) throws IOException {
+            return new CaughtHelperValue(decoder.decodeString());
+        }
+    }
+
     @Serdeable
     @SerdeableGenerated(skip = true)
     static final class CaughtPolyLeaf extends CaughtPolySuper {
+        private final CaughtLeafHelper helper;
         private final CaughtLeafValue value;
 
-        CaughtPolyLeaf(CaughtLeafValue value) {
+        CaughtPolyLeaf(CaughtLeafHelper helper, CaughtLeafValue value) {
+            this.helper = helper;
             this.value = value;
+        }
+
+        public CaughtLeafHelper helper() {
+            return helper;
         }
 
         public CaughtLeafValue value() {
@@ -1637,6 +1758,153 @@ class ConcurrentCyclicDeserBeanInitTest {
         @Override
         public RetryTrigger deserialize(Decoder decoder, DecoderContext context, Argument<? super RetryTrigger> type) throws IOException {
             return new RetryTrigger(decoder.decodeString());
+        }
+    }
+
+    // --- Reentrant Base read from Base property createSpecific ---
+
+    static final class ReentrantBaseState {
+        static final AtomicReference<@Nullable ObjectMapper> MAPPER = new AtomicReference<>();
+        static final AtomicBoolean TRIGGER_ONCE = new AtomicBoolean();
+        static final AtomicReference<@Nullable String> NESTED_LABEL = new AtomicReference<>();
+    }
+
+    record ReentrantBaseTrigger(String value) {
+    }
+
+    @Serdeable
+    @SerdeableGenerated(skip = true)
+    @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
+    @JsonSubTypes({
+        @JsonSubTypes.Type(value = ReentrantLeaf.class, name = "leaf")
+    })
+    abstract static class ReentrantBase {
+        private @Nullable ReentrantBaseTrigger trigger;
+
+        public @Nullable ReentrantBaseTrigger getTrigger() {
+            return trigger;
+        }
+
+        public void setTrigger(@Nullable ReentrantBaseTrigger trigger) {
+            this.trigger = trigger;
+        }
+    }
+
+    @Serdeable
+    @SerdeableGenerated(skip = true)
+    static final class ReentrantLeaf extends ReentrantBase {
+        private final String label;
+
+        ReentrantLeaf(String label) {
+            this.label = label;
+        }
+
+        public String label() {
+            return label;
+        }
+    }
+
+    @Singleton
+    @Internal
+    @Requires(property = SPEC_NAME, value = "reentrantBaseSubtypeRead")
+    static class ReentrantBaseTriggerSerde implements Deserializer<ReentrantBaseTrigger> {
+        @Override
+        public Deserializer<ReentrantBaseTrigger> createSpecific(DecoderContext context, Argument<? super ReentrantBaseTrigger> type) throws SerdeException {
+            ObjectMapper mapper = ReentrantBaseState.MAPPER.get();
+            if (mapper != null && ReentrantBaseState.TRIGGER_ONCE.compareAndSet(true, false)) {
+                try {
+                    ReentrantBase nested = mapper.readValue("{\"type\":\"leaf\",\"label\":\"nested-value\"}", ReentrantBase.class);
+                    ReentrantBaseState.NESTED_LABEL.set(((ReentrantLeaf) nested).label());
+                } catch (IOException e) {
+                    throw new SerdeException("Reentrant Base read failed", e);
+                }
+            }
+            return this;
+        }
+
+        @Override
+        public ReentrantBaseTrigger deserialize(Decoder decoder, DecoderContext context, Argument<? super ReentrantBaseTrigger> type) throws IOException {
+            return new ReentrantBaseTrigger(decoder.decodeString());
+        }
+    }
+
+    // --- Specialized JacksonJsonMapper created during a failing wave ---
+
+    static final class SpecificMapperWaveState {
+        static final AtomicReference<@Nullable ObjectMapper> MAPPER = new AtomicReference<>();
+        static final AtomicReference<@Nullable JsonMapper> SAVED_DESER_MAPPER = new AtomicReference<>();
+        static final AtomicReference<@Nullable JsonMapper> SAVED_SER_MAPPER = new AtomicReference<>();
+        static final AtomicBoolean FAIL_DESER_ONCE = new AtomicBoolean();
+        static final AtomicBoolean FAIL_SER_ONCE = new AtomicBoolean();
+    }
+
+    record SpecJsonTrigger(String value) {
+    }
+
+    @Serdeable
+    @SerdeableGenerated(skip = true)
+    record SpecJsonA(SpecJsonTrigger trigger, String tail) {
+    }
+
+    @Serdeable
+    @SerdeableGenerated(skip = true)
+    record SpecJsonB(List<SpecJsonA> items, @Nullable String secret) {
+    }
+
+    private static Argument<SpecJsonB> annotatedSpecJsonBArgument() {
+        MutableAnnotationMetadata metadata = new MutableAnnotationMetadata();
+        metadata.addAnnotation(SerdeConfig.SerIgnored.class.getName(), Map.of("value", new String[] {"secret"}));
+        return Argument.of(SpecJsonB.class, "specJsonB", metadata);
+    }
+
+    @Singleton
+    @Internal
+    @Requires(property = SPEC_NAME, value = "specificMapperWave")
+    static class SpecJsonTriggerSerde implements Deserializer<SpecJsonTrigger>, Serializer<SpecJsonTrigger> {
+        @Override
+        public Deserializer<SpecJsonTrigger> createSpecific(DecoderContext context, Argument<? super SpecJsonTrigger> type) throws SerdeException {
+            ObjectMapper mapper = SpecificMapperWaveState.MAPPER.get();
+            if (mapper != null && SpecificMapperWaveState.SAVED_DESER_MAPPER.get() == null) {
+                JsonMapper specific = mapper.createSpecific(annotatedSpecJsonBArgument());
+                SpecificMapperWaveState.SAVED_DESER_MAPPER.set(specific);
+                try {
+                    specific.readValue("{\"items\":[]}", SpecJsonB.class);
+                } catch (IOException e) {
+                    throw new SerdeException("In-wave read through specific mapper failed", e);
+                }
+                if (SpecificMapperWaveState.FAIL_DESER_ONCE.compareAndSet(true, false)) {
+                    throw new SerdeException("Simulated failure after Jackson createSpecific during deser wave");
+                }
+            }
+            return this;
+        }
+
+        @Override
+        public Serializer<SpecJsonTrigger> createSpecific(EncoderContext context, Argument<? extends SpecJsonTrigger> type) throws SerdeException {
+            ObjectMapper mapper = SpecificMapperWaveState.MAPPER.get();
+            if (mapper != null && SpecificMapperWaveState.SAVED_SER_MAPPER.get() == null) {
+                JsonMapper specific = mapper.createSpecific(annotatedSpecJsonBArgument());
+                SpecificMapperWaveState.SAVED_SER_MAPPER.set(specific);
+                try {
+                    specific.writeValueAsString(new SpecJsonB(List.of(), null));
+                } catch (IOException e) {
+                    throw new SerdeException("In-wave write through specific mapper failed", e);
+                }
+                if (SpecificMapperWaveState.FAIL_SER_ONCE.compareAndSet(true, false)) {
+                    throw new SerdeException("Simulated failure after Jackson createSpecific during ser wave");
+                }
+            }
+            return this;
+        }
+
+        @Override
+        public SpecJsonTrigger deserialize(Decoder decoder, DecoderContext context, Argument<? super SpecJsonTrigger> type) throws IOException {
+            return new SpecJsonTrigger(decoder.decodeString());
+        }
+
+        @Override
+        public void serialize(Encoder encoder, EncoderContext context, Argument<? extends SpecJsonTrigger> type, SpecJsonTrigger value) throws IOException {
+            encoder.encodeString(value.value());
         }
     }
 }

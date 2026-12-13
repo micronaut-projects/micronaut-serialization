@@ -21,7 +21,9 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ConcurrentMap;
 
 /**
@@ -41,6 +43,7 @@ public final class BeanInitializations {
     private static final ThreadLocal<@Nullable BeanInitializations> CURRENT = new ThreadLocal<>();
 
     private final List<Pending<?, ?>> pending = new ArrayList<>();
+    private final Map<PendingKey, Bean> pendingIndex = new HashMap<>();
     private final ArrayDeque<Bean> initializing = new ArrayDeque<>();
     private final List<Bean> ready = new ArrayList<>();
     private final List<UseEdge> uses = new ArrayList<>();
@@ -86,16 +89,18 @@ public final class BeanInitializations {
         int pendingMark = wave.pending.size();
         int readyMark = wave.ready.size();
         int usesMark = wave.uses.size();
-        int hash = key.hashCode();
+        PendingKey pendingKey = new PendingKey(published, key);
         wave.depth++;
         boolean completed = false;
         boolean publishedWave = false;
         B bean;
         try {
-            bean = wave.findPending(published, key, hash);
+            @SuppressWarnings("unchecked")
+            B pendingBean = (B) wave.pendingIndex.get(pendingKey);
+            bean = pendingBean;
             if (bean == null) {
                 bean = creator.create();
-                wave.pending.add(new Pending<>(published, key, hash, bean));
+                wave.addPending(pendingKey, published, key, bean);
             }
             if (init != null) {
                 wave.initializeBean(bean, init);
@@ -163,15 +168,9 @@ public final class BeanInitializations {
         }
     }
 
-    @SuppressWarnings({"unchecked", "ReferenceEquality"})
-    private <K, B extends Bean> @Nullable B findPending(ConcurrentMap<K, B> published, K key, int hash) {
-        for (int i = 0; i < pending.size(); i++) {
-            Pending<?, ?> entry = pending.get(i);
-            if (entry.hash == hash && entry.published == published && entry.key.equals(key)) {
-                return (B) entry.bean;
-            }
-        }
-        return null;
+    private <K, B extends Bean> void addPending(PendingKey pendingKey, ConcurrentMap<K, B> published, K key, B bean) {
+        pending.add(new Pending<>(pendingKey, published, key, bean));
+        pendingIndex.put(pendingKey, bean);
     }
 
     @SuppressWarnings("ReferenceEquality")
@@ -227,6 +226,9 @@ public final class BeanInitializations {
             bean.onRollback();
         }
         ready.subList(readyMark, ready.size()).clear();
+        for (int i = pendingMark; i < pending.size(); i++) {
+            pendingIndex.remove(pending.get(i).indexKey);
+        }
         pending.subList(pendingMark, pending.size()).clear();
         uses.subList(usesMark, uses.size()).clear();
     }
@@ -345,7 +347,36 @@ public final class BeanInitializations {
         void initialize(B bean) throws SerdeException;
     }
 
-    private record Pending<K, B extends Bean>(ConcurrentMap<K, B> published, K key, int hash, B bean) {
+    private static final class PendingKey {
+        private final ConcurrentMap<?, ?> published;
+        private final Object key;
+        private final int hash;
+
+        private PendingKey(ConcurrentMap<?, ?> published, Object key) {
+            this.published = published;
+            this.key = key;
+            this.hash = 31 * System.identityHashCode(published) + key.hashCode();
+        }
+
+        @Override
+        public int hashCode() {
+            return hash;
+        }
+
+        @Override
+        @SuppressWarnings("ReferenceEquality")
+        public boolean equals(@Nullable Object obj) {
+            if (this == obj) {
+                return true;
+            }
+            if (!(obj instanceof PendingKey other)) {
+                return false;
+            }
+            return published == other.published && key.equals(other.key);
+        }
+    }
+
+    private record Pending<K, B extends Bean>(PendingKey indexKey, ConcurrentMap<K, B> published, K key, B bean) {
         void publish() {
             published.putIfAbsent(key, bean);
         }

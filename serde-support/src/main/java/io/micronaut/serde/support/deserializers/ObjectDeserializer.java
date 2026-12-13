@@ -118,7 +118,7 @@ public class ObjectDeserializer implements CustomizableDeserializer<Object>, Des
     private Deserializer<Object> createSubtypeDeserializer(DecoderContext context,
                                                            DeserializationConfiguration deserializationConfiguration,
                                                            DeserBean<? super Object> deserBean,
-                                                           Argument<? super Object> type) {
+                                                           Argument<? super Object> type) throws SerdeException {
         DeserBeanSubtypeInfo<Object> subtypeInfo = Objects.requireNonNull(deserBean.subtypeInfo);
         SubtypeInfo info = subtypeInfo.info();
         SerdeConfig.SerSubtyped.DiscriminatorType discriminatorType = info.discriminatorType();
@@ -134,6 +134,7 @@ public class ObjectDeserializer implements CustomizableDeserializer<Object>, Des
                 hasUnresolved = true;
                 continue;
             }
+            deserBean.ensureChildInitialized(subtypeDeserBean, context);
             // Leaf subtypes may still carry SerSubtyped metadata (e.g. @BsonDiscriminator
             // on every level as required by the MongoDB POJO docs) without registering any
             // further children. Do not nest another subtype resolution pass for those.
@@ -151,6 +152,7 @@ public class ObjectDeserializer implements CustomizableDeserializer<Object>, Des
         if (defaultDeserializer == null && subtypeInfo.defaultType() != null) {
             DeserBean<?> defaultDeserBean = subtypeInfo.defaultType().deserBean();
             if (defaultDeserBean != null) {
+                deserBean.ensureChildInitialized(defaultDeserBean, context);
                 defaultDeserializer = findDeserializer(deserializationConfiguration, (DeserBean<? super Object>) defaultDeserBean, disallowUnwrap);
             }
         }
