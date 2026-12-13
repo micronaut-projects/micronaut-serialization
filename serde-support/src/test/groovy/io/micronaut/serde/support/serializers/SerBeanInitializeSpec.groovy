@@ -4,17 +4,21 @@ import io.micronaut.core.beans.BeanIntrospection
 import io.micronaut.core.type.Argument
 import io.micronaut.serde.SerdeIntrospections
 import io.micronaut.serde.SerdeRegistry
+import io.micronaut.serde.Serializer
 import io.micronaut.serde.config.DeserializationConfiguration
 import io.micronaut.serde.config.SerializationConfiguration
 import io.micronaut.serde.support.MyRecord
 import io.micronaut.serde.support.deserializers.DeserBean
 import io.micronaut.serde.support.deserializers.ObjectDeserializer
+import io.micronaut.serde.util.DocumentContextTracker
 import io.micronaut.test.extensions.spock.annotation.MicronautTest
 import jakarta.inject.Inject
 import spock.lang.Specification
 
 import java.lang.reflect.InvocationHandler
+import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Proxy
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.locks.ReentrantLock
 
@@ -75,6 +79,42 @@ class SerBeanInitializeSpec extends Specification {
 
         then:
         counter.get() == 0
+    }
+
+    void "setup exception in context withFeatures does not leave SerBean stuck initializing"() {
+        given:
+        def type = Argument.of(MyRecord)
+        def realContext = serdeRegistry.newEncoderContext(Object)
+        def serBean = new SerBean<MyRecord>(type, introspections, realContext, null, serializationConfiguration, null)
+        def failedOnce = new AtomicBoolean(false)
+        def throwOnceContext = (Serializer.EncoderContext) Proxy.newProxyInstance(
+            SerBeanInitializeSpec.classLoader,
+            [Serializer.EncoderContext, DocumentContextTracker] as Class[],
+            { proxy, method, args ->
+                if (method.name == 'withFeatures' && failedOnce.compareAndSet(false, true)) {
+                    throw new IllegalStateException('Simulated setup failure in withFeatures')
+                }
+                try {
+                    method.invoke(realContext, args)
+                } catch (InvocationTargetException e) {
+                    throw e.cause
+                }
+            } as InvocationHandler
+        )
+
+        when:
+        serBean.initialize(new ReentrantLock(), throwOnceContext)
+
+        then:
+        thrown(IllegalStateException)
+        !serBean.isPublished()
+
+        when:
+        serBean.initialize(new ReentrantLock(), realContext)
+
+        then:
+        serBean.isPublished()
+        serBean.writeProperties.every { it.serializer != null }
     }
 
     private static <T> BeanIntrospection<T> countingIntrospection(BeanIntrospection<T> delegate, AtomicInteger counter) {

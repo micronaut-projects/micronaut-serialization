@@ -29,4 +29,22 @@ interface DeserBeanRegistry {
                                            @Nullable Map<String, Argument<?>> typeArguments,
                                            Deserializer.DecoderContext decoderContext) throws SerdeException;
 
+    /**
+     * Returns an existing {@link DeserBean} or creates one without initializing its property deserializers yet.
+     * Used during {@link DeserBean} construction (subtypes and unwrapped beans) so structural metadata such as
+     * property keys is available before recursive property initialization begins.
+     *
+     * @param type           The bean argument
+     * @param typeArguments  Optional resolved type arguments
+     * @param decoderContext The decoder context
+     * @param <T>            The bean type
+     * @return The existing or newly constructed bean
+     * @throws SerdeException If the bean metadata cannot be created
+     */
+    default <T> DeserBean<T> getOrCreateDeserializableBean(Argument<T> type,
+                                                           @Nullable Map<String, Argument<?>> typeArguments,
+                                                           Deserializer.DecoderContext decoderContext) throws SerdeException {
+        return getDeserializableBean(type, typeArguments, decoderContext);
+    }
+
 }

@@ -22,22 +22,21 @@ import io.micronaut.core.beans.BeanProperty;
 import io.micronaut.core.beans.exceptions.IntrospectionException;
 import io.micronaut.core.type.Argument;
 import io.micronaut.core.type.GenericPlaceholder;
-import io.micronaut.core.util.SupplierUtil;
 import io.micronaut.serde.SerdeIntrospections;
 import io.micronaut.serde.Serializer;
 import io.micronaut.serde.config.SerdeConfiguration;
 import io.micronaut.serde.config.SerializationConfiguration;
 import io.micronaut.serde.config.annotation.SerdeConfig;
 import io.micronaut.serde.exceptions.SerdeException;
+import io.micronaut.serde.support.util.BeanInitializations;
 import io.micronaut.serde.support.util.SerdeArgumentConf;
 import io.micronaut.serde.support.util.SubtypeInfo;
 import io.micronaut.serde.util.CustomizableSerializer;
 import org.jspecify.annotations.Nullable;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.locks.ReentrantLock;
-import java.util.function.Supplier;
 
 /**
  * Fallback {@link io.micronaut.serde.Serializer} for general {@link Object} values. For deserialization, deserializes to
@@ -56,11 +55,11 @@ public final class ObjectSerializer implements CustomizableSerializer<Object> {
     private final SerdeIntrospections introspections;
     private final SerdeConfiguration serdeConfiguration;
     private final SerializationConfiguration serializationConfiguration;
-    private final Map<SerBeanKey, Supplier<SerBean<?>>> serBeanMap = new ConcurrentHashMap<>(50);
+    private final Map<SerBeanKey, SerBean<?>> serBeanMap = new ConcurrentHashMap<>(50);
+    // Guarded by BeanInitializations.instance(): per-key wave claims published only when the owning wave succeeds
+    private final Map<SerBeanKey, BeanInitializations.Claim<SerBean<?>>> inProgressBeans = new HashMap<>();
     @Nullable
     private final BeanContext beanContext;
-
-    private final ReentrantLock lock = new ReentrantLock();
 
     public ObjectSerializer(SerdeIntrospections introspections,
                             SerdeConfiguration serdeConfiguration,
@@ -174,16 +173,26 @@ public final class ObjectSerializer implements CustomizableSerializer<Object> {
             serdeArgumentConf
         );
         EncoderContext featureContext = context;
-        // Use suppliers to prevent recursive update because the lambda will call the same method again
-        Supplier<SerBean<?>> serBeanSupplier = serBeanMap.computeIfAbsent(key, ignore -> SupplierUtil.memoizedNonEmpty(() -> {
-            try {
-                return new SerBean<>(type, introspections, featureContext, serdeArgumentConf, serializationConfiguration, beanContext);
-            } catch (SerdeException e) {
-                throw new IntrospectionException("Error creating deserializer for type [" + type + "]: " + e.getMessage(), e);
-            }
-        }));
-        SerBean<?> serBean = serBeanSupplier.get();
-        serBean.initialize(lock, featureContext);
+        SerBean<?> existing = serBeanMap.get(key);
+        if (existing != null) {
+            existing.markDocumentBound(featureContext);
+            return (SerBean<T>) existing;
+        }
+        SerBean<?> serBean = BeanInitializations.instance().resolveBean(
+            inProgressBeans,
+            serBeanMap,
+            key,
+            () -> {
+                try {
+                    return new SerBean<>(type, introspections, featureContext, serdeArgumentConf, serializationConfiguration, beanContext);
+                } catch (SerdeException e) {
+                    throw new IntrospectionException("Error creating serializer for type [" + type + "]: " + e.getMessage(), e);
+                }
+            },
+            (bean, wave) -> bean.initializeInWave(featureContext, wave),
+            true
+        );
+        serBean.markDocumentBound(featureContext);
         return (SerBean<T>) serBean;
     }
 }

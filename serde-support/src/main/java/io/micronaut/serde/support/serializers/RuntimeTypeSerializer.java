@@ -22,6 +22,7 @@ import io.micronaut.serde.Encoder;
 import io.micronaut.serde.ObjectSerializer;
 import io.micronaut.serde.Serializer;
 import io.micronaut.serde.exceptions.SerdeException;
+import io.micronaut.serde.support.util.BeanInitializations;
 import io.micronaut.serde.support.util.ContextBoundSerdes;
 import io.micronaut.serde.util.DocumentContextTracker;
 import org.jspecify.annotations.Nullable;
@@ -141,9 +142,11 @@ final class RuntimeTypeSerializer implements ObjectSerializer<Object> {
         if (inner == null) {
             // not computeIfAbsent: creating a serializer may look up the serializer of another runtime type
             inner = new Inner(Argument.of(type), ContextBoundSerdes.specialize(c -> createSerializer(c, type), context));
-            Inner existing = inners.putIfAbsent(type, inner);
-            if (existing != null) {
-                inner = existing;
+            if (!BeanInitializations.instance().isActiveOnCurrentThread()) {
+                Inner existing = inners.putIfAbsent(type, inner);
+                if (existing != null) {
+                    inner = existing;
+                }
             }
         }
         return inner;

@@ -91,8 +91,7 @@ import java.util.function.Predicate;
  * @param <T> The generic type
  */
 @Internal
-final class DeserBean<T> {
-    private static final BeanInitializations<DeserBean<?>> INITIALIZATIONS = new BeanInitializations<>();
+final class DeserBean<T> implements BeanInitializations.BeanNode {
     private static final String JK_PROP = "com.fasterxml.jackson.annotation.JsonProperty";
 
     // CHECKSTYLE:OFF
@@ -152,19 +151,17 @@ final class DeserBean<T> {
     private final Set<DeserializationConfiguration.Feature> beanFeaturesWith;
     private final Set<DeserializationConfiguration.Feature> beanFeaturesWithout;
     private volatile boolean initialized;
-    private volatile boolean initializing;
+    private boolean initializing;
+    private boolean localInitialized;
+    private BeanInitializations.@Nullable Wave ownerWave;
     @Nullable
     private final SerdeArgumentConf serdeArgumentConf;
+    private final boolean constructorDocumentBound;
     /**
      * Whether initializing the property deserializers bound them to the document, such as with a user serde keeping
      * the context. The bean is kept between documents, so each document that uses it is marked bound as well.
      */
     private volatile boolean documentBound;
-    /**
-     * The beans that reached this one through a cycle while it was initializing, bound whenever this one is.
-     */
-    @Nullable
-    private List<DeserBean<?>> cycleDependents;
 
     // CHECKSTYLE:ON
 
@@ -284,7 +281,7 @@ final class DeserBean<T> {
             final boolean isUnwrapped = annotationMetadata.hasAnnotation(SerdeConfig.SerUnwrapped.class);
             DeserBean<Object> unwrapped = null;
             if (isUnwrapped && !isUnwrappedMap(constructorArgument)) {
-                unwrapped = deserBeanRegistry.getDeserializableBean(
+                unwrapped = deserBeanRegistry.getOrCreateDeserializableBean(
                     serdeArgumentConf == null ? constructorWithPropertyArgument : serdeArgumentConf.extendArgumentWithPrefixSuffix(constructorWithPropertyArgument),
                     typeArguments,
                     decoderContext
@@ -423,7 +420,7 @@ final class DeserBean<T> {
 
                         DeserBean<Object> unwrapped = null;
                         if (isUnwrapped && !isUnwrappedMap(propertyArgument)) {
-                            unwrapped = deserBeanRegistry.getDeserializableBean(
+                            unwrapped = deserBeanRegistry.getOrCreateDeserializableBean(
                                 serdeArgumentConf == null ? propertyArgument : serdeArgumentConf.extendArgumentWithPrefixSuffix(propertyArgument),
                                 typeArguments,
                                 decoderContext
@@ -548,7 +545,8 @@ final class DeserBean<T> {
 
         simpleBean = isSimpleBean();
         recordLikeBean = isRecordLikeBean();
-        documentBound = DocumentContextTracker.documentBindings(decoderContext) != constructorBindings;
+        constructorDocumentBound = DocumentContextTracker.documentBindings(decoderContext) != constructorBindings;
+        documentBound = constructorDocumentBound;
     }
 
     /**
@@ -680,64 +678,84 @@ final class DeserBean<T> {
             || (injectProperties != null && injectProperties.contains(propertyName));
     }
 
-    void initialize(ReentrantLock lock, Deserializer.DecoderContext decoderContext) throws SerdeException {
-        // Double check locking
-        if (!initialized) {
-            lock.lock();
-            try {
-                if (!initialized && !initializing) {
-                    initializing = true;
-                    decoderContext = decoderContext.withFeatures(beanFeaturesWith, beanFeaturesWithout);
-                    INITIALIZATIONS.enter(this);
-                    try {
-                        int bindings = DocumentContextTracker.documentBindings(decoderContext);
-                        initializeInternal(decoderContext);
-                        // the subtypes and the unwrapped creator parameters were resolved by the constructor
-                        boolean bound = documentBound || DocumentContextTracker.documentBindings(decoderContext) != bindings;
-                        documentBound = bound;
-                        initialized = true;
-                    } finally {
-                        INITIALIZATIONS.exit();
-                        initializing = false;
-                    }
-                    bindCycleDependents();
-                } else if (initializing) {
-                    addCycleDependents();
-                }
-            } finally {
-                lock.unlock();
-            }
-        }
+    @Override
+    public boolean isPublished() {
+        return initialized;
+    }
+
+    @Override
+    public BeanInitializations.@Nullable Wave ownerWave() {
+        return ownerWave;
+    }
+
+    @Override
+    public void setOwnerWave(BeanInitializations.@Nullable Wave wave) {
+        this.ownerWave = wave;
+    }
+
+    @Override
+    public boolean isDocumentBound() {
+        return documentBound;
+    }
+
+    @Override
+    public void markDocumentBound() {
+        documentBound = true;
+    }
+
+    @Override
+    public void markPublished() {
+        initialized = true;
+    }
+
+    @Override
+    public void rollbackLocalInit() {
+        localInitialized = false;
+        documentBound = constructorDocumentBound;
+    }
+
+    void markDocumentBound(Deserializer.DecoderContext decoderContext) {
         if (documentBound) {
             DocumentContextTracker.markDocumentBound(decoderContext);
         }
     }
 
-    /**
-     * Reached again through a cycle while initializing: the beans initialized since hold the deserializers of this
-     * one.
-     */
-    private void addCycleDependents() {
-        List<DeserBean<?>> within = INITIALIZATIONS.initializingWithin(this);
-        if (!within.isEmpty()) {
-            if (cycleDependents == null) {
-                cycleDependents = new ArrayList<>();
-            }
-            cycleDependents.addAll(within);
+    void initialize(ReentrantLock lock, Deserializer.DecoderContext decoderContext) throws SerdeException {
+        if (!initialized) {
+            BeanInitializations.instance().initializeStandalone(this, (bean, wave) -> bean.initializeInWave(decoderContext, wave));
         }
+        markDocumentBound(decoderContext);
     }
 
-    /**
-     * The beans that reached this one through a cycle are bound whenever this one is.
-     */
-    private void bindCycleDependents() {
-        List<DeserBean<?>> dependents = cycleDependents;
-        cycleDependents = null;
-        if (documentBound && dependents != null) {
-            for (DeserBean<?> dependent : dependents) {
-                dependent.documentBound = true;
+    void initializeInWave(Deserializer.DecoderContext decoderContext,
+                          BeanInitializations.Wave wave) throws SerdeException {
+        if (!initialized) {
+            if (!initializing && !localInitialized) {
+                initializing = true;
+                boolean entered = false;
+                try {
+                    decoderContext = documentContext(decoderContext);
+                    int bindings = DocumentContextTracker.documentBindings(decoderContext);
+                    wave.enterBean(this);
+                    entered = true;
+                    initializeInternal(decoderContext);
+                    // the subtypes and the unwrapped creator parameters may also have bound the document in the constructor
+                    boolean bound = documentBound || DocumentContextTracker.documentBindings(decoderContext) != bindings;
+                    documentBound = bound;
+                    localInitialized = true;
+                } finally {
+                    initializing = false;
+                    if (entered) {
+                        wave.exitBean(this, localInitialized);
+                    }
+                }
+            } else if (initializing) {
+                wave.recordCycleDependents(this);
+            } else if (localInitialized) {
+                wave.recordActiveDependents(this);
             }
         }
+        markDocumentBound(decoderContext);
     }
 
     private void initializeInternal(Deserializer.DecoderContext decoderContext) throws SerdeException {
@@ -759,14 +777,44 @@ final class DeserBean<T> {
         }
         if (unwrappedProperties != null) {
             for (DerProperty<T, Object> unwrappedProperty : unwrappedProperties) {
+                if (unwrappedProperty.unwrapped != null) {
+                    initializeChild(unwrappedProperty.unwrapped, decoderContext);
+                }
                 initProperty(unwrappedProperty, decoderContext);
                 initUnwrappedMap(unwrappedProperty, decoderContext);
             }
         }
         if (creatorUnwrapped != null) {
             for (DerProperty<T, Object> unwrappedProperty : creatorUnwrapped) {
+                if (unwrappedProperty.unwrapped != null) {
+                    initializeChild(unwrappedProperty.unwrapped, decoderContext);
+                }
                 initUnwrappedMap(unwrappedProperty, decoderContext);
             }
+        }
+        if (subtypeInfo != null) {
+            for (DeserBeanSubtypeInfo.SubtypeDef<T> subtypeDef : subtypeInfo.subtypes().values()) {
+                DeserBean<? extends T> subtypeDeserBean = subtypeDef.deserBean();
+                if (subtypeDeserBean != null) {
+                    initializeChild(subtypeDeserBean, decoderContext);
+                }
+            }
+            DeserBeanSubtypeInfo.SubtypeDef<T> defaultType = subtypeInfo.defaultType();
+            if (defaultType != null) {
+                DeserBean<? extends T> defaultDeserBean = defaultType.deserBean();
+                if (defaultDeserBean != null) {
+                    initializeChild(defaultDeserBean, decoderContext);
+                }
+            }
+        }
+    }
+
+    private void initializeChild(DeserBean<?> child, Deserializer.DecoderContext decoderContext) throws SerdeException {
+        if (child != this) {
+            if (!child.initialized) {
+                BeanInitializations.instance().initializeStandalone(child, (bean, childWave) -> bean.initializeInWave(decoderContext, childWave));
+            }
+            child.markDocumentBound(decoderContext);
         }
     }
 
@@ -853,8 +901,10 @@ final class DeserBean<T> {
         property.deserializer = ContextBoundSerdes.specialize(factory, decoderContext);
         if (property.format == null && !property.hasFeatureOverrides && property.deserializer instanceof DecoderValueKind.Provider decoderValueKind) {
             property.decoderValueKind = decoderValueKind.decoderValueKind().code();
-            property.updateDirectModes();
+        } else {
+            property.decoderValueKind = DecoderValueKind.NONE_CODE;
         }
+        property.updateDirectModes();
         if (property.merge
             && property.beanReadProperty != null
             && property.format == null
@@ -863,9 +913,9 @@ final class DeserBean<T> {
             && !(property.deserializer instanceof UpdatingDeserializer)) {
             UpdatingDeserializer<Object> mergeDeserializer = ObjectShapeSerdeHelper.updatingObjectDeserializer(
                 decoderContext.withFeatures(property.featuresWith, property.featuresWithout), property.argument);
-            if (mergeDeserializer != null) {
-                property.mergeDeserializer = unwrapErrorCatching(mergeDeserializer);
-            }
+            property.mergeDeserializer = mergeDeserializer == null ? null : unwrapErrorCatching(mergeDeserializer);
+        } else {
+            property.mergeDeserializer = null;
         }
     }
 
