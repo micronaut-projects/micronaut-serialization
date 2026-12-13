@@ -657,6 +657,64 @@ class ConcurrentCyclicDeserBeanInitTest {
     }
 
     @Test
+    void customSerdeReadingPreclaimedSubtypeThenWaitingOnWorkerDoesNotDeadlock() throws Exception {
+        try (ApplicationContext context = ApplicationContext.run(Map.of(
+            ENABLED_PROPERTY, StringUtils.TRUE,
+            "micronaut.serde.deserialization.disable-generated-deserializer", true
+        ))) {
+            ObjectMapper mapper = context.getBean(ObjectMapper.class);
+
+            PreclaimedParent parentResult = mapper.readValue(
+                "{\"type\":\"leaf\",\"trigger\":\"from-parent\",\"leafValue\":\"direct\"}",
+                PreclaimedParent.class
+            );
+            PreclaimedLeafA leafA = assertInstanceOf(PreclaimedLeafA.class, parentResult);
+            assertEquals("direct", leafA.getLeafValue());
+            assertEquals("from-parent:sync-leaf:worker-leaf", leafA.getTrigger().value());
+
+            SiblingParent siblingResult = mapper.readValue(
+                "{\"type\":\"b\",\"val\":\"from-sibling\"}",
+                SiblingParent.class
+            );
+            SiblingLeafB leafB = assertInstanceOf(SiblingLeafB.class, siblingResult);
+            assertEquals("from-sibling:sync-a:worker-a", leafB.val().value());
+        }
+    }
+
+    @Test
+    void caughtFailureWhileInitializingAdoptedStructuralSubtypePreservesParentClaim() throws Exception {
+        try (ApplicationContext context = ApplicationContext.run(Map.of(
+            ENABLED_PROPERTY, StringUtils.TRUE,
+            "micronaut.serde.deserialization.disable-generated-deserializer", true
+        ))) {
+            ObjectMapper mapper = context.getBean(ObjectMapper.class);
+            PreclaimedRetryTriggerSerde triggerSerde = context.getBean(PreclaimedRetryTriggerSerde.class);
+            RollbackEdgeFlakySerde flakySerde = context.getBean(RollbackEdgeFlakySerde.class);
+
+            PreclaimedRetryParent result = mapper.readValue(
+                "{\"type\":\"flaky\",\"flaky\":\"recovered\"}",
+                PreclaimedRetryParent.class
+            );
+            PreclaimedRetryLeaf leaf = assertInstanceOf(PreclaimedRetryLeaf.class, result);
+            assertEquals("recovered", leaf.getFlaky().value());
+            Throwable caught = triggerSerde.caughtFailure();
+            assertNotNull(caught, "first adopted subtype initialization attempt should have failed");
+            assertTrue(containsMessage(caught, "Transient nested standalone failure"),
+                "caught failure should contain transient subtype initialization error, got: " + caught);
+            assertEquals(2, flakySerde.createSpecificCalls(),
+                "flaky property deserializer should run once for the rolled-back attempt and once for parent recovery");
+
+            PreclaimedRetryLeaf directLeaf = mapper.readValue(
+                "{\"flaky\":\"direct\"}",
+                PreclaimedRetryLeaf.class
+            );
+            assertEquals("direct", directLeaf.getFlaky().value());
+            assertEquals(2, flakySerde.createSpecificCalls(),
+                "direct subtype lookup after parent recovery must reuse the preserved registry claim without re-initializing");
+        }
+    }
+
+    @Test
     void transitiveDependentOnUnpublishedCycleDoesNotPublishEarly() throws Exception {
         String jsonA = """
             {"b":[],"c":[],"gate":"a-ok"}""";
@@ -1256,6 +1314,18 @@ class ConcurrentCyclicDeserBeanInitTest {
         Throwable current = throwable;
         while (current != null) {
             if (current instanceof NullPointerException) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
+    }
+
+    private static boolean containsMessage(Throwable throwable, String expectedSubstring) {
+        Throwable current = throwable;
+        while (current != null) {
+            String message = current.getMessage();
+            if (message != null && message.contains(expectedSubstring)) {
                 return true;
             }
             current = current.getCause();
@@ -2135,6 +2205,200 @@ class ConcurrentCyclicDeserBeanInitTest {
         }
     }
 
+    public record PreclaimedTriggerVal(String value) {
+    }
+
+    @Serdeable
+    @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "type")
+    @JsonSubTypes({
+        @JsonSubTypes.Type(value = PreclaimedLeafA.class, name = "leaf")
+    })
+    public abstract static class PreclaimedParent {
+        @Serdeable.Deserializable(using = PreclaimedTriggerSerde.class)
+        private PreclaimedTriggerVal trigger;
+
+        public PreclaimedTriggerVal getTrigger() {
+            return trigger;
+        }
+
+        public void setTrigger(PreclaimedTriggerVal trigger) {
+            this.trigger = trigger;
+        }
+    }
+
+    @Serdeable
+    public static final class PreclaimedLeafA extends PreclaimedParent {
+        private String leafValue;
+
+        public String getLeafValue() {
+            return leafValue;
+        }
+
+        public void setLeafValue(String leafValue) {
+            this.leafValue = leafValue;
+        }
+    }
+
+    @Singleton
+    @Requires(property = ENABLED_PROPERTY, value = StringUtils.TRUE)
+    static final class PreclaimedTriggerSerde implements Deserializer<PreclaimedTriggerVal> {
+        private final ObjectMapper mapper;
+        private final AtomicBoolean ran = new AtomicBoolean(false);
+        private volatile String suffix = "";
+
+        PreclaimedTriggerSerde(ObjectMapper mapper) {
+            this.mapper = mapper;
+        }
+
+        @Override
+        public Deserializer<PreclaimedTriggerVal> createSpecific(DecoderContext context, Argument<? super PreclaimedTriggerVal> type) throws SerdeException {
+            if (!ran.compareAndSet(false, true)) {
+                return (decoder, c, t) -> new PreclaimedTriggerVal(decoder.decodeString() + ":" + suffix);
+            }
+            ExecutorService worker = Executors.newSingleThreadExecutor();
+            try {
+                PreclaimedLeafA syncResult = mapper.readValue("{\"leafValue\":\"sync-leaf\"}", PreclaimedLeafA.class);
+                PreclaimedLeafA workerResult = worker.submit(
+                    () -> mapper.readValue("{\"leafValue\":\"worker-leaf\"}", PreclaimedLeafA.class)
+                ).get(2, TimeUnit.SECONDS);
+                suffix = syncResult.getLeafValue() + ":" + workerResult.getLeafValue();
+                return (decoder, c, t) -> new PreclaimedTriggerVal(decoder.decodeString() + ":" + suffix);
+            } catch (Exception e) {
+                throw new SerdeException("Preclaimed subtype synchronous-then-worker lookup failed or deadlocked", e);
+            } finally {
+                worker.shutdownNow();
+            }
+        }
+
+        @Override
+        public PreclaimedTriggerVal deserialize(Decoder decoder, DecoderContext context, Argument<? super PreclaimedTriggerVal> type) throws IOException {
+            return new PreclaimedTriggerVal(decoder.decodeString());
+        }
+    }
+
+    public record SiblingWorkerVal(String value) {
+    }
+
+    @Serdeable
+    @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "type")
+    @JsonSubTypes({
+        @JsonSubTypes.Type(value = SiblingLeafA.class, name = "a"),
+        @JsonSubTypes.Type(value = SiblingLeafB.class, name = "b")
+    })
+    public sealed interface SiblingParent permits SiblingLeafA, SiblingLeafB {
+    }
+
+    @Serdeable
+    public record SiblingLeafA(String value) implements SiblingParent {
+    }
+
+    @Serdeable
+    public record SiblingLeafB(
+        @Serdeable.Deserializable(using = SiblingSubtypeWorkerSerde.class) SiblingWorkerVal val
+    ) implements SiblingParent {
+    }
+
+    @Singleton
+    @Requires(property = ENABLED_PROPERTY, value = StringUtils.TRUE)
+    static final class SiblingSubtypeWorkerSerde implements Deserializer<SiblingWorkerVal> {
+        private final ObjectMapper mapper;
+
+        SiblingSubtypeWorkerSerde(ObjectMapper mapper) {
+            this.mapper = mapper;
+        }
+
+        @Override
+        public Deserializer<SiblingWorkerVal> createSpecific(DecoderContext context, Argument<? super SiblingWorkerVal> type) throws SerdeException {
+            ExecutorService worker = Executors.newSingleThreadExecutor();
+            try {
+                SiblingLeafA syncResult = mapper.readValue("{\"value\":\"sync-a\"}", SiblingLeafA.class);
+                SiblingLeafA workerResult = worker.submit(
+                    () -> mapper.readValue("{\"value\":\"worker-a\"}", SiblingLeafA.class)
+                ).get(2, TimeUnit.SECONDS);
+                String suffix = syncResult.value() + ":" + workerResult.value();
+                return (decoder, c, t) -> new SiblingWorkerVal(decoder.decodeString() + ":" + suffix);
+            } catch (Exception e) {
+                throw new SerdeException("Sibling subtype synchronous-then-worker lookup failed or deadlocked", e);
+            } finally {
+                worker.shutdownNow();
+            }
+        }
+
+        @Override
+        public SiblingWorkerVal deserialize(Decoder decoder, DecoderContext context, Argument<? super SiblingWorkerVal> type) throws IOException {
+            throw new SerdeException("Specific deserializer expected");
+        }
+    }
+
+    public record PreclaimedRetryTriggerVal(String value) {
+    }
+
+    @Serdeable
+    @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "type")
+    @JsonSubTypes({
+        @JsonSubTypes.Type(value = PreclaimedRetryLeaf.class, name = "flaky")
+    })
+    public abstract static class PreclaimedRetryParent {
+        @Serdeable.Deserializable(using = PreclaimedRetryTriggerSerde.class)
+        private PreclaimedRetryTriggerVal trigger;
+
+        public PreclaimedRetryTriggerVal getTrigger() {
+            return trigger;
+        }
+
+        public void setTrigger(PreclaimedRetryTriggerVal trigger) {
+            this.trigger = trigger;
+        }
+    }
+
+    @Serdeable
+    public static final class PreclaimedRetryLeaf extends PreclaimedRetryParent {
+        @Serdeable.Deserializable(using = RollbackEdgeFlakySerde.class)
+        private RollbackEdgeFlakyVal flaky;
+
+        public RollbackEdgeFlakyVal getFlaky() {
+            return flaky;
+        }
+
+        public void setFlaky(RollbackEdgeFlakyVal flaky) {
+            this.flaky = flaky;
+        }
+    }
+
+    @Singleton
+    @Requires(property = ENABLED_PROPERTY, value = StringUtils.TRUE)
+    static final class PreclaimedRetryTriggerSerde implements Deserializer<PreclaimedRetryTriggerVal> {
+        private final ObjectMapper mapper;
+        private final AtomicBoolean ran = new AtomicBoolean(false);
+        private final AtomicReference<Throwable> caughtFailure = new AtomicReference<>();
+
+        PreclaimedRetryTriggerSerde(ObjectMapper mapper) {
+            this.mapper = mapper;
+        }
+
+        Throwable caughtFailure() {
+            return caughtFailure.get();
+        }
+
+        @Override
+        public Deserializer<PreclaimedRetryTriggerVal> createSpecific(DecoderContext context, Argument<? super PreclaimedRetryTriggerVal> type) throws SerdeException {
+            if (ran.compareAndSet(false, true)) {
+                try {
+                    mapper.readValue("{\"flaky\":\"first\"}", PreclaimedRetryLeaf.class);
+                    throw new AssertionError("First attempt to initialize adopted subtype should have failed");
+                } catch (IOException e) {
+                    caughtFailure.set(e);
+                }
+            }
+            return this;
+        }
+
+        @Override
+        public PreclaimedRetryTriggerVal deserialize(Decoder decoder, DecoderContext context, Argument<? super PreclaimedRetryTriggerVal> type) throws IOException {
+            return new PreclaimedRetryTriggerVal(decoder.decodeString());
+        }
+    }
+
     public record NestedCycleWorkerValue(String value) {
     }
 
@@ -2298,9 +2562,15 @@ class ConcurrentCyclicDeserBeanInitTest {
     @Requires(property = ENABLED_PROPERTY, value = StringUtils.TRUE)
     static final class RollbackEdgeFlakySerde implements Deserializer<RollbackEdgeFlakyVal> {
         private final AtomicBoolean shouldFail = new AtomicBoolean(true);
+        private final AtomicInteger createSpecificCalls = new AtomicInteger();
+
+        int createSpecificCalls() {
+            return createSpecificCalls.get();
+        }
 
         @Override
         public Deserializer<RollbackEdgeFlakyVal> createSpecific(DecoderContext context, Argument<? super RollbackEdgeFlakyVal> type) throws SerdeException {
+            createSpecificCalls.incrementAndGet();
             if (shouldFail.compareAndSet(true, false)) {
                 throw new SerdeException("Transient nested standalone failure");
             }

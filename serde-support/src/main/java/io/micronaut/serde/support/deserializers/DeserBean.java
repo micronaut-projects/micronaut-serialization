@@ -684,6 +684,11 @@ final class DeserBean<T> implements BeanInitializations.BeanNode {
     }
 
     @Override
+    public boolean isInitializing() {
+        return initializing;
+    }
+
+    @Override
     public boolean isLocalInitialized() {
         return localInitialized;
     }
