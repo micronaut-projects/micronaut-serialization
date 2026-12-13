@@ -261,7 +261,7 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
             if (isSpecificType(argument)) {
                 serializer = specificSerializer != null
                     ? (Serializer<? super T>) specificSerializer
-                    : (Serializer<? super T>) serdeCache.findSerializer(registry, context, Objects.requireNonNull(specificType));
+                    : findDeferredSerializer(context, argument);
             } else {
                 serializer = (Serializer<? super T>) findSerializer(context, argument);
             }
@@ -282,7 +282,7 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
             if (isSpecificType(type)) {
                 deserializer = specificDeserializer != null
                     ? specificDeserializer
-                    : serdeCache.findDeserializer(registry, context, Objects.requireNonNull(specificType));
+                    : findDeferredDeserializer(context, type);
             } else {
                 deserializer = findDeserializer(context, type);
             }
@@ -497,9 +497,16 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
             Argument<?> effectiveType = specific ? Objects.requireNonNull(specificType) : type;
             Deserializer<T> deserializer;
             if (specific) {
-                deserializer = specificDeserializer != null
-                    ? (Deserializer<T>) specificDeserializer
-                    : (Deserializer<T>) registry.findDeserializer(effectiveType).createSpecific(context, (Argument) effectiveType);
+                if (specificDeserializer != null) {
+                    deserializer = (Deserializer<T>) specificDeserializer;
+                } else {
+                    try {
+                        deserializer = (Deserializer<T>) registry.findDeserializer(effectiveType).createSpecific(context, (Argument) effectiveType);
+                    } catch (Exception e) {
+                        effectiveType = type;
+                        deserializer = (Deserializer<T>) context.findDeserializer(type).createSpecific(context, type);
+                    }
+                }
             } else {
                 deserializer = (Deserializer<T>) context.findDeserializer(type).createSpecific(context, type);
             }
@@ -532,6 +539,24 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
 
     private Deserializer<?> findDeserializer(Deserializer.DecoderContext context, Argument<?> type) throws IOException {
         return serdeCache.findDeserializer(context, type);
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> Serializer<? super T> findDeferredSerializer(Serializer.EncoderContext context, Argument<T> argument) throws IOException {
+        try {
+            return (Serializer<? super T>) serdeCache.findSerializer(registry, context, Objects.requireNonNull(specificType));
+        } catch (Exception e) {
+            return context.findSerializer(argument).createSpecific(context, argument);
+        }
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private Deserializer<?> findDeferredDeserializer(Deserializer.DecoderContext context, Argument<?> type) throws IOException {
+        try {
+            return serdeCache.findDeserializer(registry, context, Objects.requireNonNull(specificType));
+        } catch (Exception e) {
+            return context.findDeserializer(type).createSpecific(context, (Argument) type);
+        }
     }
 
     private boolean isSpecificType(Argument<?> type) {

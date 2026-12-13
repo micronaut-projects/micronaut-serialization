@@ -312,7 +312,7 @@ public final class CborObjectMapper implements ObjectMapper {
             if (isSpecificType(argument)) {
                 serializer = specificSerializer != null
                     ? (Serializer<? super T>) specificSerializer
-                    : (Serializer<? super T>) serdeCache.findSerializer(registry, context, Objects.requireNonNull(specificType));
+                    : findDeferredSerializer(context, argument);
             } else {
                 serializer = serdeCache.findSerializer(context, argument);
             }
@@ -329,7 +329,7 @@ public final class CborObjectMapper implements ObjectMapper {
             if (isSpecificType(type)) {
                 deserializer = specificDeserializer != null
                     ? specificDeserializer
-                    : serdeCache.findDeserializer(registry, context, Objects.requireNonNull(specificType));
+                    : findDeferredDeserializer(context, type);
             } else {
                 deserializer = serdeCache.findDeserializer(context, type);
             }
@@ -344,10 +344,16 @@ public final class CborObjectMapper implements ObjectMapper {
         try (var context = registry.newDecoderContext(JsonViewUtil.extractView(serdeConfiguration, type, view))) {
             Deserializer deserializer;
             if (isSpecificType(type)) {
-                Argument<?> resolvedType = Objects.requireNonNull(specificType);
-                deserializer = specificDeserializer != null
-                    ? specificDeserializer
-                    : registry.findDeserializer(resolvedType).createSpecific(context, (Argument) resolvedType);
+                if (specificDeserializer != null) {
+                    deserializer = specificDeserializer;
+                } else {
+                    Argument<?> resolvedType = Objects.requireNonNull(specificType);
+                    try {
+                        deserializer = registry.findDeserializer(resolvedType).createSpecific(context, (Argument) resolvedType);
+                    } catch (Exception e) {
+                        deserializer = context.findDeserializer(type).createSpecific(context, type);
+                    }
+                }
             } else {
                 deserializer = context.findDeserializer(type).createSpecific(context, type);
             }
@@ -385,10 +391,16 @@ public final class CborObjectMapper implements ObjectMapper {
         try (var context = registry.newEncoderContext(JsonViewUtil.extractView(serdeConfiguration, type, view))) {
             Serializer<? super T> serializer;
             if (isSpecificType(type)) {
-                Argument<?> resolvedType = Objects.requireNonNull(specificType);
-                serializer = specificSerializer != null
-                    ? (Serializer<? super T>) specificSerializer
-                    : (Serializer<? super T>) registry.findSerializer(resolvedType).createSpecific(context, (Argument) resolvedType);
+                if (specificSerializer != null) {
+                    serializer = (Serializer<? super T>) specificSerializer;
+                } else {
+                    Argument<?> resolvedType = Objects.requireNonNull(specificType);
+                    try {
+                        serializer = (Serializer<? super T>) registry.findSerializer(resolvedType).createSpecific(context, (Argument) resolvedType);
+                    } catch (Exception e) {
+                        serializer = context.findSerializer(type).createSpecific(context, type);
+                    }
+                }
             } else {
                 serializer = context.findSerializer(type).createSpecific(context, type);
             }
@@ -588,9 +600,16 @@ public final class CborObjectMapper implements ObjectMapper {
             Argument<?> effectiveType = specific ? Objects.requireNonNull(specificType) : type;
             Deserializer deserializer;
             if (specific) {
-                deserializer = specificDeserializer != null
-                    ? specificDeserializer
-                    : registry.findDeserializer(effectiveType).createSpecific(context, (Argument) effectiveType);
+                if (specificDeserializer != null) {
+                    deserializer = specificDeserializer;
+                } else {
+                    try {
+                        deserializer = registry.findDeserializer(effectiveType).createSpecific(context, (Argument) effectiveType);
+                    } catch (Exception e) {
+                        effectiveType = type;
+                        deserializer = context.findDeserializer(type).createSpecific(context, type);
+                    }
+                }
             } else {
                 deserializer = context.findDeserializer(type).createSpecific(context, type);
             }
@@ -602,6 +621,24 @@ public final class CborObjectMapper implements ObjectMapper {
                 throw new UnsupportedOperationException("Updating existing value of type [" + type + "] is not supported");
             }
             updatingDeserializer.deserializeInto(decoder, context, type, value);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> Serializer<? super T> findDeferredSerializer(Serializer.EncoderContext context, Argument<T> argument) throws IOException {
+        try {
+            return (Serializer<? super T>) serdeCache.findSerializer(registry, context, Objects.requireNonNull(specificType));
+        } catch (Exception e) {
+            return context.findSerializer(argument).createSpecific(context, argument);
+        }
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private Deserializer<?> findDeferredDeserializer(Deserializer.DecoderContext context, Argument<?> type) throws IOException {
+        try {
+            return serdeCache.findDeserializer(registry, context, Objects.requireNonNull(specificType));
+        } catch (Exception e) {
+            return context.findDeserializer(type).createSpecific(context, (Argument) type);
         }
     }
 
