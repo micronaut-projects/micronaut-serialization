@@ -144,6 +144,12 @@ public class CsvMetadataRegistry {
         AnnotationValue<CsvFormat> format = type.getAnnotationMetadata()
             .findAnnotation(CsvFormat.class)
             .orElse(null);
-        return format == null ? base : CsvFormatConfig.of(format, base);
+        if (format == null) {
+            return base;
+        }
+        // Property-level CsvFormat annotations make the value inline, so header is always ABSENT.
+        // We apply the annotation on top of the base, but force header=ABSENT for inline properties.
+        CsvFormatConfig annotated = CsvFormatConfig.of(format, base);
+        return annotated.withHeader(CsvFormat.Header.ABSENT);
     }
 }

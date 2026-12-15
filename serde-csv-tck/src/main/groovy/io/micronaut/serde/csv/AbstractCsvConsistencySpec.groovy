@@ -390,6 +390,22 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         csv.trim() == "name,age\nAlice,30"
     }
 
+    void "writes rows in supplied header order (F1)"() {
+        when:
+        def csv = mapper.writeToString([new Person("Alice", 30)], ["age", "name"])
+
+        then:
+        csv.trim() == "age,name\n30,Alice"
+    }
+
+    void "writes Map with explicit header emits header row (F2)"() {
+        when:
+        def csv = mapper.writeToString([[name: "Alice", age: "30"]], ["name", "age"])
+
+        then:
+        csv.trim() == "name,age\nAlice,30"
+    }
+
     void "reads and writes maps without a bean type"() {
         when:
         def values = mapper.readAll("name,age\nAlice,30\n", Map).toList()
@@ -501,6 +517,8 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         consumed == 1
         first == new Person("Alice", 30)
     }
+
+
 
     void "reads all rows when the last line has no trailing newline"() {
         when:

@@ -482,7 +482,15 @@ public abstract class CsvObjectMapper implements ObjectMapper {
                 csvEncoder.setLineEncoder(this::encodeCsvLine);
                 csvEncoder.configure(format);
                 if (header != null && !header.isEmpty()) {
-                    csvEncoder.writeHeader(new ArrayList<>(header));
+                    List<String> cols = new ArrayList<>(header);
+                    csvEncoder.writeHeader(cols);
+                    // Configure column projection so rows are written in header order (F1)
+                    List<String> propNames = cols;
+                    if (!format.propertyNames().isEmpty() && format.propertyNames().size() == cols.size()) {
+                        propNames = format.propertyNames();
+                    }
+                    CsvColumnLayout layout = CsvColumnLayout.of(cols, propNames, CsvUnknownColumnPolicy.IGNORE);
+                    csvEncoder.configureColumns(layout);
                 } else if (format.writeHeader() && !format.columns().isEmpty()) {
                     csvEncoder.writeHeader(format.columns());
                 }

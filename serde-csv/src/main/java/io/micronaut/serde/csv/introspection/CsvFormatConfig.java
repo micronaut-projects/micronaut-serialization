@@ -101,7 +101,7 @@ public record CsvFormatConfig(
         List<String> propertyNames = configuredColumns.length > 0 ? columns : base.propertyNames();
         return new CsvFormatConfig(
             true,
-            format.enumValue("header", CsvFormat.Header.class).orElse(CsvFormat.Header.ABSENT),
+            format.enumValue("header", CsvFormat.Header.class).orElse(CsvFormat.Header.INFER),
             configuredColumns.length > 0,
             columns,
             propertyNames,
@@ -160,6 +160,32 @@ public record CsvFormatConfig(
             configured,
             header,
             explicit,
+            columns,
+            propertyNames,
+            delimiter,
+            quote,
+            escape,
+            lineSeparator,
+            nullValue,
+            nullOnEmpty,
+            allowComments,
+            skipEmptyLines,
+            trim,
+            shape
+        );
+    }
+
+    /**
+     * Returns a copy of this config with the given header mode.
+     *
+     * @param header The new header mode
+     * @return The new config
+     */
+    public CsvFormatConfig withHeader(CsvFormat.Header header) {
+        return new CsvFormatConfig(
+            configured,
+            header,
+            explicitColumns,
             columns,
             propertyNames,
             delimiter,
