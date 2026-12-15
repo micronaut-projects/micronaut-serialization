@@ -24,6 +24,7 @@ import jakarta.inject.Inject
 import spock.lang.Specification
 
 import java.nio.charset.StandardCharsets
+import java.util.TreeMap
 
 @MicronautTest
 abstract class AbstractCsvConsistencySpec extends Specification {
@@ -1089,5 +1090,24 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         expect:
         mapper.readAll(csv, CsvMultiPerson).toList() == [new CsvMultiPerson("Alice", 30), new CsvMultiPerson("Bob", 25)]
         mapper.readAll(csv, Person).toList() == [new Person("Alice", 30), new Person("Bob", 25)]
+    }
+
+    void "typed map preserves concrete map class and delegates to registry"() {
+        given:
+        def csv = "name,age\nAlice,30\n"
+
+        when:
+        def typed = mapper.readValue(csv, Argument.of(Map, String, String))
+        def sorted = mapper.readValue(csv, Argument.of(TreeMap, String, String))
+
+        then:
+        // H2: typed maps should not use raw-map fast path (which returns LinkedHashMap<String,String>)
+        // They should delegate to registry for proper handling
+        typed instanceof Map
+        typed.name == "Alice"
+        typed.age == "30"
+        sorted instanceof TreeMap
+        sorted.name == "Alice"
+        sorted.age == "30"
     }
 }

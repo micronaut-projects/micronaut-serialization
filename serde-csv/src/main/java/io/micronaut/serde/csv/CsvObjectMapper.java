@@ -59,6 +59,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Iterator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -967,7 +968,13 @@ public abstract class CsvObjectMapper implements ObjectMapper {
 
     private static boolean isRawMap(Argument<?> type) {
         Class<?> clazz = type.getType();
-        return Map.class.isAssignableFrom(clazz);
+        // Only treat raw/untyped Map, HashMap, LinkedHashMap as raw maps.
+        // Typed maps (Map<String, Integer>, TreeMap, etc.) should go through
+        // the registry for proper type conversion.
+        return type.getTypeVariables().isEmpty()
+            && (clazz == Map.class
+                || clazz == HashMap.class
+                || clazz == LinkedHashMap.class);
     }
 
     private final class LazyCsvList<T> extends AbstractList<T> {
