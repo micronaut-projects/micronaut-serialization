@@ -1150,4 +1150,19 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         tree.get("name").stringValue == "Alice"
         tree.get("age").intValue == 30
     }
+
+    void "CsvSample total round-trip uses custom serializer"() {
+        given:
+        def sample = new CsvSample("abc", new Total('$', 123.45), 42, "text", "US", "12345", "USA", "list", "addr", "email@example.com", "555-1234", "Alice")
+
+        when:
+        def csv = mapper.writeToString([sample], ["alphanumeric", "total", "numberRange", "text", "region", "postalZip", "country", "list", "address", "email", "phone", "name"])
+        def values = mapper.readAll(csv, CsvSample).toList()
+
+        then:
+        csv.contains("\$123.45")
+        !csv.contains("Total[")  // Should not contain Java record toString
+        values[0].total.currency == "\$"
+        values[0].total.amount == 123.45
+    }
 }
