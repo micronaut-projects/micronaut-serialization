@@ -15,7 +15,10 @@
  */
 package io.micronaut.serde.csv
 
+import io.micronaut.core.type.Argument
+import io.micronaut.serde.csv.annotation.CsvFormat
 import io.micronaut.serde.csv.error.CsvException
+import io.micronaut.serde.csv.error.CsvShapeException
 import io.micronaut.test.extensions.spock.annotation.MicronautTest
 import jakarta.inject.Inject
 import spock.lang.Specification
@@ -69,6 +72,35 @@ abstract class AbstractCsvConsistencySpec extends Specification {
 
         then:
         line == ["A", "B", "C"]
+    }
+
+    void "nested beans without a property-level CsvFormat are rejected"() {
+        when:
+        mapper.writeToString([new CsvNestedBean("1", new Person("Alice", 30))])
+
+        then:
+        def e = thrown(Exception)
+        def root = rootCause(e)
+        root instanceof CsvException
+        root.message.contains("@CsvFormat")
+    }
+
+    void "fallback deserialization failures are not silently swallowed"() {
+        when:
+        mapper.readAll("id,date\n1,bad\n", CsvBadDeserialize).toList()
+
+        then:
+        def e = thrown(Exception)
+        def root = rootCause(e)
+        !(root.message?.contains("Cannot convert"))
+    }
+
+    private static Throwable rootCause(Throwable throwable) {
+        Throwable cause = throwable
+        while (cause.cause != null) {
+            cause = cause.cause
+        }
+        return cause
     }
 
     void "property-level CsvFormat encodes a nested bean inline"() {
@@ -337,6 +369,46 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         line == ["Alice", "30"]
     }
 
+    void "plain java bean round trips through the registry"() {
+        given:
+        def value = new CsvBeanPerson("Alice", 30)
+
+        when:
+        def csv = mapper.writeToString([value], ["name", "age"])
+        def values = mapper.readAll(csv, CsvBeanPerson).toList()
+
+        then:
+        csv.trim() == "name,age\nAlice,30"
+        values == [value]
+    }
+
+    void "csv annotations do not change the json tree representation"() {
+        given:
+        def value = new CsvMappedNoFormat("C", "A", "ignored", "B")
+
+        when:
+        def tree = mapper.writeValueToTree(Argument.of(CsvMappedNoFormat), value)
+
+        then:
+        tree.get("a").stringValue == "A"
+        tree.get("c").stringValue == "C"
+        tree.get("ignored").stringValue == "ignored"
+        tree.get("a_renamed") == null
+    }
+
+    void "json renamed property round trips without csv annotations"() {
+        given:
+        def value = new CsvJsonPropertyRenamed("Alice", 30)
+
+        when:
+        def csv = mapper.writeToString([value], ["display_name", "age"])
+        def values = mapper.readAll(csv, CsvJsonPropertyRenamed).toList()
+
+        then:
+        csv.trim() == "display_name,age\nAlice,30"
+        values == [value]
+    }
+
     void "string-backed records are parsed lazily"() {
         when:
         def values = mapper.readAll("name,age\nAlice,30\nBob,not-a-number", Person)
@@ -595,5 +667,396 @@ abstract class AbstractCsvConsistencySpec extends Specification {
 
         then:
         read == new Person("Zoé", 42)
+    }
+
+    void "heterogeneous list write projects onto header and fills missing with null"() {
+        given:
+        def dog = new CsvHeterogeneousDog("Buddy", 10)
+        def cat = new CsvHeterogeneousCat("Whiskers", 9)
+        def header = CsvHeader.of("type", "name", "barkVolume", "lives")
+
+        when:
+        def output = new ByteArrayOutputStream()
+        mapper.writeValues(output, StandardCharsets.UTF_8, Argument.of(CsvHeterogeneousAnimal), [dog, cat], header)
+        def csv = output.toString(StandardCharsets.UTF_8)
+
+        then:
+        def lines = csv.trim().split("\n")
+        lines.size() == 3
+        lines[0] == "type,name,barkVolume,lives"
+        lines[1] == "dog,Buddy,10,"
+        lines[2] == "cat,Whiskers,,9"
+    }
+
+    void "heterogeneous list read resolves subtype from discriminator"() {
+        given:
+        def csv = "type,name,barkVolume,lives\ndog,Buddy,10,\ncat,Whiskers,,9\n"
+        def header = CsvHeader.of("type", "name", "barkVolume", "lives")
+
+        when:
+        def values = mapper.readValues(new ByteArrayInputStream(csv.bytes), StandardCharsets.UTF_8, Argument.of(CsvHeterogeneousAnimal), header).toList()
+
+        then:
+        values.size() == 2
+        values[0] instanceof CsvHeterogeneousDog
+        values[0].name == "Buddy"
+        values[0].barkVolume == 10
+        values[1] instanceof CsvHeterogeneousCat
+        values[1].name == "Whiskers"
+        values[1].lives == 9
+    }
+
+    void "heterogeneous list round trip"() {
+        given:
+        def dog = new CsvHeterogeneousDog("Buddy", 10)
+        def cat = new CsvHeterogeneousCat("Whiskers", 9)
+        def header = CsvHeader.of("type", "name", "barkVolume", "lives")
+
+        when:
+        def output = new ByteArrayOutputStream()
+        mapper.writeValues(output, StandardCharsets.UTF_8, Argument.of(CsvHeterogeneousAnimal), [dog, cat], header)
+        def csv = output.toString(StandardCharsets.UTF_8)
+        def values = mapper.readValues(new ByteArrayInputStream(csv.bytes), StandardCharsets.UTF_8, Argument.of(CsvHeterogeneousAnimal), header).toList()
+
+        then:
+        values.size() == 2
+        values[0] instanceof CsvHeterogeneousDog
+        values[0].name == "Buddy"
+        values[0].barkVolume == 10
+        values[1] instanceof CsvHeterogeneousCat
+        values[1].name == "Whiskers"
+        values[1].lives == 9
+    }
+
+    void "heterogeneous header order different from declaration order decodes"() {
+        given:
+        def csv = "name,type,lives,barkVolume\nWhiskers,cat,9,\nBuddy,dog,,10\n"
+        def header = CsvHeader.of("name", "type", "lives", "barkVolume")
+
+        when:
+        def values = mapper.readValues(new ByteArrayInputStream(csv.bytes), StandardCharsets.UTF_8, Argument.of(CsvHeterogeneousAnimal), header).toList()
+
+        then:
+        values.size() == 2
+        values[0] instanceof CsvHeterogeneousCat
+        values[0].name == "Whiskers"
+        values[0].lives == 9
+        values[1] instanceof CsvHeterogeneousDog
+        values[1].name == "Buddy"
+        values[1].barkVolume == 10
+    }
+
+    void "heterogeneous missing discriminator column throws"() {
+        given:
+        def csv = "name,barkVolume,lives\nBuddy,10,\n"
+        def header = CsvHeader.of("name", "barkVolume", "lives")
+
+        when:
+        mapper.readValues(new ByteArrayInputStream(csv.bytes), StandardCharsets.UTF_8, Argument.of(CsvHeterogeneousAnimal), header).toList()
+
+        then:
+        def e = thrown(Exception)
+        rootCause(e).message.contains("type") || rootCause(e).message.contains("discriminator")
+    }
+
+    void "heterogeneous unknown discriminator value throws"() {
+        given:
+        def csv = "type,name,barkVolume,lives\nfish,Nemo,,\n"
+        def header = CsvHeader.of("type", "name", "barkVolume", "lives")
+
+        when:
+        mapper.readValues(new ByteArrayInputStream(csv.bytes), StandardCharsets.UTF_8, Argument.of(CsvHeterogeneousAnimal), header).toList()
+
+        then:
+        thrown(Exception)
+    }
+
+    void "CsvHeader.forType produces union of subtype columns"() {
+        given:
+        def registry = mapper.getSerdeRegistry()
+
+        when:
+        def header = CsvHeader.forType(Argument.of(CsvHeterogeneousAnimal), registry)
+
+        then:
+        header.columns().containsAll(["type", "name", "barkVolume", "lives"])
+    }
+
+    void "heterogeneous narrow header drops extra columns by default"() {
+        given:
+        def dog = new CsvHeterogeneousDog("Buddy", 10)
+        def narrowHeader = CsvHeader.of("type", "name")
+
+        when:
+        def output = new ByteArrayOutputStream()
+        mapper.writeValues(output, StandardCharsets.UTF_8, Argument.of(CsvHeterogeneousAnimal), [dog], narrowHeader)
+        def csv = output.toString(StandardCharsets.UTF_8)
+
+        then:
+        csv.trim() == "type,name\ndog,Buddy"
+    }
+
+    void "heterogeneous strict throws on unknown column"() {
+        given:
+        def dog = new CsvHeterogeneousDog("Buddy", 10)
+        def narrowHeader = CsvHeader.of("type", "name")
+        def options = CsvListOptions.of(CsvUnknownColumnPolicy.STRICT)
+
+        when:
+        def output = new ByteArrayOutputStream()
+        mapper.writeValues(output, StandardCharsets.UTF_8, Argument.of(CsvHeterogeneousAnimal), [dog], narrowHeader, options)
+
+        then:
+        def e = thrown(Exception)
+        rootCause(e).message.contains("barkVolume")
+    }
+
+    void "heterogeneous requested column missing from file throws"() {
+        given:
+        def csv = "type,name\ncat,Whiskers\n"
+        def header = CsvHeader.of("type", "name", "lives")
+
+        when:
+        mapper.readValues(new ByteArrayInputStream(csv.bytes), StandardCharsets.UTF_8, Argument.of(CsvHeterogeneousAnimal), header).toList()
+
+        then:
+        thrown(Exception)
+    }
+
+    void "heterogeneous extra file column ignored on read by default"() {
+        given:
+        def csv = "type,name,barkVolume,lives,extra\ndog,Buddy,10,,hello\ncat,Whiskers,,9,world\n"
+        def header = CsvHeader.of("type", "name", "barkVolume", "lives")
+
+        when:
+        def values = mapper.readValues(new ByteArrayInputStream(csv.bytes), StandardCharsets.UTF_8, Argument.of(CsvHeterogeneousAnimal), header).toList()
+
+        then:
+        values.size() == 2
+        values[0] instanceof CsvHeterogeneousDog
+        values[0].name == "Buddy"
+        values[1] instanceof CsvHeterogeneousCat
+        values[1].lives == 9
+    }
+
+    void "heterogeneous strict throws on unknown file column on read"() {
+        given:
+        def csv = "type,name,barkVolume,lives,extra\ndog,Buddy,10,,hello\n"
+        def header = CsvHeader.of("type", "name", "barkVolume", "lives")
+        def options = CsvListOptions.of(CsvUnknownColumnPolicy.STRICT)
+
+        when:
+        mapper.readValues(new StringReader(csv), Argument.of(CsvHeterogeneousAnimal), header, options).toList()
+
+        then:
+        def e = thrown(Exception)
+        def root = rootCause(e)
+        root instanceof CsvException
+        root.message.contains("extra")
+    }
+
+    void "homogeneous strict throws on unknown file column on read"() {
+        given:
+        def csv = "name,age,extra\nAlice,30,hello\n"
+        def header = CsvHeader.of("name", "age")
+        def options = CsvListOptions.of(CsvUnknownColumnPolicy.STRICT)
+
+        when:
+        mapper.readAll(csv, Person, header, options).toList()
+
+        then:
+        def e = thrown(Exception)
+        def root = rootCause(e)
+        root instanceof CsvException
+        root.message.contains("extra")
+    }
+
+    void "heterogeneous duplicate header columns rejected"() {
+        when:
+        CsvHeader.of("type", "name", "type")
+
+        then:
+        thrown(IllegalArgumentException)
+    }
+
+    void "heterogeneous blank header column rejected"() {
+        when:
+        CsvHeader.of("type", " ")
+
+        then:
+        thrown(IllegalArgumentException)
+    }
+
+    void "heterogeneous list of maps projects by key"() {
+        given:
+        def rows = [
+            [type: "dog", name: "Buddy", barkVolume: 10],
+            [type: "cat", name: "Whiskers", lives: 9]
+        ]
+        def header = CsvHeader.of("type", "name", "barkVolume", "lives")
+
+        when:
+        def output = new ByteArrayOutputStream()
+        mapper.writeValues(output, StandardCharsets.UTF_8, Argument.of(Map), rows, header)
+        def csv = output.toString(StandardCharsets.UTF_8)
+
+        then:
+        def lines = csv.trim().split("\n")
+        lines.size() == 3
+        lines[0] == "type,name,barkVolume,lives"
+        lines[1] == "dog,Buddy,10,"
+        lines[2] == "cat,Whiskers,,9"
+    }
+
+    void "heterogeneous streaming write does not materialize all elements"() {
+        given:
+        def header = CsvHeader.of("type", "name", "barkVolume", "lives")
+        int consumed = 0
+        Iterable<CsvHeterogeneousAnimal> values = () -> new Iterator<CsvHeterogeneousAnimal>() {
+            private int index
+
+            @Override
+            boolean hasNext() {
+                index < 100
+            }
+
+            @Override
+            CsvHeterogeneousAnimal next() {
+                consumed++
+                index++
+                if (index % 2 == 0) {
+                    new CsvHeterogeneousDog("Dog" + index, index)
+                } else {
+                    new CsvHeterogeneousCat("Cat" + index, index)
+                }
+            }
+        }
+
+        when:
+        def output = new ByteArrayOutputStream()
+        mapper.writeValues(output, StandardCharsets.UTF_8, Argument.of(CsvHeterogeneousAnimal), values, header)
+        def csv = output.toString(StandardCharsets.UTF_8)
+
+        then:
+        consumed == 100
+        csv.trim().split("\n").size() == 101
+    }
+
+    void "MULTI shape on a non-Iterable type is rejected by readValue"() {
+        given:
+        def csv = "name,age\nAlice,30\nBob,25\n"
+
+        when:
+        mapper.readValue(new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8)), Argument.of(CsvMultiPerson))
+
+        then:
+        def e = thrown(CsvShapeException)
+        e.expectedShape == CsvFormat.Shape.MULTI
+        e.message.contains("MULTI")
+        e.message.contains("readValues")
+    }
+
+    void "MULTI shape on a non-Iterable type still reads via readValues"() {
+        given:
+        def csv = "name,age\nAlice,30\nBob,25\n"
+
+        expect:
+        mapper.readValues(new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8, Argument.of(CsvMultiPerson)).toList() ==
+            [new CsvMultiPerson("Alice", 30), new CsvMultiPerson("Bob", 25)]
+    }
+
+    void "SINGLE shape rejects a second record on readValue and readValues"() {
+        given:
+        def csv = "name,age\nAlice,30\nBob,25\n"
+
+        when:
+        mapper.readValue(new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8)), Argument.of(CsvSinglePerson))
+
+        then:
+        def singleError = thrown(CsvShapeException)
+        singleError.expectedShape == CsvFormat.Shape.SINGLE
+
+        when:
+        mapper.readValues(new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8, Argument.of(CsvSinglePerson)).toList()
+
+        then:
+        def listError = thrown(Exception)
+        def root = rootCause(listError) as CsvShapeException
+        root.expectedShape == CsvFormat.Shape.SINGLE
+    }
+
+    void "SINGLE shape returns the only record when there is exactly one"() {
+        given:
+        def csv = "name,age\nAlice,30\n"
+
+        expect:
+        mapper.readValue(new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8)), Argument.of(CsvSinglePerson)) ==
+            new CsvSinglePerson("Alice", 30)
+    }
+
+    void "FIRST shape returns the first record and ignores the rest"() {
+        given:
+        def csv = "name,age\nAlice,30\nBob,25\n"
+
+        expect:
+        mapper.readValue(new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8)), Argument.of(CsvFirstPerson)) ==
+            new CsvFirstPerson("Alice", 30)
+        mapper.readValues(new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8, Argument.of(CsvFirstPerson)).toList() ==
+            [new CsvFirstPerson("Alice", 30)]
+    }
+
+    void "INFER shape on readValue rejects a second record"() {
+        given:
+        def csv = "name,age\nAlice,30\nBob,25\n"
+
+        when:
+        mapper.readValue(new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8)), Argument.of(Person))
+
+        then:
+        def e = thrown(CsvShapeException)
+        e.expectedShape == CsvFormat.Shape.SINGLE
+    }
+
+    void "readAll enforces SINGLE shape via iteration and indexed access"() {
+        given:
+        def csv = "name,age\nAlice,30\nBob,25\n"
+
+        when:
+        mapper.readAll(csv, CsvSinglePerson).toList()
+
+        then:
+        def iterationThrown = thrown(Exception)
+        def iterationError = rootCause(iterationThrown) as CsvShapeException
+        iterationError.expectedShape == CsvFormat.Shape.SINGLE
+
+        when:
+        mapper.readAll(csv, CsvSinglePerson).size()
+
+        then:
+        def sizeThrown = thrown(Exception)
+        def sizeError = rootCause(sizeThrown) as CsvShapeException
+        sizeError.expectedShape == CsvFormat.Shape.SINGLE
+
+        expect:
+        mapper.readAll("name,age\nAlice,30\n", CsvSinglePerson).toList() == [new CsvSinglePerson("Alice", 30)]
+    }
+
+    void "readAll enforces FIRST shape"() {
+        given:
+        def csv = "name,age\nAlice,30\nBob,25\n"
+
+        expect:
+        mapper.readAll(csv, CsvFirstPerson).toList() == [new CsvFirstPerson("Alice", 30)]
+        mapper.readAll(csv, CsvFirstPerson).size() == 1
+        mapper.readAll(csv, CsvFirstPerson).get(0) == new CsvFirstPerson("Alice", 30)
+    }
+
+    void "readAll reads every record for MULTI and INFER shapes"() {
+        given:
+        def csv = "name,age\nAlice,30\nBob,25\n"
+
+        expect:
+        mapper.readAll(csv, CsvMultiPerson).toList() == [new CsvMultiPerson("Alice", 30), new CsvMultiPerson("Bob", 25)]
+        mapper.readAll(csv, Person).toList() == [new Person("Alice", 30), new Person("Bob", 25)]
     }
 }

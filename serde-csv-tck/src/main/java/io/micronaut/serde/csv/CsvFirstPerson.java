@@ -13,10 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-/**
- * CSV mappers package.
- */
-@NullMarked
-package io.micronaut.serde.csv.apache.commons.mapper;
+package io.micronaut.serde.csv;
 
-import org.jspecify.annotations.NullMarked;
+import io.micronaut.serde.annotation.Serdeable;
+import io.micronaut.serde.csv.annotation.CsvFormat;
+
+/**
+ * Test fixture that declares {@link CsvFormat.Shape#FIRST} on a non-{@code Iterable} type.
+ */
+@Serdeable
+@CsvFormat(header = CsvFormat.Header.PRESENT, shape = CsvFormat.Shape.FIRST)
+public record CsvFirstPerson(String name, int age) {
+}

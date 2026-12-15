@@ -21,6 +21,7 @@ import io.micronaut.core.beans.BeanProperty;
 import io.micronaut.core.type.Argument;
 import io.micronaut.serde.Encoder;
 import io.micronaut.serde.Serializer;
+import io.micronaut.serde.csv.encoder.CsvEncoder;
 import io.micronaut.serde.csv.introspection.CsvFormatConfig;
 import io.micronaut.serde.csv.introspection.CsvIntrospection;
 import org.jspecify.annotations.Nullable;
@@ -28,35 +29,44 @@ import org.jspecify.annotations.Nullable;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 /**
  * CSV-aware {@link Serializer} for bean types. Drives {@link CsvEncoder} from
- * {@link CsvIntrospection#formatFor(Class)} so column order, renames, ignores,
- * inline nested beans, null values and scalar formatting are honored.
+ * {@link CsvIntrospection#formatFor(Class)} so column order, renames and ignores are honored.
+ * Bean-valued properties are handled by the encoder: this serializer only resolves the property
+ * serializer and delegates to it.
+ *
+ * <p>Instances hold only type-level metadata, so one instance is cached per type and shared
+ * between documents and threads. Property serializers are resolved from the encoder context of
+ * each document instead of being held here.</p>
  */
 public final class CsvBeanSerializer implements Serializer<Object> {
 
     private final Class<?> type;
-    private final CsvLineEncoder codec;
     private final @Nullable BeanIntrospection<?> introspection;
-    private final CsvFormatConfig fmt;
     private final List<String> columns;
-    private final List<String> propNames;
+    private final List<@Nullable BeanProperty<?, ?>> properties;
+    private final Function<Class<?>, CsvBeanSerializer> beanSerializerFactory;
 
-    public CsvBeanSerializer(Class<?> type, CsvLineEncoder codec) {
+    public CsvBeanSerializer(Class<?> type) {
+        this(type, CsvBeanSerializer::new);
+    }
+
+    CsvBeanSerializer(Class<?> type, Function<Class<?>, CsvBeanSerializer> beanSerializerFactory) {
         this.type = type;
-        this.codec = codec;
+        this.beanSerializerFactory = beanSerializerFactory;
         BeanIntrospection<?> bi = BeanIntrospector.SHARED.findIntrospection(type).orElse(null);
         this.introspection = bi;
         CsvFormatConfig f = CsvIntrospection.formatFor(type);
-        this.fmt = f;
         if (bi == null) {
             this.columns = List.of();
-            this.propNames = List.of();
+            this.properties = List.of();
         } else {
             List<String> cols = CsvColumnResolution.resolveColumns(f, bi);
+            List<String> propNames = CsvColumnResolution.resolvePropNames(f, bi, cols);
             this.columns = cols;
-            this.propNames = CsvColumnResolution.resolvePropNames(f, bi, cols);
+            this.properties = resolveProperties(bi, cols, propNames);
         }
     }
 
@@ -65,74 +75,123 @@ public final class CsvBeanSerializer implements Serializer<Object> {
         if (introspection == null) {
             throw new IOException("No bean introspection for " + this.type);
         }
-        CsvEncoder csvEncoder = (CsvEncoder) encoder;
-        csvEncoder.encodeObject(type);
-        if (fmt.propertyFormats().isEmpty()) {
-            // Fast path: no nested property formats, write cells directly to the encoder
-            // without allocating a temporary cells list per row.
-            for (int i = 0; i < columns.size(); i++) {
-                String propName = (i < propNames.size()) ? propNames.get(i) : columns.get(i);
-                @SuppressWarnings("unchecked")
-                BeanProperty<Object, Object> prop = (BeanProperty<Object, Object>) introspection.getProperty(propName).orElse(null);
-                Object v = null;
-                if (prop != null) {
-                    try {
-                        v = prop.get(value);
-                    } catch (UnsupportedOperationException ignored) {
-                        // write-only property: skip
-                    }
-                }
-                csvEncoder.addColumn(columns.get(i), v);
-            }
-        } else {
-            List<@Nullable Object> cells = renderCells(value, fmt, introspection, columns, propNames);
-            for (int i = 0; i < columns.size(); i++) {
-                csvEncoder.addColumn(columns.get(i), cells.get(i));
+        if (!(encoder instanceof CsvEncoder)) {
+            throw new IOException("The CSV bean serializer requires a CSV encoder");
+        }
+        CsvEncoder csvEncoder = (CsvEncoder) encoder.encodeObject(type);
+        for (int i = 0; i < columns.size(); i++) {
+            String column = columns.get(i);
+            Object v = readProperty(properties.get(i), value);
+            csvEncoder.encodeKey(column);
+            if (v == null) {
+                csvEncoder.encodeNull();
+            } else {
+                serializeProperty(csvEncoder, context, i, v);
             }
         }
         csvEncoder.finishStructure();
     }
 
-    private List<@Nullable Object> renderCells(Object value, CsvFormatConfig fmt, BeanIntrospection<?> introspection,
-                                               List<String> columns, List<String> propNames) throws IOException {
-        List<@Nullable Object> cells = new ArrayList<>(columns.size());
-        for (int i = 0; i < columns.size(); i++) {
-            String propName = (i < propNames.size()) ? propNames.get(i) : columns.get(i);
-            @SuppressWarnings("unchecked")
-            BeanProperty<Object, Object> prop = (BeanProperty<Object, Object>) introspection.getProperty(propName).orElse(null);
-            Object v = null;
-            if (prop != null) {
-                try {
-                    v = prop.get(value);
-                } catch (UnsupportedOperationException ignored) {
-                    // write-only property: skip
-                }
-            }
-            CsvFormatConfig.CsvPropertyFormat pf = fmt.propertyFormats().get(propName);
-            if (v == null) {
-                cells.add(null);
-            } else if (pf != null) {
-                BeanIntrospection<?> bi = BeanIntrospector.SHARED.findIntrospection(v.getClass()).orElse(null);
-                if (bi == null) {
-                    cells.add(String.valueOf(v));
-                } else {
-                    List<String> nestedColumns = CsvColumnResolution.resolveColumns(pf.config(), bi);
-                    List<@Nullable Object> nestedCells = renderCells(v, pf.config(), bi, nestedColumns,
-                        CsvColumnResolution.resolvePropNames(pf.config(), bi, nestedColumns));
-                    cells.add(codec.encodeLine(pf.config(), toStrings(nestedCells)));
-                }
-            } else {
-                cells.add(v);
-            }
+    /**
+     * Serializes a property value by resolving its serializer from the encoder context and
+     * delegating to it. A bean value is encoded as a single cell by {@link CsvEncoder}, so the
+     * bean serializer does not need to know how a property is represented.
+     */
+    private void serializeProperty(CsvEncoder csvEncoder,
+                                   Serializer.EncoderContext context,
+                                   int index,
+                                   Object value) throws IOException {
+        Argument<?> arg = propertyArgument(index);
+        if (arg == null) {
+            csvEncoder.addColumn(columns.get(index), value);
+            return;
         }
-        return cells;
+        Serializer<?> serializer = resolveSerializer(context, arg);
+        if (serializer == null) {
+            csvEncoder.addColumn(columns.get(index), value);
+            return;
+        }
+        serializeWith(csvEncoder, context, arg, value, serializer);
     }
 
-    private static List<@Nullable String> toStrings(List<@Nullable Object> values) {
-        List<@Nullable String> strings = new ArrayList<>(values.size());
-        for (Object value : values) {
-            strings.add(value == null ? null : String.valueOf(value));
+    /**
+     * Resolves the serializer of a property from the registry. Serializers can be bound to the
+     * context of the document being encoded, so they are resolved per document instead of being
+     * cached on this type-level instance, which is shared between documents and threads.
+     *
+     * @param context The encoder context of the current document
+     * @param arg     The property argument, including its annotations
+     * @return The serializer, or {@code null} when the value should be written as a raw cell
+     */
+    @SuppressWarnings("unchecked")
+    private @Nullable Serializer<?> resolveSerializer(Serializer.EncoderContext context, Argument<?> arg) {
+        try {
+            Argument<Object> objectArg = (Argument<Object>) arg;
+            return CsvObjectMapper.needsCsvBeanSerde(arg.getType())
+                ? beanSerializerFactory.apply(arg.getType())
+                : context.findSerializer(objectArg).createSpecific(context, objectArg);
+        } catch (Exception e) {
+            // If serializer creation fails, fall back to a direct column write.
+            return null;
         }
-        return strings;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void serializeWith(CsvEncoder csvEncoder,
+                                      Serializer.EncoderContext context,
+                                      Argument<?> arg,
+                                      Object value,
+                                      Serializer<?> serializer) throws IOException {
+        ((Serializer<Object>) serializer).serialize(csvEncoder, context, arg, value);
+    }
+
+    /**
+     * Gets the {@link Argument} for the property at the given column index. The argument
+     * carries the property annotations, including a property-level CSV format, so the encoder
+     * can resolve the format of a bean value without the bean serializer inspecting it.
+     */
+    private @Nullable Argument<?> propertyArgument(int index) {
+        BeanProperty<?, ?> property = properties.get(index);
+        return property == null ? null : property.asArgument();
+    }
+
+    /**
+     * Resolves the bean properties backing the given columns once per type, so the row path
+     * reads the property directly instead of looking it up by name (which allocates an
+     * {@link java.util.Optional}) for every cell of every row.
+     *
+     * @param introspection The bean introspection
+     * @param columns       The CSV columns
+     * @param propNames     The bean property names aligned with {@code columns}
+     * @return The properties aligned with {@code columns}, with {@code null} for write-only
+     *         or unknown properties
+     */
+    private static List<@Nullable BeanProperty<?, ?>> resolveProperties(BeanIntrospection<?> introspection,
+                                                                        List<String> columns,
+                                                                        List<String> propNames) {
+        List<@Nullable BeanProperty<?, ?>> properties = new ArrayList<>(columns.size());
+        for (int i = 0; i < columns.size(); i++) {
+            String propName = (i < propNames.size()) ? propNames.get(i) : columns.get(i);
+            properties.add(introspection.getProperty(propName).orElse(null));
+        }
+        return properties;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static @Nullable Object readProperty(@Nullable BeanProperty<?, ?> property, Object value) {
+        if (property == null) {
+            return null;
+        }
+        try {
+            return ((BeanProperty<Object, Object>) property).get(value);
+        } catch (UnsupportedOperationException e) {
+            // write-only property: skip
+            return null;
+        }
+    }
+
+    @Override
+    public String toString() {
+        return "CsvBeanSerializer[" + type.getName() + ']';
     }
 }

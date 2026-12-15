@@ -33,7 +33,9 @@ snippet::example.PersonTest[project-base="doc-examples/example-csv"]
 
 Encoding methods such as `writeToString` and `writeValue` return or write a trailing line separator. Reading a single value with `readAll(...).iterator().next()` is equivalent to `read(String, Class)`, which returns `null` for empty input.
 
-Reading is lazy: records are decoded while the returned `Iterable` is iterated instead of being collected up front. String-backed iterables can be iterated independently, including from multiple threads. Iterables backed by an `InputStream` are single-use because the stream cannot be replayed; consume them once, on one thread.
+Reading and writing are streaming: records are decoded and encoded one at a time without buffering all items in memory. The `readValues(InputStream, ...)` and `readValues(Reader, ...)` methods return a lazy `Iterable` that decodes records on demand during iteration. For writing, use the `Writer`-based overloads (`writeValue(Writer, ...)` and `writeValues(Writer, ...)`) to stream directly to a `Writer` without intermediate buffering.
+
+String-backed iterables (`readAll(String)`) can be iterated independently, including from multiple threads. Iterables backed by an `InputStream` or `Reader` are single-use because the stream cannot be replayed; consume them once, on one thread.
 
 === Controlling the format
 
@@ -96,7 +98,7 @@ public record Person(String name, int age) {
 | How many CSV records map to the target value. Use `SINGLE` to reject extra records, `FIRST` to ignore them, or `MULTI` to read every record into a collection.
 |===
 
-NOTE: The `shape` attribute is enforced by the HTTP message body handler when it binds a single value; the `CsvMapper` API reads the first record unless you request an `Iterable`.
+NOTE: The `shape` attribute is enforced by `CsvObjectMapper`. For a non-`Iterable` target, `SINGLE` (the default) rejects additional records, `FIRST` ignores them, and `MULTI` is invalid. For an `Iterable` target, `MULTI` (the default) reads every record, `SINGLE` rejects extra records, and `FIRST` reads only the first record.
 
 Use ann:serde.csv.annotation.CsvProperty[] to rename a column, force its position, or exclude a property:
 
@@ -168,6 +170,36 @@ record Employee(String id, @CsvFormat(delimiter = '|') Person person) {
 
 The example writes a `person` column containing `Alice|30`. The inline value never has its own header row; the outer record still uses the property name as the column name. Both backends read the same representation back into the nested bean.
 
+NOTE: A nested bean is only supported when the property is annotated with ann:serde.csv.annotation.CsvFormat[]. A CSV row is a flat list of cells, so an unannotated nested object has nowhere to go; serialization fails with a `CsvException` that names the offending type rather than silently dropping the property. Flatten the nested values into the outer bean, or annotate the property to encode them inline.
+
+=== Explicit headers for lists
+
+For collections, pass a `CsvHeader` (a finite, ordered list of CSV column names) to `readValues`/`writeValues`; rows are projected onto those columns. Use `CsvHeader.forType(elementType, csv)` to derive the union header across a type's deserializable subtypes instead of enumerating it.
+
+[source,java]
+----
+CsvHeader header = CsvHeader.of("name", "age");
+csv.writeValues(out, StandardCharsets.UTF_8, Argument.of(Person.class), people, header);
+Iterable<Person> read = csv.readValues(inputStream, StandardCharsets.UTF_8, Argument.of(Person.class), header);
+----
+
+Columns outside the header are dropped on write under the default `IGNORE` policy (`CsvUnknownColumnPolicy.STRICT` throws instead); a requested column missing from the file header is an error on read, while a missing cell in a row reads as `null`.
+
+=== Heterogeneous lists
+
+A type with subtype metadata (`@JsonTypeInfo`/`@JsonSubTypes` or `@Serdeable.SubTypes`) can be read/written as a list: each row resolves to its runtime subtype from the discriminator column and maps onto that subtype's columns. The header must include the discriminator (hard error otherwise); `CsvHeader.forType` derives the union header across subtypes:
+
+[source,csv]
+----
+type,name,barkVolume,lives
+dog,Buddy,10,
+cat,Whiskers,,9
+----
+
+=== Iterable-backed beans are not lists
+
+A bean POJO that happens to implement `Iterable` is still one bean (like Jackson Databind), not a list: `readValue`/`writeValue` with `Argument.of(Pojo.class)` and HTTP bodies use the single-bean path; only genuine collection arguments take the list path.
+
 === HTTP
 
 `micronaut-serde-csv` registers a message body handler for `text/csv`. Controllers and declarative clients can therefore bind CSV request and response bodies through the same `@Serdeable` types:
@@ -191,7 +223,7 @@ public class PersonController {
 }
 ----
 
-Ordering rules are enforced when reading into a single value: if more than one record is decoded, a api:serde.csv.error.CsvShapeException[] is raised unless the shape is `FIRST` or the target is an `Iterable`.
+The `shape` attribute is enforced by `CsvObjectMapper`. For a non-`Iterable` target, `SINGLE` (the default) rejects additional records, `FIRST` ignores them, and `MULTI` is invalid: a single-value `readValue` fails fast with a `CsvShapeException` instead of silently returning the first record — use `readValues` to read every record. For an `Iterable` target, `MULTI` (the default) reads every record, `SINGLE` rejects extra records, and `FIRST` reads only the first record.
 
 === Native image
 

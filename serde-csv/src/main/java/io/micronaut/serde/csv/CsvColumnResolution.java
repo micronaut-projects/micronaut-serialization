@@ -48,7 +48,7 @@ final class CsvColumnResolution {
         if (!columns.isEmpty()) {
             return fmt.propertyNames();
         }
-        List<String> resolved = new ArrayList<>(columns.size());
+        List<String> resolved = new ArrayList<>(introspection.getBeanProperties().size());
         for (BeanProperty<?, ?> p : introspection.getBeanProperties()) {
             resolved.add(p.getName());
         }

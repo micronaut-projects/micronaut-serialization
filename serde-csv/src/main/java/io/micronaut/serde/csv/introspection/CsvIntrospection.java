@@ -21,7 +21,9 @@ import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.beans.BeanIntrospection;
 import io.micronaut.core.beans.BeanIntrospector;
 import io.micronaut.core.beans.BeanProperty;
+import io.micronaut.core.type.Argument;
 import io.micronaut.serde.config.annotation.SerdeConfig;
+import io.micronaut.serde.csv.CsvMetadataRegistry;
 import io.micronaut.serde.csv.annotation.CsvFormat;
 import io.micronaut.serde.csv.annotation.CsvProperty;
 import org.jspecify.annotations.Nullable;
@@ -29,11 +31,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Resolves the CSV format and column layout for a bean type from the compile-time generated
@@ -42,14 +41,18 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>This is the runtime seam shared by the CSV backends: the Apache Commons CSV and Jackson
  * CSV mappers both consume the resulting {@link CsvFormatConfig}. Resolution never uses
  * reflection, so it is compatible with GraalVM native images, and the result is cached per
- * type so the serialization hot path only performs a map lookup.</p>
+ * type so the serialization hot path only performs a cache lookup.</p>
  * @since 3.2.5
  */
 @Internal
 public final class CsvIntrospection {
 
-    private static final Map<Class<?>, CsvFormatConfig> CACHE = new ConcurrentHashMap<>();
-    private static final ThreadLocal<Set<Class<?>>> RESOLVING = ThreadLocal.withInitial(HashSet::new);
+    private static final ClassValue<CsvFormatConfig> CACHE = new ClassValue<>() {
+        @Override
+        protected CsvFormatConfig computeValue(Class<?> type) {
+            return resolve(type);
+        }
+    };
 
     private CsvIntrospection() {
     }
@@ -58,28 +61,32 @@ public final class CsvIntrospection {
      * Resolves and caches the CSV format for the given type. Types without an introspection
      * or without CSV annotations resolve to {@link CsvFormatConfig#DEFAULT}.
      *
+     * <p>The cache is a {@link ClassValue} so that entries are released together with the
+     * class they describe instead of pinning application classes for the lifetime of the
+     * JVM.</p>
+     *
      * @param type The bean type
      * @return The resolved format
      */
     public static CsvFormatConfig formatFor(Class<?> type) {
-        CsvFormatConfig cached = CACHE.get(type);
-        if (cached != null) {
-            return cached;
+        return CACHE.get(type);
+    }
+
+    /**
+     * Resolves the CSV format that applies to a value described by the given argument. A
+     * {@link CsvFormat} annotation carried by the argument (for example on the annotated
+     * bean property) overrides the format of the argument's own type. The returned format is
+     * the format of a single, self-contained CSV value, so it never has its own header row.
+     *
+     * @param type The argument describing the value
+     * @return The resolved format
+     */
+    public static CsvFormatConfig formatFor(Argument<?> type) {
+        CsvMetadataRegistry meta = CsvMetadataRegistry.instance();
+        if (meta != null) {
+            return meta.formatConfigFor(type);
         }
-        Set<Class<?>> resolving = RESOLVING.get();
-        if (!resolving.add(type)) {
-            return CsvFormatConfig.DEFAULT;
-        }
-        try {
-            CsvFormatConfig resolved = resolve(type);
-            CsvFormatConfig existing = CACHE.putIfAbsent(type, resolved);
-            return existing == null ? resolved : existing;
-        } finally {
-            resolving.remove(type);
-            if (resolving.isEmpty()) {
-                RESOLVING.remove();
-            }
-        }
+        return CsvMetadataRegistry.computeFormatConfig(type);
     }
 
     /**
@@ -112,51 +119,12 @@ public final class CsvIntrospection {
         String[] configuredColumns = format == null ? new String[0] : format.stringValues("columns");
         ResolvedColumns resolved = resolveColumns(introspection, metadata, configuredColumns);
         boolean explicitColumns = configuredColumns.length > 0;
-        Map<String, CsvFormatConfig.CsvPropertyFormat> propertyFormats = resolvePropertyFormats(introspection);
         CsvFormatConfig csvFormatConfig = CsvFormatConfig.DEFAULT
-            .withColumns(explicitColumns, resolved.columns(), resolved.propertyNames())
-            .withPropertyFormats(propertyFormats);
+            .withColumns(explicitColumns, resolved.columns(), resolved.propertyNames());
         if (format == null) {
             return csvFormatConfig;
         }
         return CsvFormatConfig.of(format, csvFormatConfig);
-    }
-
-    private static Map<String, CsvFormatConfig.CsvPropertyFormat> resolvePropertyFormats(BeanIntrospection<?> introspection) {
-        Map<String, CsvFormatConfig.CsvPropertyFormat> formats = new LinkedHashMap<>();
-        for (BeanProperty<?, ?> property : introspection.getBeanProperties()) {
-            AnnotationValue<CsvFormat> format = property.getAnnotationMetadata()
-                .findAnnotation(CsvFormat.class)
-                .orElse(null);
-            if (format == null) {
-                continue;
-            }
-            Class<?> propertyType = property.getType();
-            CsvFormatConfig nested = formatFor(propertyType);
-            formats.put(property.getName(), new CsvFormatConfig.CsvPropertyFormat(
-                propertyType,
-                resolveInlineFormat(format, nested)
-            ));
-        }
-        for (BeanProperty<?, ?> property : introspection.getBeanProperties()) {
-            CsvFormatConfig.CsvPropertyFormat format = formats.get(property.getName());
-            if (format == null) {
-                continue;
-            }
-            AnnotationMetadata propertyMetadata = property.getAnnotationMetadata();
-            propertyMetadata.stringValue(SerdeConfig.class, SerdeConfig.PROPERTY)
-                .filter(name -> !name.isEmpty())
-                .ifPresent(name -> formats.putIfAbsent(name, format));
-            propertyMetadata.findAnnotation(CsvProperty.class)
-                .flatMap(csvProperty -> csvProperty.stringValue("name"))
-                .filter(name -> !name.isEmpty())
-                .ifPresent(name -> formats.putIfAbsent(name, format));
-        }
-        return formats;
-    }
-
-    private static CsvFormatConfig resolveInlineFormat(AnnotationValue<CsvFormat> format, CsvFormatConfig nested) {
-        return CsvFormatConfig.of(format, nested);
     }
 
     private static ResolvedColumns resolveColumns(BeanIntrospection<?> introspection,
@@ -168,6 +136,7 @@ public final class CsvIntrospection {
         }
         List<Column> columns = new ArrayList<>();
         int index = 0;
+        boolean hasExplicitOrder = false;
         for (BeanProperty<?, ?> property : introspection.getBeanProperties()) {
             AnnotationValue<CsvProperty> csvProperty = property.getAnnotationMetadata()
                 .findAnnotation(CsvProperty.class)
@@ -185,15 +154,20 @@ public final class CsvIntrospection {
             if (csvProperty != null) {
                 name = csvProperty.stringValue("name").filter(value -> !value.isEmpty()).orElse(name);
                 order = csvProperty.intValue("order").orElse(-1);
+                if (order >= 0) {
+                    hasExplicitOrder = true;
+                }
             }
             columns.add(new Column(name, originalName, originalName, order, index++));
         }
         String[] unifiedOrder = metadata.stringValues(SerdeConfig.META_ANNOTATION_PROPERTY_ORDER);
         if (unifiedOrder.length > 0) {
             sortByPropertyOrder(columns, unifiedOrder);
-        } else {
+        } else if (hasExplicitOrder) {
+            // Sort by @CsvProperty(order) even without @CsvFormat
             sort(columns);
         }
+        // else: keep declaration order (no sorting)
         List<String> names = new ArrayList<>(columns.size());
         List<String> propertyNames = new ArrayList<>(columns.size());
         for (Column column : columns) {
@@ -225,18 +199,10 @@ public final class CsvIntrospection {
     }
 
     private static void sort(List<Column> columns) {
-        boolean hasExplicitOrder = false;
-        for (Column column : columns) {
-            if (column.order() >= 0) {
-                hasExplicitOrder = true;
-                break;
-            }
-        }
-        if (hasExplicitOrder) {
-            columns.sort(Comparator
-                .comparingInt((Column column) -> column.order() < 0 ? Integer.MAX_VALUE : column.order())
-                .thenComparingInt(Column::index));
-        }
+        // Caller ensures at least one column has explicit order
+        columns.sort(Comparator
+            .comparingInt((Column column) -> column.order() < 0 ? Integer.MAX_VALUE : column.order())
+            .thenComparingInt(Column::index));
     }
 
     private static @Nullable BeanIntrospection<?> findIntrospection(Class<?> type) {

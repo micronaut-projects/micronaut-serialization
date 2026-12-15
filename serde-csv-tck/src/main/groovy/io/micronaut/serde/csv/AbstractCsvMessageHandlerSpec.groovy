@@ -117,6 +117,46 @@ abstract class AbstractCsvMessageHandlerSpec extends Specification {
         result == "Alice,30\nBob,25\n"
     }
 
+    void "write single iterable-backed bean is not treated as a list"() {
+        when:
+        def codec = createCodec()
+        def output = new ByteArrayOutputStream()
+        def type = Argument.of(CsvIterablePerson)
+        def person = new CsvIterablePerson("Alice", 30)
+        codec.writeTo(type, new MediaType("text/csv"), person, null, output)
+        def result = output.toString(StandardCharsets.UTF_8)
+
+        then:
+        // One row for the bean (name, age columns), not one row per iterated element.
+        result == "name,age\nAlice,30\n"
+    }
+
+    void "read single iterable-backed bean is not treated as a list"() {
+        when:
+        def codec = createCodec()
+        def input = new ByteArrayInputStream("name,age\nAlice,30".getBytes())
+        def type = Argument.of(CsvIterablePerson)
+        def result = codec.read(type, new MediaType("text/csv"), null, input)
+
+        then:
+        result instanceof CsvIterablePerson
+        result.name == "Alice"
+        result.age == 30
+    }
+
+    void "iterable-backed bean is readable as a single bean and as a collection"() {
+        when:
+        def codec = createCodec()
+        def beanType = Argument.of(CsvIterablePerson)
+        def listType = Argument.of(List, CsvIterablePerson)
+        def iterableType = Argument.of(Iterable, CsvIterablePerson)
+
+        then:
+        codec.isReadable(beanType, new MediaType("text/csv"))
+        codec.isReadable(listType, new MediaType("text/csv"))
+        codec.isReadable(iterableType, new MediaType("text/csv"))
+    }
+
     void "write to with null output stream"() {
         when:
         def codec = createCodec()

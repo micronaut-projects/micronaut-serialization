@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.micronaut.serde.csv;
+package io.micronaut.serde.csv.encoder;
 
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.serde.csv.introspection.CsvFormatConfig;
@@ -23,22 +23,22 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Backend SPI for decoding a single CSV record. Implementations delegate the CSV parsing to the
- * backend library.
+ * Backend SPI for encoding a single CSV record. Implementations delegate the CSV quoting and
+ * escaping to the backend library.
  *
  * @since 3.2.5
  */
 @FunctionalInterface
 @Internal
-public interface CsvLineDecoder {
+public interface CsvLineEncoder {
 
     /**
-     * Decodes one CSV record into logical cell values.
+     * Encodes logical cell values as one CSV record.
      *
      * @param format The resolved CSV format
-     * @param line   The encoded record
-     * @return The logical cell values
-     * @throws IOException If the record cannot be decoded
+     * @param cells  The logical cell values
+     * @return The encoded record without a trailing line separator
+     * @throws IOException If the record cannot be encoded
      */
-    List<@Nullable String> decodeLine(CsvFormatConfig format, String line) throws IOException;
+    String encodeLine(CsvFormatConfig format, List<@Nullable String> cells) throws IOException;
 }

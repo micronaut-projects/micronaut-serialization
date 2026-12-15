@@ -16,7 +16,7 @@
 package io.micronaut.serde.csv.jackson;
 
 import io.micronaut.core.annotation.Internal;
-import io.micronaut.serde.csv.CsvEncoder;
+import io.micronaut.serde.csv.encoder.CsvEncoder;
 import io.micronaut.serde.csv.CsvObjectMapper;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.dataformat.csv.CsvFactory;
@@ -26,6 +26,7 @@ import tools.jackson.dataformat.csv.CsvSchema;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
+import java.io.Writer;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.nio.charset.Charset;
@@ -35,7 +36,10 @@ import java.util.List;
 public class JacksonCsvEncoder extends CsvEncoder {
 
     private final CsvFactory csvFactory;
+    @Nullable
     private final OutputStream outputStream;
+    @Nullable
+    private final Writer writer;
     private final Charset charset;
     @Nullable
     private volatile List<String> header;
@@ -58,20 +62,31 @@ public class JacksonCsvEncoder extends CsvEncoder {
     public JacksonCsvEncoder(OutputStream outputStream, CsvFactory csvFactory, Charset charset) {
         this.csvFactory = csvFactory;
         this.outputStream = outputStream;
+        this.writer = null;
         this.charset = charset;
+    }
+
+    public JacksonCsvEncoder(Writer writer) {
+        this.csvFactory = CsvFactory.builder().build();
+        this.outputStream = null;
+        this.writer = writer;
+        this.charset = CsvObjectMapper.DEFAULT_CHARSET;
+    }
+
+    public JacksonCsvEncoder(Writer writer, CsvFactory csvFactory) {
+        this.csvFactory = csvFactory;
+        this.outputStream = null;
+        this.writer = writer;
+        this.charset = CsvObjectMapper.DEFAULT_CHARSET;
+    }
+
+    @Override
+    public void addColumn(String key, @Nullable Object value) throws java.io.IOException {
+        super.addColumn(key, value);
     }
 
     @Override
     protected void flushRow() {
-        List<String> names = columnNames();
-        List<@Nullable Object> values = columnValues();
-        List<String> columns;
-        boolean writeHeader;
-        synchronized (this) {
-            columns = (header == null || header.isEmpty()) ? names : header;
-            writeHeader = !headerWritten && header != null && !header.isEmpty();
-        }
-
         CsvGenerator gen = generator;
         if (gen == null) {
             synchronized (this) {
@@ -83,24 +98,23 @@ public class JacksonCsvEncoder extends CsvEncoder {
             }
         }
 
-        if (writeHeader) {
+        // The explicit header, when set, is written once before the first row
+        if (header != null && !header.isEmpty() && !headerWritten) {
             gen.writeStartArray();
-            for (String column : columns) {
+            for (String column : header) {
                 gen.writeString(column);
             }
             gen.writeEndArray();
         }
 
         gen.writeStartArray();
-        for (int i = 0; i < names.size(); i++) {
-            writeCell(gen, i < values.size() ? values.get(i) : null);
+        List<@Nullable Object> values = projectedValues();
+        for (int i = 0; i < values.size(); i++) {
+            writeCell(gen, values.get(i));
         }
         gen.writeEndArray();
         gen.flush();
-
-        synchronized (this) {
-            headerWritten = true;
-        }
+        headerWritten = true;
     }
 
     /**
@@ -136,6 +150,10 @@ public class JacksonCsvEncoder extends CsvEncoder {
             .setLineSeparator(lineSeparator())
             .setNullValue(nullValue())
             .build();
+        if (writer != null) {
+            return (CsvGenerator) csvFactory.createGenerator(
+                JacksonCsvFormats.writeContext(schema, csvFactory), writer);
+        }
         OutputStreamWriter writer = new OutputStreamWriter(outputStream, charset);
         return (CsvGenerator) csvFactory.createGenerator(
             JacksonCsvFormats.writeContext(schema, csvFactory), writer);
@@ -151,7 +169,7 @@ public class JacksonCsvEncoder extends CsvEncoder {
         CsvGenerator gen = generator;
         if (gen != null) {
             gen.close();
-        } else {
+        } else if (outputStream != null) {
             outputStream.close();
         }
     }

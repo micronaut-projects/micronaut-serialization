@@ -21,7 +21,6 @@ import tools.jackson.core.FormatSchema;
 import tools.jackson.core.ObjectReadContext;
 import tools.jackson.core.ObjectWriteContext;
 import tools.jackson.core.TokenStreamFactory;
-import tools.jackson.dataformat.csv.CsvFactory;
 import tools.jackson.dataformat.csv.CsvSchema;
 
 /**
@@ -35,6 +34,9 @@ final class JacksonCsvFormats {
     private JacksonCsvFormats() {
     }
 
+    /**
+     * Builds a {@link CsvSchema.Builder} for the given config.
+     */
     static CsvSchema.Builder builder(CsvFormatConfig config, boolean useHeader) {
         return CsvSchema.builder()
             .setUseHeader(useHeader)
@@ -48,10 +50,6 @@ final class JacksonCsvFormats {
 
     static CsvSchema schema(CsvFormatConfig config, boolean useHeader) {
         return builder(config, useHeader).build();
-    }
-
-    static CsvSchema lineSchema(CsvFormatConfig config) {
-        return builder(config, false).build();
     }
 
     static String stripLineSeparator(String csv, String lineSeparator) {
@@ -98,3 +96,4 @@ final class JacksonCsvFormats {
         };
     }
 }
+

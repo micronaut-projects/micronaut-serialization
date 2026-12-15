@@ -1,0 +1,149 @@
+/*
+ * Copyright 2017-2026 original authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.micronaut.serde.csv;
+
+import io.micronaut.context.annotation.BootstrapContextCompatible;
+import io.micronaut.core.annotation.AnnotationValue;
+import io.micronaut.core.annotation.Internal;
+import io.micronaut.core.beans.BeanIntrospection;
+import io.micronaut.core.type.Argument;
+import io.micronaut.serde.SerdeRegistry;
+import io.micronaut.serde.csv.annotation.CsvFormat;
+import io.micronaut.serde.csv.introspection.CsvFormatConfig;
+import io.micronaut.serde.csv.introspection.CsvIntrospection;
+import org.jspecify.annotations.Nullable;
+import jakarta.inject.Singleton;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Micronaut DI-managed registry for CSV metadata caches.
+ *
+ * <p>Holds the caches that previously lived as static fields on {@link CsvHeader} and
+ * {@link CsvIntrospection}, so their lifetime is bound to the application context instead of
+ * the JVM, and the lookups are injectable instead of hidden behind static methods.</p>
+ *
+ * @since 3.3.0
+ */
+@Singleton
+@BootstrapContextCompatible
+@Internal
+public class CsvMetadataRegistry {
+
+    private static volatile @Nullable CsvMetadataRegistry current;
+
+    private final ConcurrentHashMap<Argument<?>, CsvHeader> headerCache = new ConcurrentHashMap<>();
+
+    private final ConcurrentHashMap<Argument<?>, CsvFormatConfig> formatConfigCache = new ConcurrentHashMap<>();
+
+    public CsvMetadataRegistry() {
+        current = this;
+    }
+
+    /**
+     * Returns the current DI-managed registry instance, or {@code null} when no application
+     * context has initialised this bean yet.
+     *
+     * @return the current registry instance, or {@code null} if not yet initialised
+     */
+    public static @Nullable CsvMetadataRegistry instance() {
+        return current;
+    }
+
+    /**
+     * Resolves and caches the {@link CsvHeader} for the given element type, using the registry
+     * to enumerate deserializable subtypes for heterogeneous parents.
+     *
+     * @param elementType The declared element type
+     * @param registry    The serde registry used to enumerate subtypes
+     * @return The resolved header
+     */
+    public CsvHeader headerFor(Argument<?> elementType, SerdeRegistry registry) {
+        return headerCache.computeIfAbsent(elementType, arg -> computeHeader(arg, registry));
+    }
+
+    /**
+     * Resolves and caches the {@link CsvFormatConfig} for the given argument, honouring any
+     * {@link CsvFormat} annotation carried by the argument itself.
+     *
+     * @param type The argument describing the value
+     * @return The resolved format
+     */
+    public CsvFormatConfig formatConfigFor(Argument<?> type) {
+        return formatConfigCache.computeIfAbsent(type, CsvMetadataRegistry::computeFormatConfig);
+    }
+
+    /**
+     * Computes the header for an element type without caching. Used when no DI context is
+     * available.
+     *
+     * @param elementType The declared element type
+     * @param registry    The serde registry used to enumerate subtypes
+     * @return The resolved header
+     */
+    public static CsvHeader computeHeader(Argument<?> elementType, SerdeRegistry registry) {
+        Class<?> rawType = elementType.getType();
+        Collection<? extends BeanIntrospection<? extends Object>> subtypes;
+        try {
+            @SuppressWarnings("unchecked")
+            var s = (Collection<BeanIntrospection<? extends Object>>) registry.getDeserializableSubtypes(rawType);
+            subtypes = s;
+        } catch (Exception e) {
+            subtypes = List.of();
+        }
+        if (subtypes.isEmpty()) {
+            List<String> cols = CsvIntrospection.columnsFor(rawType);
+            if (cols.isEmpty()) {
+                cols = CsvIntrospection.propertyNamesFor(rawType);
+            }
+            return new CsvHeader(cols.isEmpty() ? List.of(rawType.getSimpleName().toLowerCase()) : cols, CsvFormat.Header.PRESENT);
+        }
+        List<String> union = new ArrayList<>();
+        for (BeanIntrospection<?> subtype : subtypes) {
+            List<String> cols = CsvIntrospection.columnsFor(subtype.getBeanType());
+            if (cols.isEmpty()) {
+                cols = CsvIntrospection.propertyNamesFor(subtype.getBeanType());
+            }
+            for (String col : cols) {
+                if (!union.contains(col)) {
+                    union.add(col);
+                }
+            }
+        }
+        if (union.isEmpty()) {
+            union.add(rawType.getSimpleName().toLowerCase());
+        }
+        return new CsvHeader(union, CsvFormat.Header.PRESENT);
+    }
+
+    /**
+     * Computes the format config for an argument without caching. Used when no DI context is
+     * available.
+     *
+     * @param type The argument describing the value
+     * @return The resolved format
+     */
+    public static CsvFormatConfig computeFormatConfig(Argument<?> type) {
+        CsvFormatConfig base = CsvIntrospection.formatFor(type.getType());
+        AnnotationValue<CsvFormat> format = type.getAnnotationMetadata()
+            .findAnnotation(CsvFormat.class)
+            .orElse(null);
+        return format == null ? base : CsvFormatConfig.of(format, base);
+    }
+}

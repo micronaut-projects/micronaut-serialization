@@ -18,6 +18,7 @@ package io.micronaut.serde.csv.body;
 import io.micronaut.context.annotation.BootstrapContextCompatible;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.annotation.Order;
+import io.micronaut.core.beans.BeanIntrospector;
 import io.micronaut.core.type.Argument;
 import io.micronaut.core.type.Headers;
 import io.micronaut.core.type.MutableHeaders;
@@ -32,7 +33,11 @@ import io.micronaut.http.body.CloseableByteBody;
 import io.micronaut.http.body.MessageBodyHandler;
 import io.micronaut.http.body.ResponseBodyWriter;
 import io.micronaut.http.codec.CodecException;
+import io.micronaut.serde.csv.CsvHeader;
 import io.micronaut.serde.csv.CsvObjectMapper;
+import io.micronaut.serde.csv.annotation.CsvFormat;
+import io.micronaut.serde.csv.introspection.CsvFormatConfig;
+import io.micronaut.serde.csv.introspection.CsvIntrospection;
 import jakarta.inject.Singleton;
 import org.jspecify.annotations.Nullable;
 
@@ -48,6 +53,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.Set;
 
 /**
  * {@link MessageBodyHandler} that encodes and decodes CSV using the {@link CsvObjectMapper}.
@@ -95,7 +101,20 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
     }
 
     private static boolean isReadableType(Class<?> rawType) {
-        return !Iterable.class.isAssignableFrom(rawType) || isSupportedCollection(rawType);
+        // Genuine collections take the CSV list path. A serializable bean POJO that incidentally
+        // implements Iterable (e.g. a wrapper delegating to a collection field) is still a single
+        // bean: one CSV row whose columns are its properties, just like Jackson Databind treats
+        // an Iterable-implementing POJO as a bean rather than a collection.
+        return isSupportedCollection(rawType) || isBeanType(rawType);
+    }
+
+    /**
+     * Returns true when the type has compile-time bean metadata (@Serdeable/@Introspected) and can
+     * therefore be mapped as a single CSV bean row. This takes precedence over Iterable detection so
+     * that bean POJOs implementing Iterable are not misrouted as lists.
+     */
+    private static boolean isBeanType(Class<?> rawType) {
+        return BeanIntrospector.SHARED.findIntrospection(rawType).isPresent();
     }
 
     @Override
@@ -103,13 +122,20 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
     public T read(Argument<T> type, @Nullable MediaType mediaType, @Nullable Headers httpHeaders, InputStream inputStream) {
         Class<?> rawType = type.getType();
         boolean iterable = Iterable.class.isAssignableFrom(rawType);
-        Class<?> elementType = iterable ? type.getWrappedType().getType() : rawType;
         Charset charset = charset(mediaType);
         try {
-            if (iterable) {
-                return readIterable(type, elementType, inputStream, charset);
+            // A bean POJO implementing Iterable is read as a single bean row, not as a list of elements.
+            if (isBeanType(rawType)) {
+                T first = csvObjectMapper.readValue(inputStream, charset, Argument.of((Class<T>) rawType));
+                if (first == null) {
+                    throw new IllegalArgumentException("Cannot decode empty CSV to " + rawType.getName());
+                }
+                return first;
             }
-            T first = csvObjectMapper.readValue(inputStream, charset, Argument.of((Class<T>) elementType));
+            if (iterable) {
+                return readIterable(type, iterable ? type.getWrappedType().getType() : rawType, inputStream, charset);
+            }
+            T first = csvObjectMapper.readValue(inputStream, charset, Argument.of((Class<T>) rawType));
             if (first == null) {
                 throw new IllegalArgumentException("Cannot decode empty CSV to " + rawType.getName());
             }
@@ -121,7 +147,31 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
 
     @SuppressWarnings("unchecked")
     private <E> T readIterable(Argument<T> type, Class<?> elementType, InputStream inputStream, Charset charset) throws IOException {
-        return (T) materialize(csvObjectMapper.readValues(inputStream, charset, Argument.of((Class<E>) elementType)), type.getType());
+        // For HTTP list reads, the header is present in the body. Let the backend mapper
+        // read it and project onto the declared CsvHeader derived from the element type.
+        CsvHeader header = deriveHeaderFromType(type, elementType);
+        Iterable<E> values;
+        if (header != null) {
+            values = csvObjectMapper.readValues(inputStream, charset, Argument.of((Class<E>) elementType), header);
+        } else {
+            // Fall back to legacy behavior for types without @CsvFormat (e.g., Map, String)
+            values = csvObjectMapper.readValues(inputStream, charset, Argument.of((Class<E>) elementType));
+        }
+        return (T) materialize(values, type.getType());
+    }
+
+    @Nullable
+    private CsvHeader deriveHeaderFromType(Argument<?> type, Class<?> elementType) {
+        // Try to get columns from @CsvFormat on the element type or on the Argument itself
+        CsvFormatConfig format = CsvIntrospection.formatFor(Argument.of(elementType));
+        if (!format.columns().isEmpty()) {
+            return new CsvHeader(format.columns(), format.header());
+        }
+        CsvFormatConfig argFormat = CsvIntrospection.formatFor(type);
+        if (!argFormat.columns().isEmpty()) {
+            return new CsvHeader(argFormat.columns(), argFormat.header());
+        }
+        return null;
     }
 
     private static Charset charset(@Nullable MediaType mediaType) {
@@ -147,12 +197,14 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
         if (rawType == Iterable.class) {
             return values;
         }
-        if (rawType.isAssignableFrom(ArrayList.class)) {
-            ArrayList<V> result = new ArrayList<>();
+        // Materialize to the requested collection type.
+        // List and Collection targets get an ArrayList; Set targets get a LinkedHashSet.
+        if (Set.class.isAssignableFrom(rawType)) {
+            LinkedHashSet<V> result = new LinkedHashSet<>();
             values.forEach(result::add);
             return result;
         }
-        LinkedHashSet<V> result = new LinkedHashSet<>();
+        ArrayList<V> result = new ArrayList<>();
         values.forEach(result::add);
         return result;
     }
@@ -201,8 +253,58 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
                        @Nullable MediaType mediaType,
                        T object) throws IOException {
         Charset charset = charset(mediaType);
-        if (Iterable.class.isAssignableFrom(type != null ? type.getType() : object.getClass())) {
-            csvObjectMapper.writeValues(outputStream, (Iterable<?>) object, charset);
+        Class<?> rawType = type != null ? type.getType() : object.getClass();
+        // A bean POJO implementing Iterable is written as a single bean row, not as a list of elements.
+        if (isBeanType(rawType)) {
+            csvObjectMapper.writeValue(outputStream, object, charset);
+            return;
+        }
+        if (Iterable.class.isAssignableFrom(rawType)) {
+            // For list writes, require @CsvFormat(columns=...) on the element type
+            Argument<?> elementType = type != null ? type.getWrappedType() : Argument.of(object.getClass().getComponentType());
+            if (elementType == null) {
+                elementType = Argument.of(object.getClass());
+            }
+            Class<?> elementRawType = elementType.getType();
+            CsvFormatConfig format = CsvIntrospection.formatFor(elementRawType);
+            CsvHeader header;
+            if (!format.columns().isEmpty()) {
+                header = new CsvHeader(format.columns(), format.header());
+            } else if (object instanceof Iterable<?> iterable) {
+                // For Map elements or untyped elements, derive columns from first element's keys
+                // This maintains backward compatibility for map writes where @CsvFormat cannot be used
+                java.util.Iterator<?> iter = iterable.iterator();
+                if (iter.hasNext()) {
+                    Object first = iter.next();
+                    if (first instanceof java.util.Map<?, ?> map && !map.isEmpty()) {
+                        java.util.List<String> columns = new java.util.ArrayList<>();
+                        for (Object key : map.keySet()) {
+                            if (key != null) {
+                                columns.add(key.toString());
+                            }
+                        }
+                        if (!columns.isEmpty()) {
+                            // For derived columns from Map, don't write header (legacy behavior)
+                            header = new CsvHeader(columns, CsvFormat.Header.ABSENT);
+                        } else {
+                            throw new CodecException("Cannot write CSV list without @CsvFormat(columns=...) on the element type " +
+                                elementRawType.getName() + ". Please annotate the element type with @CsvFormat(columns={...}).");
+                        }
+                    } else {
+                        throw new CodecException("Cannot write CSV list without @CsvFormat(columns=...) on the element type " +
+                            elementRawType.getName() + ". Please annotate the element type with @CsvFormat(columns={...}).");
+                    }
+                } else {
+                    throw new CodecException("Cannot write empty CSV list without @CsvFormat(columns=...) on the element type " +
+                        elementRawType.getName() + ".");
+                }
+            } else {
+                throw new CodecException("Cannot write CSV list without @CsvFormat(columns=...) on the element type " +
+                    elementRawType.getName() + ". Please annotate the element type with @CsvFormat(columns={...}).");
+            }
+            @SuppressWarnings("unchecked")
+            Argument<Object> arg = (Argument<Object>) elementType;
+            csvObjectMapper.writeValues(outputStream, charset, arg, (Iterable<?>) object, header);
         } else {
             csvObjectMapper.writeValue(outputStream, object, charset);
         }

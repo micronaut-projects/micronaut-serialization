@@ -16,7 +16,7 @@
 package io.micronaut.serde.csv.apache.commons;
 
 import io.micronaut.core.annotation.Internal;
-import io.micronaut.serde.csv.CsvEncoder;
+import io.micronaut.serde.csv.encoder.CsvEncoder;
 import io.micronaut.serde.csv.CsvObjectMapper;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVPrinter;
@@ -25,6 +25,7 @@ import org.jspecify.annotations.Nullable;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
+import java.io.Writer;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.nio.charset.Charset;
@@ -41,7 +42,10 @@ public class CommonsCsvEncoder extends CsvEncoder {
     private volatile CSVPrinter printer;
     @Nullable
     private final List<String> header;
+    @Nullable
     private final OutputStream outputStream;
+    @Nullable
+    private final Writer writer;
     private final Charset charset;
     private volatile boolean headerWritten;
 
@@ -51,8 +55,23 @@ public class CommonsCsvEncoder extends CsvEncoder {
 
     public CommonsCsvEncoder(OutputStream outputStream, @Nullable List<String> header, Charset charset) {
         this.outputStream = outputStream;
+        this.writer = null;
         this.header = header;
         this.charset = charset;
+    }
+
+    public CommonsCsvEncoder(Writer writer) {
+        this.outputStream = null;
+        this.writer = writer;
+        this.header = null;
+        this.charset = CsvObjectMapper.DEFAULT_CHARSET;
+    }
+
+    public CommonsCsvEncoder(Writer writer, @Nullable List<String> header) {
+        this.outputStream = null;
+        this.writer = writer;
+        this.header = header;
+        this.charset = CsvObjectMapper.DEFAULT_CHARSET;
     }
 
     // Commons CSV needs String cells; storing them directly avoids both boxing the primitive
@@ -68,17 +87,17 @@ public class CommonsCsvEncoder extends CsvEncoder {
     }
 
     @Override
-    public void encodeByte(byte value) {
+    public void encodeByte(byte value) throws IOException {
         addColumn(currentKey, Byte.toString(value));
     }
 
     @Override
-    public void encodeShort(short value) {
+    public void encodeShort(short value) throws IOException {
         addColumn(currentKey, Short.toString(value));
     }
 
     @Override
-    public void encodeChar(char value) {
+    public void encodeChar(char value) throws IOException {
         addColumn(currentKey, Character.toString(value));
     }
 
@@ -93,7 +112,7 @@ public class CommonsCsvEncoder extends CsvEncoder {
     }
 
     @Override
-    public void encodeFloat(float value) {
+    public void encodeFloat(float value) throws IOException {
         addColumn(currentKey, Float.toString(value));
     }
 
@@ -103,12 +122,12 @@ public class CommonsCsvEncoder extends CsvEncoder {
     }
 
     @Override
-    public void encodeBigInteger(BigInteger value) {
+    public void encodeBigInteger(BigInteger value) throws IOException {
         addColumn(currentKey, value.toString());
     }
 
     @Override
-    public void encodeBigDecimal(BigDecimal value) {
+    public void encodeBigDecimal(BigDecimal value) throws IOException {
         addColumn(currentKey, value.toString());
     }
 
@@ -125,7 +144,11 @@ public class CommonsCsvEncoder extends CsvEncoder {
                         .setRecordSeparator(lineSeparator())
                         .setNullString(nullValue())
                         .get();
-                    p = new CSVPrinter(new OutputStreamWriter(outputStream, charset), format);
+                    if (writer != null) {
+                        p = new CSVPrinter(writer, format);
+                    } else {
+                        p = new CSVPrinter(new OutputStreamWriter(outputStream, charset), format);
+                    }
                     if (header != null && !header.isEmpty()) {
                         p.printRecord((Object[]) header.toArray(new String[0]));
                     }
@@ -155,7 +178,7 @@ public class CommonsCsvEncoder extends CsvEncoder {
 
     @Override
     protected void flushRow() throws IOException {
-        printer().printRecord(columnValues());
+        printer().printRecord(projectedValues());
     }
 
     @Override

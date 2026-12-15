@@ -16,12 +16,9 @@
 package io.micronaut.serde.csv.introspection;
 
 import io.micronaut.core.annotation.AnnotationValue;
-import io.micronaut.core.annotation.Internal;
 import io.micronaut.serde.csv.annotation.CsvFormat;
-import org.jspecify.annotations.Nullable;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * Immutable, backend independent CSV format resolved from a bean's
@@ -42,7 +39,6 @@ import java.util.Map;
  * @param skipEmptyLines  Whether empty lines are skipped while reading
  * @param trim            Whether column values are trimmed
  * @param shape           The record shape constraint
- * @param propertyFormats Formats for properties that are encoded inline
  * @since 3.2.5
  */
 public record CsvFormatConfig(
@@ -60,8 +56,7 @@ public record CsvFormatConfig(
     boolean allowComments,
     boolean skipEmptyLines,
     boolean trim,
-    CsvFormat.Shape shape,
-    Map<String, CsvPropertyFormat> propertyFormats
+    CsvFormat.Shape shape
 ) {
 
     /**
@@ -82,47 +77,44 @@ public record CsvFormatConfig(
         false,
         true,
         false,
-        CsvFormat.Shape.INFER,
-        Map.of()
+        CsvFormat.Shape.INFER
     );
 
     /**
-     * Creates a config, defensively copying the columns and property formats.
+     * Creates a config, defensively copying the columns.
      */
     public CsvFormatConfig {
         columns = List.copyOf(columns);
         propertyNames = List.copyOf(propertyNames);
-        propertyFormats = Map.copyOf(propertyFormats);
     }
 
     /**
-     * Creates a CSV format configuration from a {@link CsvFormat} annotation value and a nested format.
+     * Creates a CSV format configuration from a {@link CsvFormat} annotation value and a base format.
      *
      * @param format The CSV format annotation value
-     * @param nested The nested format configuration
+     * @param base   The base format configuration
      * @return The resolved format configuration
      */
-    public static CsvFormatConfig of(AnnotationValue<CsvFormat> format, CsvFormatConfig nested) {
+    public static CsvFormatConfig of(AnnotationValue<CsvFormat> format, CsvFormatConfig base) {
         String[] configuredColumns = format.stringValues("columns");
-        List<String> columns = configuredColumns.length > 0 ? List.of(configuredColumns) : nested.columns();
-        List<String> propertyNames = configuredColumns.length > 0 ? columns : nested.propertyNames();
+        List<String> columns = configuredColumns.length > 0 ? List.of(configuredColumns) : base.columns();
+        List<String> propertyNames = configuredColumns.length > 0 ? columns : base.propertyNames();
         return new CsvFormatConfig(
             true,
             format.enumValue("header", CsvFormat.Header.class).orElse(CsvFormat.Header.ABSENT),
             configuredColumns.length > 0,
             columns,
             propertyNames,
-            format.contains("delimiter") ? format.charValue("delimiter").orElse(nested.delimiter()) : nested.delimiter(),
-            format.contains("quote") ? format.charValue("quote").orElse(nested.quote()) : nested.quote(),
-            format.contains("escape") ? format.charValue("escape").orElse(nested.escape()) : nested.escape(),
-            format.contains("lineSeparator") ? format.stringValue("lineSeparator").orElse(nested.lineSeparator()) : nested.lineSeparator(),
-            format.contains("nullValue") ? format.stringValue("nullValue").orElse(nested.nullValue()) : nested.nullValue(),
-            format.contains("nullOnEmpty") ? format.booleanValue("nullOnEmpty").orElse(nested.nullOnEmpty()) : nested.nullOnEmpty(),
-            format.contains("allowComments") ? format.booleanValue("allowComments").orElse(nested.allowComments()) : nested.allowComments(),
-            format.contains("skipEmptyLines") ? format.booleanValue("skipEmptyLines").orElse(nested.skipEmptyLines()) : nested.skipEmptyLines(),
-            format.contains("trim") ? format.booleanValue("trim").orElse(nested.trim()) : nested.trim(),
-            format.contains("shape") ? format.enumValue("shape", CsvFormat.Shape.class).orElse(nested.shape()) : nested.shape(),
-            nested.propertyFormats()
+            format.contains("delimiter") ? format.charValue("delimiter").orElse(base.delimiter()) : base.delimiter(),
+            format.contains("quote") ? format.charValue("quote").orElse(base.quote()) : base.quote(),
+            format.contains("escape") ? format.charValue("escape").orElse(base.escape()) : base.escape(),
+            format.contains("lineSeparator") ? format.stringValue("lineSeparator").orElse(base.lineSeparator()) : base.lineSeparator(),
+            format.contains("nullValue") ? format.stringValue("nullValue").orElse(base.nullValue()) : base.nullValue(),
+            format.contains("nullOnEmpty") ? format.booleanValue("nullOnEmpty").orElse(base.nullOnEmpty()) : base.nullOnEmpty(),
+            format.contains("allowComments") ? format.booleanValue("allowComments").orElse(base.allowComments()) : base.allowComments(),
+            format.contains("skipEmptyLines") ? format.booleanValue("skipEmptyLines").orElse(base.skipEmptyLines()) : base.skipEmptyLines(),
+            format.contains("trim") ? format.booleanValue("trim").orElse(base.trim()) : base.trim(),
+            format.contains("shape") ? format.enumValue("shape", CsvFormat.Shape.class).orElse(base.shape()) : base.shape()
         );
     }
 
@@ -179,55 +171,7 @@ public record CsvFormatConfig(
             allowComments,
             skipEmptyLines,
             trim,
-            shape,
-            propertyFormats
+            shape
         );
-    }
-
-    /**
-     * Returns a copy of this config with the given property-level inline formats.
-     *
-     * @param formats The property formats keyed by bean or serialized property name
-     * @return The new config
-     */
-    public CsvFormatConfig withPropertyFormats(Map<String, CsvPropertyFormat> formats) {
-        return new CsvFormatConfig(
-            configured,
-            header,
-            explicitColumns,
-            columns,
-            propertyNames,
-            delimiter,
-            quote,
-            escape,
-            lineSeparator,
-            nullValue,
-            nullOnEmpty,
-            allowComments,
-            skipEmptyLines,
-            trim,
-            shape,
-            formats
-        );
-    }
-
-    /**
-     * Returns the inline format for a property.
-     *
-     * @param propertyName The bean or serialized property name
-     * @return The property format, or {@code null} when the property is not inline encoded
-     */
-    public @Nullable CsvPropertyFormat propertyFormat(String propertyName) {
-        return propertyFormats.get(propertyName);
-    }
-
-    /**
-     * Inline format metadata for a bean property annotated with {@link CsvFormat}.
-     *
-     * @param type   The property type
-     * @param config The inline CSV format
-     */
-    @Internal
-    public record CsvPropertyFormat(Class<?> type, CsvFormatConfig config) {
     }
 }

@@ -30,6 +30,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.StringReader;
+import java.io.Writer;
 import java.nio.charset.Charset;
 import java.util.Iterator;
 import java.util.List;
@@ -62,8 +63,18 @@ public class ApacheCommonsCsvObjectMapper extends CsvObjectMapper {
     }
 
     @Override
+    protected io.micronaut.serde.Encoder newEncoder(Writer writer) {
+        return new CommonsCsvEncoder(writer);
+    }
+
+    @Override
     protected io.micronaut.serde.Decoder newDecoder(InputStream inputStream, Charset charset) {
-        return new CommonsCsvDecoder(inputStream, charset);
+        return new CommonsCsvDecoder(inputStream, charset, this::decodeCsvLine);
+    }
+
+    @Override
+    protected io.micronaut.serde.Decoder newDecoder(java.io.Reader reader) {
+        return new CommonsCsvDecoder(reader, this::decodeCsvLine);
     }
 
     @Override

@@ -15,12 +15,16 @@
  */
 package io.micronaut.serde.csv.introspection;
 
+import io.micronaut.core.beans.BeanIntrospection;
+import io.micronaut.core.beans.BeanIntrospector;
+import io.micronaut.core.type.Argument;
 import io.micronaut.serde.csv.CsvExplicitColumns;
 import io.micronaut.serde.csv.CsvFormatted;
 import io.micronaut.serde.csv.CsvJsonPropertyOrder;
 import io.micronaut.serde.csv.CsvNestedProperty;
 import io.micronaut.serde.csv.CsvOrdered;
 import io.micronaut.serde.csv.Person;
+import io.micronaut.serde.csv.CsvSelfReferencing;
 import io.micronaut.serde.csv.annotation.CsvFormat;
 import org.junit.jupiter.api.Test;
 
@@ -28,7 +32,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CsvIntrospectionTest {
@@ -71,13 +74,13 @@ class CsvIntrospectionTest {
 
     @Test
     void resolvesPropertyInlineFormat() {
-        CsvFormatConfig config = CsvIntrospection.formatFor(CsvNestedProperty.class);
-        CsvFormatConfig.CsvPropertyFormat format = config.propertyFormat("person");
+        Argument<?> person = propertyArgument(CsvNestedProperty.class, "person");
+        CsvFormatConfig format = CsvIntrospection.formatFor(person);
 
-        assertNotNull(format);
-        assertEquals('|', format.config().delimiter());
-        assertFalse(format.config().hasHeader());
-        assertEquals(List.of("name", "age"), format.config().columns());
+        assertTrue(format.configured());
+        assertEquals('|', format.delimiter());
+        assertFalse(format.hasHeader());
+        assertEquals(List.of("name", "age"), format.columns());
     }
 
     @Test
@@ -92,5 +95,22 @@ class CsvIntrospectionTest {
     void unknownTypeResolvesToDefault() {
         assertFalse(CsvIntrospection.formatFor(String.class).configured());
         assertEquals(List.of(), CsvIntrospection.columnsFor(String.class));
+    }
+
+    @Test
+    void resolvesSelfReferencingInlineFormatWithoutRecursing() {
+        Argument<?> parent = propertyArgument(CsvSelfReferencing.class, "parent");
+        CsvFormatConfig format = CsvIntrospection.formatFor(parent);
+
+        assertTrue(format.configured());
+        assertEquals('|', format.delimiter());
+        assertEquals(List.of("id", "parent"), format.columns());
+        // The outer type keeps its fully resolved format when asked again.
+        assertEquals(List.of("id", "parent"), CsvIntrospection.formatFor(CsvSelfReferencing.class).columns());
+    }
+
+    private static Argument<?> propertyArgument(Class<?> type, String property) {
+        BeanIntrospection<?> introspection = BeanIntrospector.SHARED.findIntrospection(type).orElseThrow();
+        return introspection.getProperty(property).orElseThrow().asArgument();
     }
 }

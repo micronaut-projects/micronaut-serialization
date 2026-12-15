@@ -18,8 +18,9 @@ package io.micronaut.serde.csv.apache.commons;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.type.Argument;
 import io.micronaut.serde.Decoder;
-import io.micronaut.serde.csv.AbstractCsvStreamDecoder;
-import io.micronaut.serde.csv.CsvDecoder;
+import io.micronaut.serde.csv.decoder.AbstractCsvStreamDecoder;
+import io.micronaut.serde.csv.decoder.CsvDecoder;
+import io.micronaut.serde.csv.decoder.CsvLineDecoder;
 import io.micronaut.serde.csv.CsvObjectMapper;
 import io.micronaut.serde.csv.introspection.CsvFormatConfig;
 import io.micronaut.serde.csv.introspection.CsvIntrospection;
@@ -29,15 +30,16 @@ import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
 import org.jspecify.annotations.Nullable;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.Reader;
 import java.nio.charset.Charset;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Apache Commons CSV implementation of {@link AbstractCsvStreamDecoder}. Parses a CSV
@@ -49,30 +51,53 @@ public class CommonsCsvDecoder extends AbstractCsvStreamDecoder {
     @Nullable
     private final InputStream inputStream;
     @Nullable
+    private final CsvLineDecoder lineDecoder;
+    @Nullable
     private volatile CSVParser parser;
     @Nullable
     private volatile CsvFormatConfig parserConfig;
     @Nullable
     private volatile Iterator<CSVRecord> recordIterator;
     private final Charset charset;
+    @Nullable
+    private Class<?> formatType;
+    private CsvFormatConfig format = CsvFormatConfig.DEFAULT;
+    private CsvRecordMappings.ColumnMapping columnMapping = CsvRecordMappings.mapping(CsvFormatConfig.DEFAULT);
 
     public CommonsCsvDecoder(InputStream inputStream) {
         this(inputStream, CsvObjectMapper.DEFAULT_CHARSET);
     }
 
     public CommonsCsvDecoder(InputStream inputStream, Charset charset) {
-        try {
-            this.inputStream = new ByteArrayInputStream(inputStream.readAllBytes());
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to read CSV input", e);
-        }
+        this(inputStream, charset, null);
+    }
+
+    public CommonsCsvDecoder(InputStream inputStream, Charset charset, @Nullable CsvLineDecoder lineDecoder) {
+        this.inputStream = inputStream;
         this.charset = charset;
+        this.lineDecoder = lineDecoder;
+    }
+
+    public CommonsCsvDecoder(Reader reader, @Nullable CsvLineDecoder lineDecoder) {
+        this.inputStream = null;
+        this.charset = CsvObjectMapper.DEFAULT_CHARSET;
+        this.lineDecoder = lineDecoder;
+        try {
+            CSVFormat format = CsvFormats.from(CsvFormatConfig.DEFAULT);
+            CSVParser newParser = format.parse(reader);
+            parser = newParser;
+            recordIterator = newParser.iterator();
+            parserConfig = CsvFormatConfig.DEFAULT;
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to parse CSV", e);
+        }
     }
 
     public CommonsCsvDecoder(Map<String, @Nullable String> row) {
         super(row);
         this.inputStream = null;
         this.charset = CsvObjectMapper.DEFAULT_CHARSET;
+        this.lineDecoder = null;
     }
 
     private void ensureParser(CsvFormatConfig config) {
@@ -81,30 +106,32 @@ public class CommonsCsvDecoder extends AbstractCsvStreamDecoder {
         }
         CSVParser p = parser;
         CsvFormatConfig cfg = parserConfig;
-        if (p != null && cfg != null && cfg.equals(config)) {
+        if (p != null) {
+            // One decoder instance supports only one format. The input stream cannot be
+            // rewound, so a config change cannot rebuild the parser.
+            if (!Objects.equals(cfg, config)) {
+                throw new IllegalStateException("Cannot change CSV format mid-stream. One " +
+                    "CommonsCsvDecoder instance supports only one CsvFormatConfig. " +
+                    "Create a new decoder for each format.");
+            }
             return;
         }
         synchronized (this) {
             p = parser;
             cfg = parserConfig;
-            if (p != null && cfg != null && cfg.equals(config)) {
+            if (p != null) {
+                if (!Objects.equals(cfg, config)) {
+                    throw new IllegalStateException("Cannot change CSV format mid-stream. " +
+                        "One CommonsCsvDecoder instance supports only one CsvFormatConfig. " +
+                        "Create a new decoder for each format.");
+                }
                 return;
             }
-            if (p != null) {
-                try {
-                    p.close();
-                } catch (IOException ignored) {
-                }
-            }
             try {
-                if (inputStream instanceof java.io.ByteArrayInputStream) {
-                    ((java.io.ByteArrayInputStream) inputStream).reset();
-                }
                 CSVFormat format = CsvFormats.from(config);
                 CSVParser newParser = format.parse(new InputStreamReader(inputStream, charset));
-                Iterator<CSVRecord> newIterator = newParser.iterator();
                 parser = newParser;
-                recordIterator = newIterator;
+                recordIterator = newParser.iterator();
                 parserConfig = config;
             } catch (IOException e) {
                 throw new RuntimeException("Failed to parse CSV", e);
@@ -112,9 +139,42 @@ public class CommonsCsvDecoder extends AbstractCsvStreamDecoder {
         }
     }
 
+    /**
+     * Resolves the CSV format and the column mapping of the element type, reusing the previous
+     * resolution while consecutive rows are decoded into the same type. Both values are
+     * type-level, so they are computed once per element type rather than once per row.
+     *
+     * @param type The element type
+     * @return The resolved format
+     */
+    private CsvFormatConfig formatFor(Argument<?> type) {
+        Class<?> rawType = type.getType();
+        if (formatType != rawType) {
+            CsvFormatConfig resolved = CsvIntrospection.formatFor(rawType);
+            format = resolved;
+            columnMapping = CsvRecordMappings.mapping(resolved);
+            formatType = rawType;
+        }
+        return format;
+    }
+
+    @Override
+    public List<String> headerColumns() {
+        CSVParser p = parser;
+        if (p == null) {
+            return List.of();
+        }
+        try {
+            List<String> names = p.getHeaderNames();
+            return names == null || names.isEmpty() ? List.of() : List.copyOf(names);
+        } catch (IllegalStateException e) {
+            return List.of();
+        }
+    }
+
     @Override
     public boolean hasNextRow() {
-        if (inputStream == null) {
+        if (inputStream == null && parser == null) {
             return false;
         }
         ensureParser(CsvFormatConfig.DEFAULT);
@@ -123,10 +183,10 @@ public class CommonsCsvDecoder extends AbstractCsvStreamDecoder {
 
     @Override
     public boolean hasNextRow(Argument<?> type) {
-        if (inputStream == null) {
+        if (inputStream == null && parser == null) {
             return false;
         }
-        ensureParser(CsvIntrospection.formatFor(type.getType()));
+        ensureParser(formatFor(type));
         return recordIterator != null && recordIterator.hasNext();
     }
 
@@ -135,19 +195,17 @@ public class CommonsCsvDecoder extends AbstractCsvStreamDecoder {
         if (inputStream == null && currentRow != null) {
             return currentRow.decodeObject(type);
         }
-        CsvFormatConfig config = CsvIntrospection.formatFor(type.getType());
+        CsvFormatConfig config = formatFor(type);
         ensureParser(config);
         CsvDecoder rowDecoder;
         if (recordIterator == null || !recordIterator.hasNext()) {
-            rowDecoder = CsvDecoder.forRow(new LinkedHashMap<>());
+            rowDecoder = CsvDecoder.forRow(new LinkedHashMap<>(), config.nullOnEmpty(), lineDecoder);
         } else {
             CSVRecord record = recordIterator.next();
-            List<String> columns = config.columns().isEmpty()
-                ? CsvIntrospection.columnsFor(type.getType())
-                : config.columns();
+            List<String> columns = config.columns();
             Map<String, @Nullable String> row = CsvRecords.toMap(record, columns);
-            Map<String, @Nullable String> propertyRow = CsvRecordMappings.toPropertyMap(config, row, CsvRecordMappings.mapping(config));
-            rowDecoder = CsvDecoder.forRow(propertyRow, config.nullOnEmpty());
+            Map<String, @Nullable String> propertyRow = CsvRecordMappings.toPropertyMap(config, row, columnMapping);
+            rowDecoder = CsvDecoder.forRow(propertyRow, config.nullOnEmpty(), lineDecoder);
         }
         if (inputStream == null) {
             currentRow = rowDecoder;

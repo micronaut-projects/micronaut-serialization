@@ -15,16 +15,13 @@
  */
 package io.micronaut.serde.csv;
 
-import io.micronaut.core.type.Argument;
-import io.micronaut.serde.Decoder;
-
-import java.io.IOException;
+import io.micronaut.serde.annotation.Serdeable;
+import io.micronaut.serde.csv.annotation.CsvFormat;
 
 /**
- * A CSV stream decoder capable of iterating over multiple records.
+ * Test fixture exercising a property-level {@link CsvFormat} whose type refers back to the
+ * declaring type. Resolving the inline format must not recurse indefinitely.
  */
-public interface CsvStreamDecoder extends Decoder {
-    boolean hasNextRow() throws IOException;
-
-    boolean hasNextRow(Argument<?> type) throws IOException;
+@Serdeable
+public record CsvSelfReferencing(String id, @CsvFormat(delimiter = '|') CsvSelfReferencing parent) {
 }

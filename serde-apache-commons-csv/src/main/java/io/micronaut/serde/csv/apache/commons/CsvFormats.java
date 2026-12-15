@@ -18,6 +18,7 @@ package io.micronaut.serde.csv.apache.commons;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.serde.csv.error.CsvException;
 import io.micronaut.serde.csv.introspection.CsvFormatConfig;
+import io.micronaut.serde.csv.introspection.CsvIntrospection;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVPrinter;
 import org.apache.commons.csv.QuoteMode;
@@ -25,7 +26,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.StringWriter;
-import java.util.Collection;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -51,20 +51,44 @@ public final class CsvFormats {
      * multi-line document parsing (attaches header columns and skips the header record
      * when {@link CsvFormatConfig#hasHeader()} is true).
      */
-    private static final ConcurrentHashMap<CsvFormatConfig, CSVFormat> FROM_CACHE = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<IdentityKey, CSVFormat> FROM_CACHE = new ConcurrentHashMap<>();
 
     /**
      * Cache of parser formats built by {@link #parseLineFormat(CsvFormatConfig)}: single
      * inline record parsing with no header handling and empty lines preserved
      * ({@code ignoreEmptyLines=false}).
      */
-    private static final ConcurrentHashMap<CsvFormatConfig, CSVFormat> PARSE_LINE_CACHE = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<IdentityKey, CSVFormat> PARSE_LINE_CACHE = new ConcurrentHashMap<>();
 
     /**
      * Cache of printer formats built by {@link #format(CsvFormatConfig, boolean)}:
      * encoding records, optionally with a header row.
      */
     private static final ConcurrentHashMap<FormatKey, CSVFormat> FORMAT_CACHE = new ConcurrentHashMap<>();
+
+    /**
+     * Reused StringWriter for inline line encoding to avoid allocation per inline cell.
+     */
+    private static final ThreadLocal<StringWriter> LINE_WRITER = ThreadLocal.withInitial(() -> new StringWriter(256));
+
+    /**
+     * Identity-based key wrapper for {@link CsvFormatConfig} to avoid structural hash/equals
+     * in caches. Configs are canonical per type via {@link CsvIntrospection}, so identity
+     * equality is correct and avoids walking 15 components on every lookup.
+     */
+    private record IdentityKey(CsvFormatConfig config) {
+        @Override
+        public int hashCode() {
+            return System.identityHashCode(config);
+        }
+
+        @Override
+        public boolean equals(Object obj) {
+            return this == obj || (obj instanceof IdentityKey(
+                CsvFormatConfig config1
+            ) && this.config == config1);
+        }
+    }
 
     private CsvFormats() {
     }
@@ -78,15 +102,11 @@ public final class CsvFormats {
      * @throws CsvException If the record cannot be encoded
      */
     public static String encodeLine(CsvFormatConfig config, Iterable<? extends @Nullable String> values) throws CsvException {
-        // Estimate a capacity so the StringWriter's backing buffer does not grow repeatedly.
-        int capacity = 64;
-        for (@Nullable String v : values) {
-            if (v != null) {
-                capacity += v.length() + 2;
-            }
-        }
-        StringWriter writer = new StringWriter(capacity);
-        try (CSVPrinter printer = new CSVPrinter(writer, format(config, false))) {
+        StringWriter writer = LINE_WRITER.get();
+        // Reset and ensure capacity
+        writer.getBuffer().setLength(0);
+        CSVFormat printerFormat = format(config, false);
+        try (CSVPrinter printer = new CSVPrinter(writer, printerFormat)) {
             printer.printRecord(values);
         } catch (IOException e) {
             throw new CsvException("Failed to encode CSV line: " + e.getMessage(), e);
@@ -105,7 +125,8 @@ public final class CsvFormats {
      * @return The Apache Commons CSV format
      */
     public static CSVFormat from(CsvFormatConfig config) {
-        return FROM_CACHE.computeIfAbsent(config, c -> {
+        return FROM_CACHE.computeIfAbsent(new IdentityKey(config), k -> {
+            CsvFormatConfig c = k.config();
             CSVFormat.Builder builder = apply(c);
             if (c.hasHeader()) {
                 if (c.explicitColumns()) {
@@ -127,7 +148,7 @@ public final class CsvFormats {
      * @return The Apache Commons CSV format
      */
     public static CSVFormat parseLineFormat(CsvFormatConfig config) {
-        return PARSE_LINE_CACHE.computeIfAbsent(config, c -> apply(c)
+        return PARSE_LINE_CACHE.computeIfAbsent(new IdentityKey(config), k -> apply(k.config())
             .setIgnoreEmptyLines(false)
             .get());
     }
@@ -140,28 +161,14 @@ public final class CsvFormats {
      * @return The Apache Commons CSV format
      */
     public static CSVFormat format(CsvFormatConfig config, boolean withHeader) {
-        FormatKey key = new FormatKey(config, withHeader);
+        FormatKey key = new FormatKey(new IdentityKey(config), withHeader);
         return FORMAT_CACHE.computeIfAbsent(key, k -> {
-            CSVFormat.Builder builder = apply(k.config());
-            if (k.withHeader() && !k.config().columns().isEmpty()) {
-                builder.setHeader(k.config().columns().toArray(new String[0]));
+            CSVFormat.Builder builder = apply(k.configKey().config());
+            if (k.withHeader() && !k.configKey().config().columns().isEmpty()) {
+                builder.setHeader(k.configKey().config().columns().toArray(new String[0]));
             }
             return builder.get();
         });
-    }
-
-    /**
-     * Builds a printer {@link CSVFormat} from a resolved {@link CsvFormatConfig} with an explicit
-     * header.
-     *
-     * @param config The resolved CSV format
-     * @param header The explicit header columns
-     * @return The Apache Commons CSV format
-     */
-    public static CSVFormat format(CsvFormatConfig config, Collection<String> header) {
-        CSVFormat.Builder builder = apply(config);
-        builder.setHeader(header.toArray(new String[0]));
-        return builder.get();
     }
 
     private static CSVFormat.Builder apply(CsvFormatConfig config) {
@@ -184,9 +191,6 @@ public final class CsvFormats {
     /**
      * Key for {@link #FORMAT_CACHE}: a resolved config plus whether the printer should
      * attach a header row.
-     *
-     * @param config     The resolved CSV format
-     * @param withHeader Whether the column header should be attached
      */
-    private record FormatKey(CsvFormatConfig config, boolean withHeader) { }
+    private record FormatKey(IdentityKey configKey, boolean withHeader) { }
 }

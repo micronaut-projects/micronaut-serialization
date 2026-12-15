@@ -13,10 +13,18 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-/**
- * Bean serializer and deserializer source generation support.
- */
-@NullMarked
-package io.micronaut.serde.processor.sourcegen.csv;
+package io.micronaut.serde.csv;
 
-import org.jspecify.annotations.NullMarked;
+import io.micronaut.core.annotation.Introspected;
+
+/**
+ * A bean with a nested bean property that has no property-level
+ * {@link io.micronaut.serde.csv.annotation.CsvFormat}, so the nested bean cannot be encoded
+ * as a single CSV cell.
+ *
+ * @param id     The row id
+ * @param person The nested bean
+ */
+@Introspected
+public record CsvNestedBean(String id, Person person) {
+}

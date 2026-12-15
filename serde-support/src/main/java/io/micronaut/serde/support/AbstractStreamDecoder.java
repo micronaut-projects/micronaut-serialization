@@ -305,7 +305,21 @@ public abstract class AbstractStreamDecoder extends LimitingStream implements De
 
     @Override
     public final Decoder decodeObject(Argument<?> type) throws IOException {
-        return decodeObject0(requireCurrentToken());
+        return decodeObject0(type, requireCurrentToken());
+    }
+
+    /**
+     * Decodes the object. The default implementation ignores the argument; decoders that
+     * represent aggregate structures differently depending on the target type can override this
+     * method.
+     *
+     * @param type The object type
+     * @param currentToken The current token
+     * @return The decoder
+     * @throws IOException The exception
+     */
+    protected AbstractStreamDecoder decodeObject0(Argument<?> type, TokenType currentToken) throws IOException {
+        return decodeObject0(currentToken);
     }
 
     /**

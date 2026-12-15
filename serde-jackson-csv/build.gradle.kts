@@ -28,6 +28,7 @@ dependencies {
 
     testImplementation(projects.micronautSerdeProcessor)
     testImplementation(projects.micronautSerdeTck)
+    testImplementation(projects.micronautSerdeJackson)
     testImplementation(projects.micronautSerdeCsvTck)
     testImplementation(mn.micronaut.inject.java.test)
     testImplementation(mnTest.micronaut.test.junit5)

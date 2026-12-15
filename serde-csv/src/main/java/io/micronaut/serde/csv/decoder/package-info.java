@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 /**
- * CSV decoder support for Micronaut Serialization.
+ * CSV object mapper support for Micronaut Serialization.
  */
 @NullMarked
 package io.micronaut.serde.csv.decoder;

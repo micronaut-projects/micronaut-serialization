@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.micronaut.serde.csv;
+package io.micronaut.serde.csv.decoder;
 
 import io.micronaut.core.type.Argument;
 import io.micronaut.serde.Decoder;
@@ -30,7 +30,7 @@ import java.util.Map;
  * in {@link #decodeObject(Argument)}; all primitive {@link Decoder} methods are
  * delegated to the current row decoder by default.</p>
  *
- * @since 4.0.0
+ * @since 3.2.5
  */
 public abstract class AbstractCsvStreamDecoder implements CsvStreamDecoder {
 

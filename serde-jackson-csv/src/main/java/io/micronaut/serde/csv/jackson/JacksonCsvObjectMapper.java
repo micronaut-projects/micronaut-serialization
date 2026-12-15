@@ -36,14 +36,42 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.StringReader;
+import java.io.Writer;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Singleton
 @Secondary
 @Internal
 public class JacksonCsvObjectMapper extends CsvObjectMapper {
+
+    /**
+     * Reused buffer for inline line encoding to avoid a fresh {@link ByteArrayOutputStream}
+     * allocation per inline cell.
+     */
+    private static final ThreadLocal<ByteArrayOutputStream> LINE_BUFFER = ThreadLocal.withInitial(() -> new ByteArrayOutputStream(256));
+
+    /**
+     * Cached inline line schemas per format, bound to this mapper bean's lifetime instead of
+     * the JVM.
+     */
+    private final ConcurrentHashMap<CsvFormatConfig, CsvSchema> lineSchemaCache = new ConcurrentHashMap<>();
+
+    /**
+     * Cached read {@link CsvFactory} instances per format, used by the inline codec path
+     * ({@link #decodeCsvLine}) to avoid building a new factory for every inline cell. Bound to
+     * this mapper bean's lifetime instead of the JVM.
+     */
+    private final ConcurrentHashMap<CsvFormatConfig, CsvFactory> lineReadFactoryCache = new ConcurrentHashMap<>();
+
+    /**
+     * Cached write {@link CsvFactory} instances per format, used by the inline codec path
+     * ({@link #encodeCsvLine}) to avoid building a new factory for every inline cell. Bound to
+     * this mapper bean's lifetime instead of the JVM.
+     */
+    private final ConcurrentHashMap<CsvFormatConfig, CsvFactory> lineWriteFactoryCache = new ConcurrentHashMap<>();
 
     public JacksonCsvObjectMapper(SerdeRegistry registry,
                                   @Nullable SerdeConfiguration serdeConfiguration,
@@ -64,33 +92,59 @@ public class JacksonCsvObjectMapper extends CsvObjectMapper {
     }
 
     @Override
+    protected io.micronaut.serde.Encoder newEncoder(Writer writer) {
+        return new JacksonCsvEncoder(writer);
+    }
+
+    @Override
     protected io.micronaut.serde.Decoder newDecoder(InputStream inputStream, Charset charset) {
-        return new JacksonCsvDecoder(inputStream, charset);
+        return new JacksonCsvDecoder(inputStream, charset, this::decodeCsvLine);
+    }
+
+    @Override
+    protected io.micronaut.serde.Decoder newDecoder(java.io.Reader reader) {
+        return new JacksonCsvDecoder(reader, this::decodeCsvLine);
     }
 
     @Override
     protected String encodeCsvLine(CsvFormatConfig format, List<@Nullable String> cells) throws IOException {
-        CsvSchema schema = JacksonCsvFormats.lineSchema(format);
-        CsvFactory factory = CsvFactory.builder()
-            .configure(CsvWriteFeature.STRICT_CHECK_FOR_QUOTING, true)
-            .build();
-        try (ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
-            try (CsvGenerator gen = (CsvGenerator) factory.createGenerator(
-                    JacksonCsvFormats.writeContext(schema, factory), baos)) {
-                gen.writeStartArray();
-                for (String cell : cells) {
-                    if (cell == null) {
-                        gen.writeNull();
-                    } else {
-                        gen.writeString(cell);
-                    }
+        CsvSchema schema = lineSchema(format);
+        CsvFactory factory = lineWriteFactory(format);
+        ByteArrayOutputStream baos = LINE_BUFFER.get();
+        baos.reset();
+        try (CsvGenerator gen = (CsvGenerator) factory.createGenerator(
+                JacksonCsvFormats.writeContext(schema, factory), baos)) {
+            gen.writeStartArray();
+            for (String cell : cells) {
+                if (cell == null) {
+                    gen.writeNull();
+                } else {
+                    gen.writeString(cell);
                 }
-                gen.writeEndArray();
-                gen.flush();
             }
-            String csv = baos.toString(CsvObjectMapper.DEFAULT_CHARSET);
-            return JacksonCsvFormats.stripLineSeparator(csv, format.lineSeparator());
+            gen.writeEndArray();
+            gen.flush();
         }
+        String csv = baos.toString(CsvObjectMapper.DEFAULT_CHARSET);
+        return JacksonCsvFormats.stripLineSeparator(csv, format.lineSeparator());
+    }
+
+    private CsvSchema lineSchema(CsvFormatConfig config) {
+        return lineSchemaCache.computeIfAbsent(config, c -> JacksonCsvFormats.builder(c, false).build());
+    }
+
+    private CsvFactory lineReadFactory(CsvFormatConfig config) {
+        return lineReadFactoryCache.computeIfAbsent(config, c -> CsvFactory.builder()
+            .configure(CsvReadFeature.SKIP_EMPTY_LINES, c.skipEmptyLines())
+            .configure(CsvReadFeature.ALLOW_COMMENTS, c.allowComments())
+            .configure(CsvReadFeature.TRIM_SPACES, c.trim())
+            .build());
+    }
+
+    private CsvFactory lineWriteFactory(CsvFormatConfig config) {
+        return lineWriteFactoryCache.computeIfAbsent(config, c -> CsvFactory.builder()
+            .configure(CsvWriteFeature.STRICT_CHECK_FOR_QUOTING, true)
+            .build());
     }
 
     @Override
@@ -98,12 +152,8 @@ public class JacksonCsvObjectMapper extends CsvObjectMapper {
         if (line.isEmpty()) {
             return List.of();
         }
-        CsvSchema schema = JacksonCsvFormats.lineSchema(format);
-        CsvFactory factory = CsvFactory.builder()
-            .configure(CsvReadFeature.SKIP_EMPTY_LINES, format.skipEmptyLines())
-            .configure(CsvReadFeature.ALLOW_COMMENTS, format.allowComments())
-            .configure(CsvReadFeature.TRIM_SPACES, format.trim())
-            .build();
+        CsvSchema schema = lineSchema(format);
+        CsvFactory factory = lineReadFactory(format);
         try (CsvParser parser = (CsvParser) factory.createParser(
                 JacksonCsvFormats.readContext(schema, factory), new StringReader(line))) {
             JsonToken t = parser.nextToken();

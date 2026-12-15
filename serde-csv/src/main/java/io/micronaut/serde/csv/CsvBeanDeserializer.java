@@ -18,10 +18,11 @@ package io.micronaut.serde.csv;
 import io.micronaut.core.beans.BeanIntrospection;
 import io.micronaut.core.beans.BeanIntrospector;
 import io.micronaut.core.beans.BeanProperty;
-import io.micronaut.core.convert.ConversionService;
 import io.micronaut.core.type.Argument;
 import io.micronaut.serde.Decoder;
 import io.micronaut.serde.Deserializer;
+import io.micronaut.serde.csv.decoder.CsvDecoder;
+import io.micronaut.serde.csv.decoder.CsvLineDecoder;
 import io.micronaut.serde.csv.introspection.CsvFormatConfig;
 import io.micronaut.serde.csv.introspection.CsvIntrospection;
 import org.jspecify.annotations.Nullable;
@@ -29,91 +30,64 @@ import org.jspecify.annotations.Nullable;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.LinkedHashSet;
 
 /**
  * CSV-aware {@link Deserializer} for bean types. Drives {@link CsvDecoder} from
- * {@link CsvIntrospection#formatFor(Class)} so column order, renames, ignores,
- * inline nested beans, trim and scalar conversion are honored.
+ * {@link CsvIntrospection#formatFor(Class)} so column order, renames, ignores, trim and scalar
+ * conversion are honored. Bean-valued properties are handled by the decoder: this deserializer
+ * only resolves the property deserializer and delegates to it.
  */
 public final class CsvBeanDeserializer implements Deserializer<Object> {
+
+    /**
+     * The introspection and column mapping of a type do not depend on the document, so they
+     * are resolved once per type rather than once per row.
+     */
+    private static final ClassValue<TypePlan> TYPE_PLANS = new ClassValue<>() {
+        @Override
+        protected TypePlan computeValue(Class<?> type) {
+            return new TypePlan(type);
+        }
+    };
 
     private final Class<?> type;
     private final CsvLineDecoder codec;
     private final Deserializer.DecoderContext context;
-    private final @Nullable BeanIntrospection<?> introspection;
-    private final CsvFormatConfig fmt;
-    private final Map<String, String> propToCol;
-    private final Map<String, BeanProperty<?, ?>> propMap;
-    private final Map<String, Deserializer<?>> propDeserializers;
-    private final List<BeanProperty<?, ?>> props;
+    private final TypePlan plan;
 
     public CsvBeanDeserializer(Class<?> type, CsvLineDecoder codec, Deserializer.DecoderContext context) {
         this.type = type;
         this.codec = codec;
         this.context = context;
-        BeanIntrospection<?> bi = BeanIntrospector.SHARED.findIntrospection(type).orElse(null);
-        this.introspection = bi;
-        CsvFormatConfig f = CsvIntrospection.formatFor(type);
-        this.fmt = f;
-        List<String> cols;
-        List<String> pNames;
-        if (bi == null) {
-            cols = new ArrayList<>(f.columns());
-            pNames = new ArrayList<>(f.propertyNames());
-        } else {
-            cols = CsvColumnResolution.resolveColumns(f, bi);
-            pNames = CsvColumnResolution.resolvePropNames(f, bi, cols);
-        }
-        Map<String, String> ptc = new LinkedHashMap<>();
-        for (int i = 0; i < cols.size(); i++) {
-            String col = cols.get(i);
-            String propName = (i < pNames.size()) ? pNames.get(i) : col;
-            ptc.put(propName, col);
-        }
-        this.propToCol = ptc;
-        Map<String, BeanProperty<?, ?>> pm = new LinkedHashMap<>();
-        if (bi != null) {
-            for (BeanProperty<?, ?> bp : bi.getBeanProperties()) {
-                pm.put(bp.getName(), bp);
-            }
-        }
-        this.propMap = pm;
-        Map<String, Deserializer<?>> ds = new LinkedHashMap<>();
-        if (bi != null) {
-            for (BeanProperty<?, ?> bp : bi.getBeanProperties()) {
-                @SuppressWarnings("unchecked")
-                Argument<Object> arg = Argument.of((Class<Object>) bp.getType());
-                try {
-                    ds.put(bp.getName(), context.findDeserializer(arg).createSpecific(context, arg));
-                } catch (Exception ignored) {
-                }
-            }
-        }
-        this.propDeserializers = ds;
-        this.props = bi == null ? List.of() : List.copyOf(bi.getBeanProperties());
+        this.plan = TYPE_PLANS.get(type);
     }
 
     @Override
     public Object deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super Object> type) throws IOException {
-        return deserializeNullable(decoder, context, type);
+        return java.util.Objects.requireNonNull(deserializeNullable(decoder, context, type));
     }
 
     @Override
     @SuppressWarnings("unchecked")
-    public Object deserializeNullable(Decoder decoder, Deserializer.DecoderContext context, Argument<? super Object> type) throws IOException {
+    public @Nullable Object deserializeNullable(Decoder decoder, Deserializer.DecoderContext context, Argument<? super Object> type) throws IOException {
+        if (decoder.decodeNull()) {
+            return null;
+        }
+        Decoder objectDecoder = decoder.decodeObject(type);
+        BeanIntrospection<?> introspection = plan.introspection();
         if (introspection == null) {
             throw new IOException("No bean introspection for " + this.type);
         }
         Map<String, @Nullable String> row = new LinkedHashMap<>();
         String key;
-        while ((key = decoder.decodeKey()) != null) {
-            row.put(key, decoder.decodeNull() ? null : decoder.decodeString());
+        while ((key = objectDecoder.decodeKey()) != null) {
+            row.put(key, objectDecoder.decodeNull() ? null : objectDecoder.decodeString());
         }
-        Map<String, String> propToCol = this.propToCol;
+        Map<String, String> propToCol = plan.propToColumn();
         if (propToCol.isEmpty() && !row.isEmpty()) {
             // fall back to row keys
             propToCol = new LinkedHashMap<>();
@@ -123,7 +97,7 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
             }
         }
         List<Object> values = new ArrayList<>();
-        List<BeanProperty<?, ?>> props = this.props;
+        List<BeanProperty<?, ?>> props = plan.props();
         Set<String> ignored = new LinkedHashSet<>();
         for (BeanProperty<?, ?> bp : props) {
             String propName = bp.getName();
@@ -137,19 +111,7 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
             if (cell == null) {
                 cell = row.get(propName);
             }
-            CsvFormatConfig.CsvPropertyFormat pf = fmt.propertyFormats().get(propName);
-            if (pf == null) {
-                pf = fmt.propertyFormats().get(col);
-            }
-            Object value;
-            if (cell == null) {
-                value = null;
-            } else if (pf != null) {
-                value = parseInline(cell, pf.type(), pf.config());
-            } else {
-                value = decodeScalarProperty(propName, cell, bp.getType());
-            }
-            values.add(value);
+            values.add(cell == null ? null : decodeProperty(bp, cell));
         }
         Object[] args = values.toArray();
         Object instance;
@@ -190,7 +152,7 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
         }
         // Reset ignored components to null.
         for (String propName : ignored) {
-            BeanProperty<?, ?> bp = propMap.get(propName);
+            BeanProperty<?, ?> bp = plan.propMap().get(propName);
             if (bp != null) {
                 try {
                     ((BeanProperty<Object, Object>) bp).set(instance, null);
@@ -202,84 +164,123 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
         return instance;
     }
 
-    @SuppressWarnings("unchecked")
-    private Object decodeScalarProperty(String propName, String cell, Class<?> type) throws IOException {
+    private Object decodeProperty(BeanProperty<?, ?> bp, String cell) throws IOException {
+        CsvFormatConfig fmt = plan.format();
         String normalized = fmt.trim() ? cell.trim() : cell;
-        Deserializer<?> deserializer = propDeserializers.get(propName);
-        if (deserializer != null) {
-            try {
-                CsvDecoder propDecoder = CsvDecoder.forRow(Map.of(propName, normalized));
-                // Position the decoder at the cell value so inherited coercion applies.
-                propDecoder.nextToken(); // START_OBJECT -> KEY
-                propDecoder.nextToken(); // KEY -> STRING
-                Object result = deserializer.deserializeNullable(propDecoder, context, Argument.of((Class<Object>) type));
-                if (result != null) {
-                    return result;
-                }
-            } catch (Exception ignored) {
+        Deserializer<?> deserializer = propertyDeserializer(bp);
+        Argument<Object> arg = plan.propArguments().get(bp.getName());
+        if (deserializer != null && arg != null) {
+            CsvDecoder propDecoder = CsvDecoder.forRow(Map.of(bp.getName(), normalized), fmt.nullOnEmpty(), codec);
+            // Position the decoder at the cell value so inherited coercion applies.
+            propDecoder.nextToken(); // START_OBJECT -> KEY
+            propDecoder.nextToken(); // KEY -> STRING
+            Object result = deserializer.deserializeNullable(propDecoder, context, arg);
+            if (result != null) {
+                return result;
             }
         }
-        var converted = ConversionService.SHARED.convert(normalized, type);
+        var converted = context.getConversionService().convert(normalized, bp.getType());
         if (converted.isEmpty()) {
             throw new IOException("Cannot convert CSV value '" + normalized + "' for property '"
-                + propName + "' to " + type.getName());
+                + bp.getName() + "' to " + bp.getType().getName());
         }
         return converted.get();
     }
 
-    @org.jspecify.annotations.Nullable
-    @SuppressWarnings("unchecked")
-    private Object parseInline(String cell, Class<?> type, CsvFormatConfig fmt) throws IOException {
-        List<@Nullable String> parts = codec.decodeLine(fmt, cell);
-        BeanIntrospection<?> bi = BeanIntrospector.SHARED.findIntrospection(type).orElse(null);
-        if (bi == null) {
+    /**
+     * Resolves the deserializer of a property. Deserializers are bound to the context of the
+     * row being decoded, and each property is decoded at most once per row, so the result is
+     * used directly instead of being cached.
+     *
+     * @param bp The bean property
+     * @return The deserializer, or {@code null} when the property falls back to conversion
+     */
+    private @Nullable Deserializer<?> propertyDeserializer(BeanProperty<?, ?> bp) {
+        Argument<Object> arg = plan.propArguments().get(bp.getName());
+        if (arg == null) {
             return null;
         }
-        List<String> columns = CsvColumnResolution.resolveColumns(fmt, bi);
-        List<String> propNames = CsvColumnResolution.resolvePropNames(fmt, bi, columns);
-        List<Object> values = new ArrayList<>();
-        for (int i = 0; i < columns.size(); i++) {
-            String propName = (i < propNames.size()) ? propNames.get(i) : columns.get(i);
-            @SuppressWarnings("unchecked")
-            BeanProperty<Object, Object> prop = (BeanProperty<Object, Object>) bi.getProperty(propName).orElse(null);
-            if (prop == null) {
-                values.add(null);
-                continue;
-            }
-            String cellVal = (i < parts.size()) ? parts.get(i) : null;
-            if (cellVal != null && fmt.trim()) {
-                cellVal = cellVal.trim();
-            }
-            CsvFormatConfig.CsvPropertyFormat pf = fmt.propertyFormats().get(propName);
-            Object value;
-            if (cellVal == null) {
-                value = null;
-            } else if (pf != null) {
-                value = parseInline(cellVal, pf.type(), pf.config());
-            } else {
-                value = decodeScalarProperty(propName, cellVal, prop.getType());
-            }
-            values.add(value);
-        }
         try {
-            Object instance = bi.instantiate(new Object[0]);
-            int idx = 0;
-            for (int c = 0; c < columns.size(); c++) {
-                String propName = (c < propNames.size()) ? propNames.get(c) : columns.get(c);
-                @SuppressWarnings("unchecked")
-                BeanProperty<Object, Object> prop = (BeanProperty<Object, Object>) bi.getProperty(propName).orElse(null);
-                if (prop != null && idx < values.size()) {
-                    prop.set(instance, values.get(idx));
+            if (CsvObjectMapper.needsCsvBeanSerde(arg.getType())) {
+                return new CsvBeanDeserializer(arg.getType(), codec, context);
+            }
+            return context.findDeserializer(arg).createSpecific(context, arg);
+        } catch (Exception ignored) {
+            // Fall back to conversion for this property
+            return null;
+        }
+    }
+
+    /**
+     * The type-level CSV mapping shared by every row of a type. It holds no document state and
+     * is immutable, so it can be cached per type and read from any thread.
+     */
+    private static final class TypePlan {
+
+        private final @Nullable BeanIntrospection<?> introspection;
+        private final CsvFormatConfig format;
+        private final Map<String, String> propToColumn;
+        private final Map<String, BeanProperty<?, ?>> propMap;
+        private final List<BeanProperty<?, ?>> props;
+        private final Map<String, Argument<Object>> propArguments;
+
+        @SuppressWarnings("unchecked")
+        TypePlan(Class<?> type) {
+            BeanIntrospection<?> bi = BeanIntrospector.SHARED.findIntrospection(type).orElse(null);
+            this.introspection = bi;
+            CsvFormatConfig f = CsvIntrospection.formatFor(type);
+            this.format = f;
+            List<String> cols;
+            List<String> pNames;
+            if (bi == null) {
+                cols = new ArrayList<>(f.columns());
+                pNames = new ArrayList<>(f.propertyNames());
+            } else {
+                cols = CsvColumnResolution.resolveColumns(f, bi);
+                pNames = CsvColumnResolution.resolvePropNames(f, bi, cols);
+            }
+            Map<String, String> ptc = new LinkedHashMap<>();
+            for (int i = 0; i < cols.size(); i++) {
+                String col = cols.get(i);
+                String propName = (i < pNames.size()) ? pNames.get(i) : col;
+                ptc.put(propName, col);
+            }
+            this.propToColumn = Map.copyOf(ptc);
+            Map<String, BeanProperty<?, ?>> pm = new LinkedHashMap<>();
+            Map<String, Argument<Object>> args = new LinkedHashMap<>();
+            if (bi != null) {
+                for (BeanProperty<?, ?> bp : bi.getBeanProperties()) {
+                    pm.put(bp.getName(), bp);
+                    args.put(bp.getName(), (Argument<Object>) bp.asArgument());
                 }
-                idx++;
             }
-            return instance;
-        } catch (Exception e) {
-            try {
-                return bi.instantiate(values.toArray());
-            } catch (Exception e2) {
-                return null;
-            }
+            this.propMap = Map.copyOf(pm);
+            this.propArguments = Map.copyOf(args);
+            this.props = bi == null ? List.of() : List.copyOf(bi.getBeanProperties());
+        }
+
+        @Nullable BeanIntrospection<?> introspection() {
+            return introspection;
+        }
+
+        CsvFormatConfig format() {
+            return format;
+        }
+
+        Map<String, String> propToColumn() {
+            return propToColumn;
+        }
+
+        Map<String, BeanProperty<?, ?>> propMap() {
+            return propMap;
+        }
+
+        List<BeanProperty<?, ?>> props() {
+            return props;
+        }
+
+        Map<String, Argument<Object>> propArguments() {
+            return propArguments;
         }
     }
 }

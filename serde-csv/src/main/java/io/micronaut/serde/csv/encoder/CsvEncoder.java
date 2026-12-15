@@ -15,69 +15,397 @@
  */
 package io.micronaut.serde.csv.encoder;
 
+import io.micronaut.core.annotation.Internal;
+import io.micronaut.core.type.Argument;
+import io.micronaut.serde.Encoder;
+import io.micronaut.serde.Keys;
+import io.micronaut.serde.KeysAwareEncoder;
+import io.micronaut.serde.KeysSupport;
+import io.micronaut.serde.csv.CsvUnknownColumnPolicy;
+import io.micronaut.serde.csv.annotation.CsvFormat;
 import io.micronaut.serde.csv.error.CsvException;
 import io.micronaut.serde.csv.introspection.CsvFormatConfig;
+import io.micronaut.serde.csv.introspection.CsvIntrospection;
+import io.micronaut.serde.csv.keys.CsvKeysProvider;
 import org.jspecify.annotations.Nullable;
 
-import java.io.OutputStream;
-import java.nio.charset.Charset;
-import java.util.Collection;
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Deque;
 import java.util.List;
-import java.util.Objects;
 
 /**
- * Encodes values to CSV strings.
- * @since 3.2.5
+ * Encodes logical cell values using the backend CSV library.
+ *
+ * <p>A CSV record is a flat sequence of cells. When a value is itself a bean, its properties are
+ * gathered into a temporary cell buffer and rendered as one delimited value by the configured
+ * {@link CsvLineEncoder}. Whether a value is a whole record or one cell is decided solely by the
+ * annotations on the {@link Argument} the serializer is given: an argument annotated with
+ * {@link CsvFormat} is encoded as a single value, everything else is encoded as a record.</p>
  */
-public interface CsvEncoder {
+@Internal
+@SuppressWarnings("checkstyle:DesignForExtension")
+public abstract class CsvEncoder implements Encoder, KeysAwareEncoder {
+
+    protected String currentKey = "";
+    private @Nullable CsvLineEncoder lineEncoder;
+    private char delimiter = CsvFormatConfig.DEFAULT.delimiter();
+    private String lineSeparator = CsvFormatConfig.DEFAULT.lineSeparator();
+    private char quoteChar = CsvFormatConfig.DEFAULT.quote();
+    private char escapeChar = CsvFormatConfig.DEFAULT.escape();
+    private String nullValue = CsvFormatConfig.DEFAULT.nullValue();
+    private final List<@Nullable Object> bufferA = new ArrayList<>();
+    private final List<@Nullable Object> bufferB = new ArrayList<>();
+    private List<@Nullable Object> columnValues = bufferA;
+    private boolean usingBufferA = true;
+    private final Deque<ValueFrame> valueFrames = new ArrayDeque<>();
+    private boolean recordOpen;
+    private List<?> lastRow = List.of();
+    private boolean lastRowDirty = false;
+    @Nullable
+    private CsvColumnLayout columnLayout;
+    private @Nullable List<@Nullable Object> projectedRow;
+    @Nullable
+    private Class<?> currentRowSubtype;
+
+    protected CsvEncoder() {
+        this(null);
+    }
 
     /**
-     * Encodes a single value as a CSV line.
-     *
-     * @param value The value to encode
-     * @param config The CSV format configuration
-     * @return The encoded CSV line as a list of cell values; individual cells may be {@code null}
-     * @throws CsvException If the value cannot be encoded
+     * @param lineEncoder The codec used to render a bean value into a single cell
      */
-    List<@Nullable String> encodeLine(@Nullable Object value, CsvFormatConfig config) throws CsvException;
+    protected CsvEncoder(@Nullable CsvLineEncoder lineEncoder) {
+        this.lineEncoder = lineEncoder;
+    }
 
     /**
-     * Encodes values as a CSV string.
+     * Sets the codec used to render a bean value into a single cell. The backend mapper installs
+     * it before serialization so that the encoder can render a bean value without the enclosing
+     * bean serializer knowing anything about CSV cells.
      *
-     * @param values The values to encode
-     * @param config The CSV format configuration
-     * @return The encoded CSV string
-     * @throws CsvException If the values cannot be encoded
+     * @param lineEncoder The line encoder
      */
-    String encodeToString(Iterable<?> values, CsvFormatConfig config) throws CsvException;
+    public void setLineEncoder(@Nullable CsvLineEncoder lineEncoder) {
+        this.lineEncoder = lineEncoder;
+    }
 
     /**
-     * Encodes values as a CSV string with an explicit header.
+     * Applies a resolved CSV format to this encoder. Backends consume the individual
+     * properties when they create their native printer.
      *
-     * @param values The values to encode
-     * @param header The explicit header columns
-     * @param config The CSV format configuration
-     * @return The encoded CSV string
-     * @throws CsvException If the values cannot be encoded
+     * @param config The resolved format
      */
-    String encodeToString(Iterable<?> values, Collection<String> header, CsvFormatConfig config) throws CsvException;
+    public void configure(CsvFormatConfig config) {
+        setDelimiter(config.delimiter());
+        setLineSeparator(config.lineSeparator());
+        setQuoteChar(config.quote());
+        setEscapeChar(config.escape());
+        setNullValue(config.nullValue());
+    }
 
     /**
-     * Encodes values as CSV and writes to an output stream.
+     * Configures the column layout for header-driven projection. When set, each row's cells
+     * are placed by key into a fixed-size array aligned with the header columns; missing
+     * columns become null and unknown keys follow the layout's policy.
      *
-     * @param outputStream The output stream
-     * @param values       The values to encode
-     * @param charset      The charset to use
-     * @param config       The CSV format configuration
-     * @throws CsvException If the values cannot be encoded or written
+     * @param layout The column layout, or {@code null} to disable projection (legacy append mode)
      */
-    default void writeValues(OutputStream outputStream, Iterable<?> values, Charset charset, CsvFormatConfig config) throws CsvException {
-        Objects.requireNonNull(outputStream, "Output stream cannot be null");
-        String csv = encodeToString(values, config);
-        try {
-            outputStream.write(csv.getBytes(charset));
-        } catch (Exception e) {
-            throw new CsvException("Failed to write CSV to output stream", e);
+    public void configureColumns(@Nullable CsvColumnLayout layout) {
+        this.columnLayout = layout;
+        if (layout != null) {
+            projectedRow = new ArrayList<>(layout.size());
+            for (int i = 0; i < layout.size(); i++) {
+                projectedRow.add(null);
+            }
+        } else {
+            projectedRow = null;
         }
+    }
+
+    /**
+     * Returns the projected row values when projection is active, otherwise the cell values in
+     * serializer order. Backends should use this in {@link #flushRow()} to iterate the
+     * header-aligned cells.
+     *
+     * @return The row cells in header order (projected) or in serializer order (legacy)
+     */
+    public List<@Nullable Object> projectedValues() {
+        if (projectedRow != null && valueFrames.isEmpty()) {
+            return projectedRow;
+        }
+        return columnValues;
+    }
+
+    /**
+     * Records the runtime subtype of the row currently being encoded so the STRICT
+     * unknown-column error can name it. Called by the mapper before each row.
+     *
+     * @param subtype The runtime subtype class
+     */
+    public void setCurrentRowSubtype(@Nullable Class<?> subtype) {
+        this.currentRowSubtype = subtype;
+    }
+
+    public void setDelimiter(char delimiter) {
+        this.delimiter = delimiter;
+    }
+
+    public char delimiter() {
+        return delimiter;
+    }
+
+    public void setLineSeparator(String lineSeparator) {
+        this.lineSeparator = lineSeparator.isEmpty()
+            ? CsvFormatConfig.DEFAULT.lineSeparator() : lineSeparator;
+    }
+
+    public String lineSeparator() {
+        return lineSeparator;
+    }
+
+    public void setQuoteChar(char quoteChar) {
+        this.quoteChar = quoteChar;
+    }
+
+    public char quoteChar() {
+        return quoteChar;
+    }
+
+    public void setEscapeChar(char escapeChar) {
+        this.escapeChar = escapeChar;
+    }
+
+    public char escapeChar() {
+        return escapeChar;
+    }
+
+    public void setNullValue(String nullValue) {
+        this.nullValue = nullValue;
+    }
+
+    public String nullValue() {
+        return nullValue;
+    }
+
+    /**
+     * Writes a header row before any data rows. Backends implement this to emit the
+     * header using their own CSV printer/parser.
+     *
+     * @param header The header columns
+     * @throws IOException If the header cannot be written
+     */
+    public abstract void writeHeader(List<String> header) throws IOException;
+
+    /**
+     * Returns the logical cell values of the last flushed row. Nulls are preserved; the backend
+     * is responsible for rendering them using the configured null value.
+     *
+     * <p>The underlying cell objects are only materialized as {@link String} values when this
+     * method is actually called, so no per-row copy is made while flushing rows.
+     *
+     * @return The last row's cell values
+     */
+    public List<@Nullable String> lastRow() {
+        if (lastRowDirty) {
+            List<@Nullable String> materialized = new ArrayList<>(lastRow.size());
+            for (Object value : lastRow) {
+                materialized.add(value == null ? null : String.valueOf(value));
+            }
+            lastRow = Collections.unmodifiableList(materialized);
+            lastRowDirty = false;
+        }
+        @SuppressWarnings("unchecked")
+        List<@Nullable String> result = (List<@Nullable String>) lastRow;
+        return result;
+    }
+
+    /**
+     * Starts an object. The first object of a row is the row itself; an object whose argument is
+     * annotated with {@link CsvFormat} is a single value and its properties are gathered into one
+     * cell. An object that is neither starts a new row only when no row is open, otherwise it
+     * cannot be represented in a flat CSV record and is rejected.
+     *
+     * @param type The object type, including any format annotation carried by the property
+     * @return This encoder
+     * @throws IOException If the object cannot be started
+     */
+    @Override
+    public Encoder encodeObject(Argument<?> type) throws IOException {
+        if (!recordOpen) {
+            recordOpen = true;
+            if (projectedRow != null) {
+                Collections.fill(projectedRow, null);
+            }
+            return this;
+        }
+        if (!type.getAnnotationMetadata().hasAnnotation(CsvFormat.class)) {
+            throw new CsvException("Cannot encode the value of '" + currentKey + "' ("
+                + type.getType().getName() + ") as a CSV cell: annotate the property with "
+                + "@CsvFormat to encode it as a single delimited value.");
+        }
+        valueFrames.push(new ValueFrame(columnValues, CsvIntrospection.formatFor(type), currentKey));
+        columnValues = new ArrayList<>();
+        return this;
+    }
+
+    @Override
+    public void finishStructure() throws IOException {
+        if (!valueFrames.isEmpty()) {
+            ValueFrame frame = valueFrames.pop();
+            CsvLineEncoder encoder = lineEncoder;
+            if (encoder == null) {
+                throw new CsvException("Cannot encode the CSV value of '" + frame.key
+                    + "': no CSV line encoder is configured.");
+            }
+            String value = encoder.encodeLine(frame.format, materialize(columnValues));
+            columnValues = frame.outer;
+            addColumn(frame.key, value);
+            return;
+        }
+        if (!recordOpen) {
+            return;
+        }
+        recordOpen = false;
+        flushRow();
+        // Hand the current cell buffer over to lastRow() and swap to the other reusable buffer
+        // for the next row. The per-row unmodifiable copy is only made when lastRow() is actually
+        // called, not on every row. lastRow is overwritten each row so the buffer it previously
+        // referenced is free to be reused.
+        lastRow = columnValues;
+        usingBufferA = !usingBufferA;
+        columnValues = usingBufferA ? bufferA : bufferB;
+        columnValues.clear();
+        lastRowDirty = true;
+    }
+
+    @Override
+    public void encodeKey(String key) throws IOException {
+        currentKey = key;
+    }
+
+    @Override
+    public void encodeKey(Keys keys, int index) throws IOException {
+        // Use the CSV KeysProvider contributor index, computed at build time.
+        // If the provider is registered (via META-INF/services/io.micronaut.serde.KeysProvider),
+        // CSV_KEYS_INDEX will be its position in the service loader order;
+        // otherwise it falls back to 0 (the current behavior).
+        String key = (String) KeysSupport.get(keys, CsvKeysProvider.CSV_KEYS_INDEX)[index];
+        encodeKey(key);
+    }
+
+    @Override
+    public void encodeString(String value) throws IOException {
+        addColumn(currentKey, value);
+    }
+
+    @Override
+    public void encodeBoolean(boolean value) throws IOException {
+        addColumn(currentKey, value);
+    }
+
+    @Override
+    public void encodeByte(byte value) throws IOException {
+        addColumn(currentKey, value);
+    }
+
+    @Override
+    public void encodeShort(short value) throws IOException {
+        addColumn(currentKey, value);
+    }
+
+    @Override
+    public void encodeChar(char value) throws IOException {
+        addColumn(currentKey, value);
+    }
+
+    @Override
+    public void encodeInt(int value) throws IOException {
+        addColumn(currentKey, value);
+    }
+
+    @Override
+    public void encodeLong(long value) throws IOException {
+        addColumn(currentKey, value);
+    }
+
+    @Override
+    public void encodeFloat(float value) throws IOException {
+        addColumn(currentKey, value);
+    }
+
+    @Override
+    public void encodeDouble(double value) throws IOException {
+        addColumn(currentKey, value);
+    }
+
+    @Override
+    public void encodeBigInteger(BigInteger value) throws IOException {
+        addColumn(currentKey, value);
+    }
+
+    @Override
+    public void encodeBigDecimal(BigDecimal value) throws IOException {
+        addColumn(currentKey, value);
+    }
+
+    @Override
+    public void encodeNull() throws IOException {
+        addColumn(currentKey, null);
+    }
+
+    @Override
+    public Encoder encodeArray(Argument<?> type) {
+        throw new UnsupportedOperationException("Arrays are not supported as CSV cell values");
+    }
+
+    protected abstract void flushRow() throws IOException;
+
+    /**
+     * Adds a column value. When a column layout is configured, the value is placed at the
+     * header index; otherwise it is appended to the cell buffer (legacy mode).
+     *
+     * @param key The column name or property name
+     * @param value The cell value
+     * @throws IOException If the unknown column policy is STRICT and an unknown key is encountered
+     */
+    public void addColumn(String key, @Nullable Object value) throws IOException {
+        CsvColumnLayout layout = columnLayout;
+        if (layout != null && valueFrames.isEmpty()) {
+            Integer idx = layout.indexOf(key);
+            if (idx != null) {
+                if (projectedRow != null && idx < projectedRow.size()) {
+                    projectedRow.set(idx, value);
+                }
+            } else if (layout.unknownColumnPolicy() == CsvUnknownColumnPolicy.STRICT) {
+                String subtypeInfo = currentRowSubtype != null ? " (subtype: " + currentRowSubtype.getName() + ")" : "";
+                throw new CsvException("Unknown column '" + key + "' not in header" + subtypeInfo);
+            }
+        } else {
+            columnValues.add(value);
+        }
+    }
+
+    private static List<@Nullable String> materialize(List<@Nullable Object> cells) {
+        List<@Nullable String> values = new ArrayList<>(cells.size());
+        for (Object cell : cells) {
+            values.add(cell == null ? null : String.valueOf(cell));
+        }
+        return values;
+    }
+
+    /**
+     * One bean value that is being gathered into a single cell. It only holds the data needed to
+     * render the cell and append it to the surrounding collection of cell values.
+     *
+     * @param outer  The cell collection to append the rendered value to
+     * @param format The format used to render the value
+     * @param key    The property key of the value
+     */
+    private record ValueFrame(List<@Nullable Object> outer, CsvFormatConfig format, String key) {
     }
 }

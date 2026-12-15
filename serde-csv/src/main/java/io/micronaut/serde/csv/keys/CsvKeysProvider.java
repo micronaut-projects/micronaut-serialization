@@ -20,6 +20,7 @@ import io.micronaut.serde.Keys;
 import io.micronaut.serde.KeysProvider;
 import io.micronaut.serde.KeyDescriptor;
 import io.micronaut.serde.KeysSupport;
+import io.micronaut.serde.csv.encoder.CsvEncoder;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,11 +30,11 @@ import java.util.List;
  * <p>
  * The CSV keys provider returns the column header names as contributed key data.
  * When registered via {@code META-INF/services/io.micronaut.serde.KeysProvider},
- * its contributor index can be used by {@link io.micronaut.serde.csv.CsvEncoder}
+ * its contributor index can be used by {@link CsvEncoder}
  * instead of the hardcoded contributor index 0.
  *
  * @author Denis Stepanov
- * @since 3.3
+ * @since 3.3.0
  */
 @Internal
 public final class CsvKeysProvider implements KeysProvider {

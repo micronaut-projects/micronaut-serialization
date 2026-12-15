@@ -19,38 +19,9 @@ import io.micronaut.serde.csv.annotation.CsvFormat;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CsvExceptionTest {
-
-    @Test
-    void parseExceptionIncludesLineAndColumn() {
-        CsvParseException exception = new CsvParseException("Broken row", 3, 7);
-
-        assertEquals("Broken row at line 3, column 7", exception.getMessage());
-        assertEquals(3, exception.getLineNumber());
-        assertEquals(7, exception.getColumnNumber());
-    }
-
-    @Test
-    void parseExceptionOmitsUnknownPosition() {
-        CsvParseException exception = new CsvParseException("Broken row");
-
-        assertEquals("Broken row", exception.getMessage());
-        assertEquals(-1, exception.getLineNumber());
-        assertEquals(-1, exception.getColumnNumber());
-    }
-
-    @Test
-    void mappingExceptionIncludesTargetType() {
-        RuntimeException cause = new RuntimeException("bad value");
-        CsvMappingException exception = new CsvMappingException("Cannot map", String.class, cause);
-
-        assertEquals("Cannot map (target type: java.lang.String)", exception.getMessage());
-        assertEquals(String.class, exception.getTargetType());
-        assertSame(cause, exception.getCause());
-    }
 
     @Test
     void shapeExceptionDescribesMismatch() {

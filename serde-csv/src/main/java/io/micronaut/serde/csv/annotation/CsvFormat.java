@@ -28,7 +28,8 @@ import java.lang.annotation.Target;
  * <p>On a type, the annotation configures the top-level CSV record. On a property, getter,
  * setter, or record component, the annotated value is written as a single inline CSV value
  * using this format, and is parsed back into the property type when reading. This is useful
- * for nested beans that should occupy one column rather than separate top-level columns.</p>
+ * for bean-valued properties that should occupy one column rather than separate top-level
+ * columns.</p>
  *
  * <p>The annotation is read at runtime from the compile-time generated
  * {@link io.micronaut.core.beans.BeanIntrospection} metadata, so it works for both the
@@ -55,7 +56,8 @@ import java.lang.annotation.Target;
     ElementType.FIELD,
     ElementType.METHOD,
     ElementType.PARAMETER,
-    ElementType.RECORD_COMPONENT
+    ElementType.RECORD_COMPONENT,
+    ElementType.TYPE_USE
 })
 @Inherited
 public @interface CsvFormat {
@@ -149,7 +151,10 @@ public @interface CsvFormat {
 
     /**
      * Constrains how many CSV records map to the target value. Defaults to inferring the
-     * constraint from the target type.
+     * constraint from the target type: {@link Shape#MULTI} for {@code readValues} element
+     * reads and {@link Shape#SINGLE} for single-value {@code readValue} reads. On a
+     * non-{@code Iterable} target, {@code MULTI} is rejected by a single-value read instead
+     * of silently returning only the first record.
      *
      * @return The record shape
      */
@@ -196,7 +201,8 @@ public @interface CsvFormat {
          */
         FIRST,
         /**
-         * Every CSV record maps to an element of a collection value.
+         * Every CSV record maps to an element of a collection value. Invalid for a
+         * non-{@code Iterable} target read as a single value.
          */
         MULTI
     }
