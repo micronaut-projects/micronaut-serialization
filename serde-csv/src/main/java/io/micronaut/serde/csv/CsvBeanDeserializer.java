@@ -96,14 +96,14 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
                 propToCol.put(col, col);
             }
         }
-        List<Object> values = new ArrayList<>();
+        Map<String, Object> valueByPropName = new LinkedHashMap<>();
         List<BeanProperty<?, ?>> props = plan.props();
         Set<String> ignored = new LinkedHashSet<>();
         for (BeanProperty<?, ?> bp : props) {
             String propName = bp.getName();
             String col = propToCol.get(propName);
             if (col == null) {
-                values.add(null);
+                valueByPropName.put(propName, null);
                 ignored.add(propName);
                 continue;
             }
@@ -111,7 +111,14 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
             if (cell == null) {
                 cell = row.get(propName);
             }
-            values.add(cell == null ? null : decodeProperty(bp, cell));
+            valueByPropName.put(propName, cell == null ? null : decodeProperty(bp, cell));
+        }
+        // Assemble constructor arguments in bean property (declaration) order,
+        // looking up values by property name. This ensures correctness when CSV
+        // column order differs from constructor component order.
+        List<Object> values = new ArrayList<>(props.size());
+        for (BeanProperty<?, ?> bp : props) {
+            values.add(valueByPropName.get(bp.getName()));
         }
         Object[] args = values.toArray();
         Object instance;

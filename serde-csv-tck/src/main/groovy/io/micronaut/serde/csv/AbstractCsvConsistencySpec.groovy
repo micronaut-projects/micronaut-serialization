@@ -1165,4 +1165,37 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         values[0].total.currency == "\$"
         values[0].total.amount == 123.45
     }
+
+    void "nested record with reordered columns preserves field positions"() {
+        given:
+        // CSV inline column is in declaration order (b,a), so "Bob|Alice" means b=Bob, a=Alice
+        // Inner record declares (b,a), so column values map by position to declaration order
+        def csv = "id,inner\n1,Bob|Alice\n"
+        def expected = new CsvNestedReordered("1", new CsvNestedReordered.Inner("Bob", "Alice"))
+
+        when:
+        def values = mapper.readAll(csv, CsvNestedReordered).toList()
+
+        then:
+        values[0].id == "1"
+        values[0].inner.a == "Alice"
+        values[0].inner.b == "Bob"
+        values == [expected]
+    }
+
+    void "record with @CsvProperty(order) reordering maps by name not position"() {
+        given:
+        // CsvReorderedColumns declares (c,a,b) but @CsvProperty(order) makes CSV columns a,b,c
+        def csv = "a,b,c\nA,B,C\n"
+        def expected = new CsvReorderedColumns("C", "A", "B")
+
+        when:
+        def values = mapper.readAll(csv, CsvReorderedColumns).toList()
+
+        then:
+        values[0].a == "A"
+        values[0].b == "B"
+        values[0].c == "C"
+        values == [expected]
+    }
 }
