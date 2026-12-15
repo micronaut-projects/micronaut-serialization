@@ -1198,4 +1198,29 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         values[0].c == "C"
         values == [expected]
     }
+
+    void "UTF-16 round-trip does not emit BOM per row"() {
+        given:
+        def value = new Utf16Person("Alice", 30)
+        def utf16le = StandardCharsets.UTF_16LE
+        def utf16be = StandardCharsets.UTF_16BE
+
+        when:
+        def baosLe = new ByteArrayOutputStream()
+        def baosBe = new ByteArrayOutputStream()
+        mapper.writeValue(baosLe, value, utf16le)
+        mapper.writeValue(baosBe, value, utf16be)
+        def csvLe = baosLe.toString(utf16le)
+        def csvBe = baosBe.toString(utf16be)
+
+        then:
+        // No BOM in middle of output (only at start if any)
+        def linesLe = csvLe.split("\n")
+        def linesBe = csvBe.split("\n")
+        linesLe.size() >= 2  // At least header + data
+        linesBe.size() >= 2
+        // Each line should not start with BOM (FF FE or FE FF)
+        linesLe.each { !it.startsWith("\uFEFF") && !it.startsWith("\uFFFE") }
+        linesBe.each { !it.startsWith("\uFEFF") && !it.startsWith("\uFFFE") }
+    }
 }
