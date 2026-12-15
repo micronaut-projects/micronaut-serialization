@@ -66,6 +66,20 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         values == [new CsvJsonOrdered("Alice", null, "1")]
     }
 
+    void "csv property ignore without CsvFormat still excludes the property"() {
+        given:
+        def value = new CsvPropertyOnlyIgnore("Alice", "S3CR3T-TOKEN", "42")
+
+        when:
+        def csv = mapper.writeToString([value])
+        def line = mapper.writeAsLine(value)
+
+        then:
+        csv.trim() == "Alice,42"
+        !csv.contains("S3CR3T-TOKEN")
+        line == ["Alice", "42"]
+    }
+
     void "write as line uses the configured column order"() {
         when:
         def line = mapper.writeAsLine(new CsvMappedNoFormat("C", "A", "ignored", "B"))

@@ -17,6 +17,7 @@ package io.micronaut.serde.csv;
 
 import io.micronaut.core.beans.BeanIntrospection;
 import io.micronaut.core.beans.BeanProperty;
+import io.micronaut.serde.csv.annotation.CsvProperty;
 import io.micronaut.serde.csv.introspection.CsvFormatConfig;
 
 import java.util.ArrayList;
@@ -39,7 +40,9 @@ final class CsvColumnResolution {
         }
         List<String> resolved = new ArrayList<>(introspection.getBeanProperties().size());
         for (BeanProperty<?, ?> p : introspection.getBeanProperties()) {
-            resolved.add(p.getName());
+            if (!isIgnored(p)) {
+                resolved.add(p.getName());
+            }
         }
         return resolved;
     }
@@ -50,8 +53,17 @@ final class CsvColumnResolution {
         }
         List<String> resolved = new ArrayList<>(introspection.getBeanProperties().size());
         for (BeanProperty<?, ?> p : introspection.getBeanProperties()) {
-            resolved.add(p.getName());
+            if (!isIgnored(p)) {
+                resolved.add(p.getName());
+            }
         }
         return resolved;
+    }
+
+    private static boolean isIgnored(BeanProperty<?, ?> property) {
+        return property.getAnnotationMetadata()
+            .findAnnotation(CsvProperty.class)
+            .map(csvProperty -> csvProperty.booleanValue("ignore").orElse(false))
+            .orElse(false);
     }
 }
