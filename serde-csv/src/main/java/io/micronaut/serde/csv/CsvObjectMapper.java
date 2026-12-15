@@ -200,7 +200,11 @@ public abstract class CsvObjectMapper implements ObjectMapper {
 
     @Override
     public <T> @Nullable T readValueFromTree(JsonNode tree, Argument<T> type) throws IOException {
-        return deserializeRow(JsonNodeDecoder.create(tree, streamLimits, coercionPolicy), type);
+        JsonNodeDecoder decoder = JsonNodeDecoder.create(tree, streamLimits, coercionPolicy);
+        // Pass the buffered decoder directly to deserializeRow. The deserializers
+        // will call decodeObject() which properly enters the object structure
+        // and returns a JsonObjectNodeDecoder for reading keys.
+        return deserializeRow(decoder, type);
     }
 
     @Override

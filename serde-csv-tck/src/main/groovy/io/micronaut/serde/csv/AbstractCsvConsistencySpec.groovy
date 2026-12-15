@@ -16,6 +16,7 @@
 package io.micronaut.serde.csv
 
 import io.micronaut.core.type.Argument
+import io.micronaut.json.tree.JsonNode
 import io.micronaut.serde.csv.annotation.CsvFormat
 import io.micronaut.serde.csv.error.CsvException
 import io.micronaut.serde.csv.error.CsvShapeException
@@ -1123,5 +1124,18 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         then:
         csvDefault == ["Alice", "S3CR3T"]
         csvPublic == ["Alice"]
+    }
+
+    void "readValueFromTree works for introspected bean"() {
+        given:
+        // Use a type that goes through registry deserializer (no CSV annotations)
+        def tree = mapper.writeValueToTree(["name": "Alice", "age": "30"])
+
+        when:
+        def bean = mapper.readValueFromTree(tree, Argument.of(Map, String, String))
+
+        then:
+        bean.name == "Alice"
+        bean.age == "30"
     }
 }
