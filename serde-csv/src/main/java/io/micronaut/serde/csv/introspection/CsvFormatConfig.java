@@ -133,7 +133,7 @@ public record CsvFormatConfig(
      * @return Whether a header row should be emitted when writing
      */
     public boolean writeHeader() {
-        return explicitColumns || header == CsvFormat.Header.PRESENT;
+        return header == CsvFormat.Header.PRESENT || (explicitColumns && header != CsvFormat.Header.ABSENT);
     }
 
     /**

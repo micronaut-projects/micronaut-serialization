@@ -243,6 +243,23 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         values == [value]
     }
 
+    void "CsvFormat with Header ABSENT and explicit columns does not write header"() {
+        given:
+        def value = new CsvAbsentWithColumns("1", "Alice")
+
+        when:
+        def csv = mapper.writeToString([value])
+        def line = mapper.writeAsLine(value)
+        def values = mapper.readAll(csv, CsvAbsentWithColumns).toList()
+
+        then:
+        csv.trim() == "1,Alice"
+        !csv.contains("id")
+        !csv.contains("name")
+        line == ["1", "Alice"]
+        values == [value]
+    }
+
     void "CsvFormat with nullValue writes NULL for null fields"() {
         given:
         def value = new CsvWithNullAndTrim("Alice", null)
