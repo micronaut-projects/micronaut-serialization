@@ -1110,4 +1110,18 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         sorted.name == "Alice"
         sorted.age == "30"
     }
+
+    void "cloneWithViewClass carries view to cloned mapper"() {
+        given:
+        def value = new CsvViewBean("Alice", "S3CR3T")
+        def publicMapper = mapper.cloneWithViewClass(CsvViewBean.CsvViews.Public)
+
+        when:
+        def csvDefault = mapper.writeAsLine(value)
+        def csvPublic = publicMapper.writeAsLine(value)
+
+        then:
+        csvDefault == ["Alice", "S3CR3T"]
+        csvPublic == ["Alice"]
+    }
 }

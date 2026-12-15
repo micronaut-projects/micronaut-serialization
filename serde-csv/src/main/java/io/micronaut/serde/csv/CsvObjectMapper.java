@@ -143,7 +143,8 @@ public abstract class CsvObjectMapper implements ObjectMapper {
 
     @Override
     public ObjectMapper cloneWithViewClass(Class<?> viewClass) {
-        return cloneWithConfiguration(serdeConfiguration, null, null, null);
+        SerdeRegistry cloned = registry.cloneWithConfiguration(serdeConfiguration, null, null);
+        return newCsvObjectMapper(cloned, serdeConfiguration, viewClass);
     }
 
     @Override
