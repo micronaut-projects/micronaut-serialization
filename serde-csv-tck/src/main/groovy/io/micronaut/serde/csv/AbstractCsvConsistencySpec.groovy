@@ -1138,4 +1138,16 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         bean.name == "Alice"
         bean.age == "30"
     }
+
+    void "writeValueToTree works for bean"() {
+        given:
+        def value = new Person("Alice", 30)
+
+        when:
+        def tree = mapper.writeValueToTree(value)
+
+        then:
+        tree.get("name").stringValue == "Alice"
+        tree.get("age").intValue == 30
+    }
 }
