@@ -24,8 +24,13 @@ import io.micronaut.test.extensions.spock.annotation.MicronautTest
 import jakarta.inject.Inject
 import spock.lang.Specification
 
+import java.io.PipedInputStream
+import java.io.PipedOutputStream
 import java.nio.charset.StandardCharsets
 import java.util.TreeMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 @MicronautTest
 abstract class AbstractCsvConsistencySpec extends Specification {
@@ -604,6 +609,159 @@ abstract class AbstractCsvConsistencySpec extends Specification {
 
         then:
         values == [new Person("Alice", 30), new Person("Bob", 25)]
+    }
+
+    void "streaming: first bunch decoded before stream completes (G3)"() {
+        given:
+        def pipeIn = new PipedInputStream()
+        def pipeOut = new PipedOutputStream(pipeIn)
+
+        // Collector that tracks decoded items and checksum
+        def collected = Collections.synchronizedList([])
+        def checksum = new AtomicInteger(0)
+        def count = new AtomicInteger(0)
+        def firstBatchConsumed = new CountDownLatch(1)
+        def error = new AtomicReference<Throwable>()
+
+        // Start consumer thread
+        def consumerThread = new Thread({
+            try {
+                def values = mapper.read(pipeIn, StandardCharsets.UTF_8, CsvStreamItem)
+                def iterator = values.iterator()
+                int consumed = 0
+                while (iterator.hasNext()) {
+                    def item = iterator.next()
+                    collected.add(item)
+                    checksum.addAndGet(item.value())
+                    count.incrementAndGet()
+                    consumed++
+                    if (consumed == 10) {
+                        firstBatchConsumed.countDown()
+                    }
+                }
+            } catch (Throwable t) {
+                error.set(t)
+                firstBatchConsumed.countDown()
+            }
+        })
+        consumerThread.start()
+
+        when:
+        // Write header + first 10 rows (ids 1-10, values 10,20,...,100).
+        // Jackson CSV parser may hold back one row as lookahead, requiring an 11th
+        // row or EOF to flush it. Write 11 rows but only assert on first 10.
+        def header = "id,value,label\n"
+        pipeOut.write(header.getBytes(StandardCharsets.UTF_8))
+        for (int i = 1; i <= 11; i++) {
+            def row = "${i},${i * 10},item-${i}\n"
+            pipeOut.write(row.getBytes(StandardCharsets.UTF_8))
+        }
+        pipeOut.flush()
+
+        // Wait for first 10 items to be consumed (poll with timeout to handle decoder buffering)
+        long deadline = System.currentTimeMillis() + 10000
+        while (System.currentTimeMillis() < deadline && count.get() < 10) {
+            Thread.sleep(50)
+        }
+
+        then:
+        error.get() == null
+        count.get() >= 10
+        // Verify first 10 items have correct checksum (ids 1-10, values 10-100)
+        def firstTenChecksum = (0..<10).sum { collected[it].value() }
+        firstTenChecksum == (10 + 20 + 30 + 40 + 50 + 60 + 70 + 80 + 90 + 100)  // 550
+        collected[0].id() == 1
+        collected[9].id() == 10
+
+        when:
+        // Write remaining 9 rows (ids 12-20, values 120,130,...,200).
+        // Total rows written: 11 + 9 = 20.
+        for (int i = 12; i <= 20; i++) {
+            def row = "${i},${i * 10},item-${i}\n"
+            pipeOut.write(row.getBytes(StandardCharsets.UTF_8))
+        }
+        pipeOut.close()
+
+        consumerThread.join(5000)
+
+        then:
+        !consumerThread.isAlive()
+        error.get() == null
+        count.get() == 20
+        // Sum 10..200 step 10 = 10*(1+2+...+20) = 10*210 = 2100
+        checksum.get() == 2100
+        collected.size() == 20
+        collected[19].id() == 20
+    }
+
+    void "streaming: pause mid-line and resume (G3/G4 partial line)"() {
+        given:
+        def pipeIn = new PipedInputStream()
+        def pipeOut = new PipedOutputStream(pipeIn)
+
+        def collected = Collections.synchronizedList([])
+        def count = new AtomicInteger(0)
+        def error = new AtomicReference<Throwable>()
+        def firstPhaseDone = new CountDownLatch(1)
+        def secondPhaseDone = new CountDownLatch(1)
+
+        def consumerThread = new Thread({
+            try {
+                def values = mapper.read(pipeIn, StandardCharsets.UTF_8, CsvStreamItem)
+                def iterator = values.iterator()
+                while (iterator.hasNext()) {
+                    def item = iterator.next()
+                    collected.add(item)
+                    count.incrementAndGet()
+                }
+                secondPhaseDone.countDown()
+            } catch (Throwable t) {
+                error.set(t)
+                firstPhaseDone.countDown()
+                secondPhaseDone.countDown()
+            }
+        })
+        consumerThread.start()
+
+        when:
+        // Write header + 2 complete rows + partial third row (no newline)
+        def header = "id,value,label\n"
+        pipeOut.write(header.getBytes(StandardCharsets.UTF_8))
+        pipeOut.write("1,10,item-1\n".getBytes(StandardCharsets.UTF_8))
+        pipeOut.write("2,20,item-2\n".getBytes(StandardCharsets.UTF_8))
+        // Write partial line: "3,30,item-3" WITHOUT newline
+        pipeOut.write("3,30,item-3".getBytes(StandardCharsets.UTF_8))
+        pipeOut.flush()
+
+        // Give decoder time to process - it should either yield 2 rows (blocking on partial)
+        // or yield 3 rows (if partial line decoding is supported)
+        Thread.sleep(500)
+
+        then:
+        error.get() == null
+        // Decoders typically require complete lines (newline-terminated).
+        // They should yield exactly 2 complete rows and block on the partial 3rd.
+        count.get() == 2
+        collected.size() == 2
+        collected[0].id() == 1
+        collected[1].id() == 2
+
+        when:
+        // Complete the partial line and add more rows
+        pipeOut.write(",item-3\n".getBytes(StandardCharsets.UTF_8))  // Complete row 3
+        pipeOut.write("4,40,item-4\n".getBytes(StandardCharsets.UTF_8))
+        pipeOut.write("5,50,item-5\n".getBytes(StandardCharsets.UTF_8))
+        pipeOut.close()
+
+        secondPhaseDone.await(5, java.util.concurrent.TimeUnit.SECONDS)
+
+        then:
+        !consumerThread.isAlive()
+        error.get() == null
+        count.get() == 5
+        collected.size() == 5
+        collected[2].id() == 3
+        collected[4].id() == 5
     }
 
     void "reads short row missing trailing field into nullable field"() {
