@@ -82,6 +82,64 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         line == ["Alice", "42"]
     }
 
+    void "all ignored properties produce empty CSV with no data leakage (A2)"() {
+        given:
+        def value = new CsvAllIgnored("secret1", "secret2")
+
+        when:
+        def csv = mapper.writeToString([value])
+        def line = mapper.writeAsLine(value)
+
+        then:
+        csv.trim() == ""
+        !csv.contains("secret1")
+        !csv.contains("secret2")
+        line == []
+    }
+
+    void "all ignored properties round-trip with empty row (A2)"() {
+        given:
+        // CSV with empty data row (just newline after header) - no header since no columns
+        def csv = "\n"
+
+        when:
+        def values = mapper.readAll(csv, CsvAllIgnored).toList()
+
+        then:
+        // Empty CSV with no columns produces no records
+        values.size() == 0
+    }
+
+    void "explicit columns with ignored property does not leak ignored field (A2)"() {
+        given:
+        def value = new CsvExplicitIgnored("Alice", "S3CR3T", "42")
+
+        when:
+        def csv = mapper.writeToString([value])
+        def line = mapper.writeAsLine(value)
+
+        then:
+        csv.trim() == "name,id\nAlice,42"
+        !csv.contains("S3CR3T")
+        !csv.contains("secret")
+        line == ["Alice", "42"]
+    }
+
+    void "CsvFormat with all ignored properties does not leak via fallback (A2)"() {
+        given:
+        def value = new CsvFormatIgnored("secret1", "secret2")
+
+        when:
+        def csv = mapper.writeToString([value])
+        def line = mapper.writeAsLine(value)
+
+        then:
+        csv.trim() == ""
+        !csv.contains("secret1")
+        !csv.contains("secret2")
+        line == []
+    }
+
     void "write as line uses the configured column order"() {
         when:
         def line = mapper.writeAsLine(new CsvMappedNoFormat("C", "A", "ignored", "B"))
