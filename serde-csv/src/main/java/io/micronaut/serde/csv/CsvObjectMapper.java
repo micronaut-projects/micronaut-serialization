@@ -402,14 +402,18 @@ public abstract class CsvObjectMapper implements ObjectMapper {
             if (encoder instanceof CsvEncoder csvEncoder) {
                 csvEncoder.setLineEncoder(this::encodeCsvLine);
                 csvEncoder.configure(format);
-                // Configure column projection for heterogeneous lists
+                // Configure column projection for heterogeneous lists. Only when there are
+                // columns to project onto; an empty column set disables projection (legacy
+                // append mode) so values are not silently dropped.
                 List<String> cols = header != null ? header.columns() : format.columns();
-                List<String> propNames = cols;
-                if (!format.propertyNames().isEmpty() && format.propertyNames().size() == cols.size()) {
-                    propNames = format.propertyNames();
+                if (!cols.isEmpty()) {
+                    List<String> propNames = cols;
+                    if (!format.propertyNames().isEmpty() && format.propertyNames().size() == cols.size()) {
+                        propNames = format.propertyNames();
+                    }
+                    CsvColumnLayout layout = CsvColumnLayout.of(cols, propNames, options.unknownColumns());
+                    csvEncoder.configureColumns(layout);
                 }
-                CsvColumnLayout layout = CsvColumnLayout.of(cols, propNames, options.unknownColumns());
-                csvEncoder.configureColumns(layout);
                 if (header != null && header.writeHeader()) {
                     csvEncoder.writeHeader(cols);
                 }
