@@ -17,5 +17,5 @@ class SensorReading:
     temperatureMilliCelsius: Annotated[int, ProtoField(value=3, type=ProtoType.SINT32)]   # <1>
     signalStrengths: Annotated[list[int] | None, ProtoField(4)]                            # <2>
     location: Annotated[Coordinates | None, ProtoField(5)]                                 # <3>
-    batteryLow: Annotated[bool, ProtoField(6)]
+    batteryLow: Annotated[bool, ProtoField(6)] = False
 # end::clazz[]
