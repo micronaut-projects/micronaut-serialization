@@ -33,8 +33,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.LinkedHashSet;
 
 /**
  * CSV-aware {@link Deserializer} for bean types. Drives {@link CsvDecoder} from
@@ -106,13 +104,11 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
         }
         Map<String, Object> valueByPropName = new LinkedHashMap<>();
         List<BeanProperty<?, ?>> props = plan.props();
-        Set<String> ignored = new LinkedHashSet<>();
         for (BeanProperty<?, ?> bp : props) {
             String propName = bp.getName();
             String col = propToCol.get(propName);
             if (col == null) {
                 valueByPropName.put(propName, null);
-                ignored.add(propName);
                 continue;
             }
             String cell = row.get(col);
@@ -220,17 +216,6 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
                     } catch (UnsupportedOperationException _ignored) {
                         // read-only property: skip
                     }
-                }
-            }
-        }
-        // Reset ignored components to null.
-        for (String propName : ignored) {
-            BeanProperty<?, ?> bp = plan.propMap().get(propName);
-            if (bp != null) {
-                try {
-                    ((BeanProperty<Object, Object>) bp).set(instance, null);
-                } catch (UnsupportedOperationException _ignored) {
-                    // read-only property: skip
                 }
             }
         }
