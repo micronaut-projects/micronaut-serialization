@@ -55,6 +55,21 @@ abstract class AbstractCsvMessageHandlerSpec extends Specification {
         byte[] contentType(@Body byte[] body, @Header("content-type") String contentType) {
             return (contentType + ":" + new String(body, StandardCharsets.UTF_8)).getBytes(StandardCharsets.UTF_8)
         }
+
+        @Post(uri = "/echo-list", consumes = MediaType.TEXT_CSV, produces = MediaType.TEXT_CSV)
+        Iterable<CsvPersonList> echoList(@Body List<CsvPersonList> people) {
+            return people
+        }
+
+        @Post(uri = "/write", consumes = MediaType.TEXT_CSV, produces = MediaType.TEXT_CSV)
+        List write(@Body List data) {
+            return data
+        }
+
+        @Post(uri = "/write-list", consumes = MediaType.TEXT_CSV, produces = MediaType.TEXT_CSV)
+        List<CsvPersonList> writeList(@Body List<CsvPersonList> people) {
+            return people
+        }
     }
 
     private CsvMessageHandler<Object> createCodec() {
@@ -238,5 +253,113 @@ abstract class AbstractCsvMessageHandlerSpec extends Specification {
         result.startsWith(MediaType.TEXT_CSV + ":")
         result.contains("Bob")
         result.contains("25")
+    }
+
+    void "read list of csv-annotated pojos preserves type arguments"() {
+        when:
+        def codec = createCodec()
+        def csv = "name,age,email\nAlice,30,alice@example.com\nBob,25,bob@example.com\n"
+        def input = new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8))
+        def type = Argument.of(List, CsvPersonList)
+        def result = codec.read(type, new MediaType("text/csv"), null, input)
+
+        then:
+        result instanceof List
+        result.size() == 2
+        result[0] instanceof CsvPersonList
+        result[0].name == "Alice"
+        result[0].age == 30
+        result[0].email == "alice@example.com"
+        result[1] instanceof CsvPersonList
+        result[1].name == "Bob"
+        result[1].age == 25
+        result[1].email == "bob@example.com"
+    }
+
+    void "read set of csv-annotated pojos preserves type arguments"() {
+        when:
+        def codec = createCodec()
+        def csv = "name,age,email\nAlice,30,alice@example.com\nBob,25,bob@example.com\n"
+        def input = new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8))
+        def type = Argument.of(Set, CsvPersonList)
+        def result = codec.read(type, new MediaType("text/csv"), null, input)
+
+        then:
+        result instanceof LinkedHashSet
+        result.size() == 2
+        result.iterator().next() instanceof CsvPersonList
+    }
+
+    void "write list of csv-annotated pojos writes header and rows"() {
+        when:
+        def codec = createCodec()
+        def output = new ByteArrayOutputStream()
+        def type = Argument.of(List, CsvPersonList)
+        def data = [
+            new CsvPersonList("Alice", 30, "alice@example.com"),
+            new CsvPersonList("Bob", 25, "bob@example.com")
+        ]
+        codec.writeTo(type, new MediaType("text/csv"), data, null, output)
+        def result = output.toString(StandardCharsets.UTF_8)
+
+        then:
+        result.contains("name,age,email")
+        result.contains("Alice,30,alice@example.com")
+        result.contains("Bob,25,bob@example.com")
+    }
+
+    void "write set of csv-annotated pojos writes header and rows"() {
+        when:
+        def codec = createCodec()
+        def output = new ByteArrayOutputStream()
+        def type = Argument.of(Set, CsvPersonList)
+        def data = new LinkedHashSet<CsvPersonList>()
+        data.add(new CsvPersonList("Alice", 30, "alice@example.com"))
+        data.add(new CsvPersonList("Bob", 25, "bob@example.com"))
+        codec.writeTo(type, new MediaType("text/csv"), data, null, output)
+        def result = output.toString(StandardCharsets.UTF_8)
+
+        then:
+        result.contains("name,age,email")
+        result.contains("Alice,30,alice@example.com")
+        result.contains("Bob,25,bob@example.com")
+    }
+
+    void "read list of csv-annotated pojos via http client"() {
+        when:
+        def csv = "name,age,email\nAlice,30,alice@example.com\nBob,25,bob@example.com\n"
+        def request = HttpRequest.POST("/csv/echo-list", csv.getBytes(StandardCharsets.UTF_8))
+                .contentType(MediaType.TEXT_CSV)
+                .accept(MediaType.TEXT_CSV)
+        def exchange = client.toBlocking().exchange(request, Argument.of(List, CsvPersonList))
+
+        then:
+        exchange.status() == HttpStatus.OK
+        def body = exchange.body()
+        body instanceof List
+        body.size() == 2
+        body[0] instanceof CsvPersonList
+        body[0].name == "Alice"
+        body[0].email == "alice@example.com"
+        body[1].name == "Bob"
+    }
+
+    void "write list of csv-annotated pojos via http client"() {
+        when:
+        def data = [
+            new CsvPersonList("Alice", 30, "alice@example.com"),
+            new CsvPersonList("Bob", 25, "bob@example.com")
+        ]
+        def request = HttpRequest.POST("/csv/write-list", data)
+                .contentType(MediaType.TEXT_CSV)
+                .accept(MediaType.TEXT_CSV)
+        def exchange = client.toBlocking().exchange(request, String)
+
+        then:
+        exchange.status() == HttpStatus.OK
+        def body = exchange.body()
+        body.contains("name,age,email")
+        body.contains("Alice,30,alice@example.com")
+        body.contains("Bob,25,bob@example.com")
     }
 }
