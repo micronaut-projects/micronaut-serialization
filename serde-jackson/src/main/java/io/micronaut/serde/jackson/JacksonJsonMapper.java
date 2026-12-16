@@ -225,27 +225,6 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         );
     }
 
-    private static JsonFactory buildJsonFactory(SerdeJacksonConfiguration jacksonConfiguration) {
-        JsonFactoryBuilder builder = JsonFactory.builder()
-            .recyclerPool(jacksonConfiguration.createRecyclerPool());
-        for (Map.Entry<TokenStreamFactory.Feature, Boolean> e : jacksonConfiguration.getJsonFactoryFeatures().entrySet()) {
-            builder = builder.configure(e.getKey(), e.getValue());
-        }
-        for (Map.Entry<JsonReadFeature, Boolean> e : jacksonConfiguration.getJsonReadFeatures().entrySet()) {
-            builder = builder.configure(e.getKey(), e.getValue());
-        }
-        for (Map.Entry<StreamReadFeature, Boolean> e : jacksonConfiguration.getStreamReadFeatures().entrySet()) {
-            builder = builder.configure(e.getKey(), e.getValue());
-        }
-        for (Map.Entry<JsonWriteFeature, Boolean> e : jacksonConfiguration.getJsonWriteFeatures().entrySet()) {
-            builder = builder.configure(e.getKey(), e.getValue());
-        }
-        for (Map.Entry<StreamWriteFeature, Boolean> e : jacksonConfiguration.getStreamWriteFeatures().entrySet()) {
-            builder = builder.configure(e.getKey(), e.getValue());
-        }
-        return builder.build();
-    }
-
     @SuppressWarnings({"unchecked", "rawtypes"})
     private void writeValue0(JsonGenerator gen, Object value) throws IOException {
         writeValue0(gen, value, (Class) value.getClass());
@@ -366,17 +345,20 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         } catch (StreamReadException pe) {
             throw new JsonSyntaxException(pe);
         }
+        boolean created = false;
         try {
             if (arrayElements && parser.nextToken() != JsonToken.START_ARRAY) {
                 throw new IOException("Expected START_ARRAY token");
             }
-            return new ParserBatchReader<>(parser, arrayElements, type);
+            JsonValueBatchReader<T> reader = new ParserBatchReader<>(parser, arrayElements, type);
+            created = true;
+            return reader;
         } catch (StreamReadException pe) {
-            parser.close();
             throw new JsonSyntaxException(pe);
-        } catch (IOException | RuntimeException | Error e) {
-            parser.close();
-            throw e;
+        } finally {
+            if (!created) {
+                parser.close();
+            }
         }
     }
 
@@ -590,6 +572,27 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         static Factories of(SerdeJacksonConfiguration jacksonConfiguration) {
             JsonFactory json = buildJsonFactory(jacksonConfiguration);
             return new Factories(json, batchElementsFactory(json));
+        }
+
+        private static JsonFactory buildJsonFactory(SerdeJacksonConfiguration jacksonConfiguration) {
+            JsonFactoryBuilder builder = JsonFactory.builder()
+                .recyclerPool(jacksonConfiguration.createRecyclerPool());
+            for (Map.Entry<TokenStreamFactory.Feature, Boolean> e : jacksonConfiguration.getJsonFactoryFeatures().entrySet()) {
+                builder = builder.configure(e.getKey(), e.getValue());
+            }
+            for (Map.Entry<JsonReadFeature, Boolean> e : jacksonConfiguration.getJsonReadFeatures().entrySet()) {
+                builder = builder.configure(e.getKey(), e.getValue());
+            }
+            for (Map.Entry<StreamReadFeature, Boolean> e : jacksonConfiguration.getStreamReadFeatures().entrySet()) {
+                builder = builder.configure(e.getKey(), e.getValue());
+            }
+            for (Map.Entry<JsonWriteFeature, Boolean> e : jacksonConfiguration.getJsonWriteFeatures().entrySet()) {
+                builder = builder.configure(e.getKey(), e.getValue());
+            }
+            for (Map.Entry<StreamWriteFeature, Boolean> e : jacksonConfiguration.getStreamWriteFeatures().entrySet()) {
+                builder = builder.configure(e.getKey(), e.getValue());
+            }
+            return builder.build();
         }
 
         /**
