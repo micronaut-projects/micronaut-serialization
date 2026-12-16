@@ -232,11 +232,9 @@ public class CommonsCsvDecoder extends AbstractCsvStreamDecoder {
             Map<String, @Nullable String> propertyRow = CsvRecordMappings.toPropertyMap(config, row, columnMapping);
             rowDecoder = CsvDecoder.forRow(propertyRow, config.nullOnEmpty(), lineDecoder, streamLimits);
         }
-        // For Reader-based decoders, don't cache currentRow so each call advances
-        // For InputStream-based decoders, cache for single-row decode path
-        if (inputStream != null) {
-            currentRow = rowDecoder;
-        }
+        // Each decodeObject call advances the stream and creates a fresh row decoder;
+        // do not cache currentRow for stream decoders (single-row Map path uses the
+        // constructor-provided currentRow via the fast path above).
         return rowDecoder.decodeObject(type);
     }
 
