@@ -18,6 +18,7 @@ package io.micronaut.serde.csv.jackson;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.type.Argument;
 import io.micronaut.serde.Decoder;
+import io.micronaut.serde.LimitingStream;
 import io.micronaut.serde.csv.decoder.AbstractCsvStreamDecoder;
 import io.micronaut.serde.csv.decoder.CsvDecoder;
 import io.micronaut.serde.csv.decoder.CsvLineDecoder;
@@ -25,6 +26,7 @@ import io.micronaut.serde.csv.CsvObjectMapper;
 import io.micronaut.serde.csv.introspection.CsvFormatConfig;
 import io.micronaut.serde.csv.introspection.CsvIntrospection;
 import io.micronaut.serde.csv.mapper.CsvRecordMappings;
+import io.micronaut.serde.csv.error.CsvException;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.core.JsonToken;
 import tools.jackson.dataformat.csv.CsvFactory;
@@ -47,6 +49,8 @@ public class JacksonCsvDecoder extends AbstractCsvStreamDecoder {
 
     @Nullable
     private final InputStream inputStream;
+    @Nullable
+    private final Reader reader;
     private final Charset charset;
     @Nullable
     private final CsvLineDecoder lineDecoder;
@@ -60,53 +64,54 @@ public class JacksonCsvDecoder extends AbstractCsvStreamDecoder {
     private Class<?> formatType;
     private CsvFormatConfig format = CsvFormatConfig.DEFAULT;
     private CsvRecordMappings.ColumnMapping columnMapping = CsvRecordMappings.mapping(CsvFormatConfig.DEFAULT);
+    private final LimitingStream.RemainingLimits streamLimits;
 
     public JacksonCsvDecoder(InputStream inputStream) {
-        this(inputStream, CsvObjectMapper.DEFAULT_CHARSET);
+        this(inputStream, CsvObjectMapper.DEFAULT_CHARSET, null, LimitingStream.DEFAULT_LIMITS);
     }
 
     public JacksonCsvDecoder(InputStream inputStream, Charset charset) {
-        this(inputStream, charset, null);
+        this(inputStream, charset, null, LimitingStream.DEFAULT_LIMITS);
     }
 
     public JacksonCsvDecoder(InputStream inputStream, Charset charset, @Nullable CsvLineDecoder lineDecoder) {
+        this(inputStream, charset, lineDecoder, LimitingStream.DEFAULT_LIMITS);
+    }
+
+    public JacksonCsvDecoder(InputStream inputStream, Charset charset, @Nullable CsvLineDecoder lineDecoder, LimitingStream.RemainingLimits limits) {
         this.inputStream = inputStream;
+        this.reader = null;
         this.charset = charset;
         this.lineDecoder = lineDecoder;
+        this.streamLimits = limits;
     }
 
     public JacksonCsvDecoder(Reader reader, @Nullable CsvLineDecoder lineDecoder) {
+        this(reader, lineDecoder, LimitingStream.DEFAULT_LIMITS);
+    }
+
+    public JacksonCsvDecoder(Reader reader, @Nullable CsvLineDecoder lineDecoder, LimitingStream.RemainingLimits limits) {
         this.inputStream = null;
+        this.reader = reader;
         this.charset = CsvObjectMapper.DEFAULT_CHARSET;
         this.lineDecoder = lineDecoder;
-        this.format = CsvFormatConfig.DEFAULT;
-        this.columnMapping = CsvRecordMappings.mapping(CsvFormatConfig.DEFAULT);
-        try {
-            CsvFactory csvFactory = CsvFactory.builder()
-                .configure(CsvReadFeature.SKIP_EMPTY_LINES, false)
-                .configure(CsvReadFeature.ALLOW_COMMENTS, false)
-                .configure(CsvReadFeature.TRIM_SPACES, false)
-                .build();
-            CsvSchema schema = JacksonCsvFormats.schema(CsvFormatConfig.DEFAULT, false);
-            parser = (CsvParser) csvFactory.createParser(
-                JacksonCsvFormats.readContext(schema, csvFactory), reader);
-            columnNames = readHeaderRow();
-            if (columnNames == null && !CsvFormatConfig.DEFAULT.columns().isEmpty()) {
-                columnNames = new ArrayList<>(CsvFormatConfig.DEFAULT.columns());
-            }
-            loadNextRow();
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to parse CSV", e);
-        }
+        this.streamLimits = limits;
+        // Parser is initialized lazily on first type-dependent call
     }
 
     public JacksonCsvDecoder(Map<String, @Nullable String> row) {
+        this(row, LimitingStream.DEFAULT_LIMITS);
+    }
+
+    public JacksonCsvDecoder(Map<String, @Nullable String> row, LimitingStream.RemainingLimits limits) {
         super(row);
         this.inputStream = null;
+        this.reader = null;
         this.charset = CsvObjectMapper.DEFAULT_CHARSET;
         this.lineDecoder = null;
         this.format = CsvFormatConfig.DEFAULT;
         this.columnMapping = CsvRecordMappings.mapping(CsvFormatConfig.DEFAULT);
+        this.streamLimits = limits;
     }
 
     public static JacksonCsvDecoder forRow(Map<String, @Nullable String> row) {
@@ -114,7 +119,7 @@ public class JacksonCsvDecoder extends AbstractCsvStreamDecoder {
     }
 
     private void ensureParser(CsvFormatConfig config) {
-        if (parser != null || inputStream == null) {
+        if (parser != null || (inputStream == null && reader == null)) {
             return;
         }
         synchronized (this) {
@@ -128,9 +133,14 @@ public class JacksonCsvDecoder extends AbstractCsvStreamDecoder {
                     .configure(CsvReadFeature.TRIM_SPACES, config.trim())
                     .build();
                 CsvSchema schema = JacksonCsvFormats.schema(config, false);
-                parser = (CsvParser) csvFactory.createParser(
-                    JacksonCsvFormats.readContext(schema, csvFactory),
-                    new InputStreamReader(inputStream, charset));
+                if (inputStream != null) {
+                    parser = (CsvParser) csvFactory.createParser(
+                        JacksonCsvFormats.readContext(schema, csvFactory),
+                        new InputStreamReader(inputStream, charset));
+                } else {
+                    parser = (CsvParser) csvFactory.createParser(
+                        JacksonCsvFormats.readContext(schema, csvFactory), reader);
+                }
                 if (config.hasHeader()) {
                     columnNames = readHeaderRow();
                     if (columnNames == null && !config.columns().isEmpty()) {
@@ -202,6 +212,11 @@ public class JacksonCsvDecoder extends AbstractCsvStreamDecoder {
             }
             columnNames = cols;
         }
+        // Reject rows wider than the parsed header
+        if (cells.size() > cols.size()) {
+            throw new CsvException("Row has " + cells.size() + " cells but header has only " +
+                cols.size() + " columns. Use CsvUnknownColumnPolicy.STRICT to enforce width.");
+        }
         Map<String, @Nullable String> row = new LinkedHashMap<>(Math.min(cells.size(), cols.size()));
         for (int i = 0; i < cells.size() && i < cols.size(); i++) {
             row.put(cols.get(i), cells.get(i));
@@ -237,7 +252,7 @@ public class JacksonCsvDecoder extends AbstractCsvStreamDecoder {
 
     @Override
     public boolean hasNextRow() {
-        if (inputStream == null) {
+        if (inputStream == null && reader == null && parser == null) {
             return false;
         }
         ensureParser(CsvFormatConfig.DEFAULT);
@@ -246,7 +261,7 @@ public class JacksonCsvDecoder extends AbstractCsvStreamDecoder {
 
     @Override
     public boolean hasNextRow(Argument<?> type) {
-        if (inputStream == null) {
+        if (inputStream == null && reader == null && parser == null) {
             return false;
         }
         ensureParser(formatFor(type));
@@ -263,7 +278,7 @@ public class JacksonCsvDecoder extends AbstractCsvStreamDecoder {
 
     @Override
     public Decoder decodeObject(Argument<?> type) throws IOException {
-        if (inputStream == null && currentRow != null) {
+        if (inputStream == null && reader == null && currentRow != null) {
             return currentRow.decodeObject(type);
         }
         CsvFormatConfig config = formatFor(type);
@@ -276,7 +291,10 @@ public class JacksonCsvDecoder extends AbstractCsvStreamDecoder {
         if (record == null) {
             record = new LinkedHashMap<>();
         }
-        List<String> columns = config.columns();
+        List<String> columns = headerColumns();
+        if (columns.isEmpty()) {
+            columns = config.columns();
+        }
         Map<String, @Nullable String> row;
         if (columns.isEmpty()) {
             row = record;
@@ -289,8 +307,9 @@ public class JacksonCsvDecoder extends AbstractCsvStreamDecoder {
             }
         }
         Map<String, @Nullable String> propertyRow = CsvRecordMappings.toPropertyMap(config, row, columnMapping);
-        CsvDecoder rowDecoder = CsvDecoder.forRow(propertyRow, config.nullOnEmpty(), lineDecoder);
-        if (inputStream == null) {
+        CsvDecoder rowDecoder = CsvDecoder.forRow(propertyRow, config.nullOnEmpty(), lineDecoder, streamLimits);
+        // Don't cache currentRow for Reader-based decoders so each call advances to next row
+        if (inputStream != null) {
             currentRow = rowDecoder;
         }
         return rowDecoder.decodeObject(type);

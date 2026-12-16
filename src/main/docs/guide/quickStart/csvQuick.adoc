@@ -174,7 +174,7 @@ NOTE: A nested bean is only supported when the property is annotated with ann:se
 
 === Explicit headers for lists
 
-For collections, pass a `CsvHeader` (a finite, ordered list of CSV column names) to `readValues`/`writeValues`; rows are projected onto those columns. Use `CsvHeader.forType(elementType, csv)` to derive the union header across a type's deserializable subtypes instead of enumerating it.
+For collections, pass a `CsvHeader` (a finite, ordered list of CSV column names) to `readValues`/`writeValues`; rows are projected onto those columns. Use `CsvHeader.forType(elementType, csv.getSerdeRegistry())` to derive the union header across a type's deserializable subtypes instead of enumerating it.
 
 [source,java]
 ----

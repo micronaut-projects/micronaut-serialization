@@ -126,16 +126,18 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
         try {
             // A bean POJO implementing Iterable is read as a single bean row, not as a list of elements.
             if (isBeanType(rawType)) {
-                T first = csvObjectMapper.readValue(inputStream, charset, Argument.of((Class<T>) rawType));
+                T first = csvObjectMapper.readValue(inputStream, charset, type);
                 if (first == null) {
                     throw new IllegalArgumentException("Cannot decode empty CSV to " + rawType.getName());
                 }
                 return first;
             }
             if (iterable) {
-                return readIterable(type, iterable ? type.getWrappedType().getType() : rawType, inputStream, charset);
+                // Preserve the full element type Argument (including type args/annotations)
+                Argument<?> elementType = type.getWrappedType();
+                return readIterable(type, elementType, inputStream, charset);
             }
-            T first = csvObjectMapper.readValue(inputStream, charset, Argument.of((Class<T>) rawType));
+            T first = csvObjectMapper.readValue(inputStream, charset, type);
             if (first == null) {
                 throw new IllegalArgumentException("Cannot decode empty CSV to " + rawType.getName());
             }
@@ -146,24 +148,24 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
     }
 
     @SuppressWarnings("unchecked")
-    private <E> T readIterable(Argument<T> type, Class<?> elementType, InputStream inputStream, Charset charset) throws IOException {
+    private <E> T readIterable(Argument<T> type, Argument<E> elementType, InputStream inputStream, Charset charset) throws IOException {
         // For HTTP list reads, the header is present in the body. Let the backend mapper
         // read it and project onto the declared CsvHeader derived from the element type.
         CsvHeader header = deriveHeaderFromType(type, elementType);
         Iterable<E> values;
         if (header != null) {
-            values = csvObjectMapper.readValues(inputStream, charset, Argument.of((Class<E>) elementType), header);
+            values = csvObjectMapper.readValues(inputStream, charset, elementType, header);
         } else {
             // Fall back to legacy behavior for types without @CsvFormat (e.g., Map, String)
-            values = csvObjectMapper.readValues(inputStream, charset, Argument.of((Class<E>) elementType));
+            values = csvObjectMapper.readValues(inputStream, charset, elementType);
         }
         return (T) materialize(values, type.getType());
     }
 
     @Nullable
-    private CsvHeader deriveHeaderFromType(Argument<?> type, Class<?> elementType) {
+    private CsvHeader deriveHeaderFromType(Argument<?> type, Argument<?> elementType) {
         // Try to get columns from @CsvFormat on the element type or on the Argument itself
-        CsvFormatConfig format = CsvIntrospection.formatFor(Argument.of(elementType));
+        CsvFormatConfig format = CsvIntrospection.formatFor(elementType);
         if (!format.columns().isEmpty()) {
             return new CsvHeader(format.columns(), format.header());
         }
@@ -273,9 +275,13 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
             } else if (object instanceof Iterable<?> iterable) {
                 // For Map elements or untyped elements, derive columns from first element's keys
                 // This maintains backward compatibility for map writes where @CsvFormat cannot be used
+                // Need to peek without consuming for one-shot iterables
                 java.util.Iterator<?> iter = iterable.iterator();
+                Object first = null;
+                boolean hasFirst = false;
                 if (iter.hasNext()) {
-                    Object first = iter.next();
+                    first = iter.next();
+                    hasFirst = true;
                     if (first instanceof java.util.Map<?, ?> map && !map.isEmpty()) {
                         java.util.List<String> columns = new java.util.ArrayList<>();
                         for (Object key : map.keySet()) {
@@ -286,6 +292,29 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
                         if (!columns.isEmpty()) {
                             // For derived columns from Map, don't write header (legacy behavior)
                             header = new CsvHeader(columns, CsvFormat.Header.ABSENT);
+                            // Wrap iterable to replay peeked item - handles one-shot iterables
+                            final Object peeked = first;
+                            final java.util.Iterator<?> remaining = iter;
+                            Iterable<?> replayIterable = () -> new java.util.Iterator<Object>() {
+                                private boolean firstPending = true;
+                                @Override
+                                public boolean hasNext() {
+                                    return firstPending || remaining.hasNext();
+                                }
+
+                                @Override
+                                public Object next() {
+                                    if (firstPending) {
+                                        firstPending = false;
+                                        return peeked;
+                                    }
+                                    return remaining.next();
+                                }
+                            };
+                            @SuppressWarnings("unchecked")
+                            Argument<Object> arg = (Argument<Object>) elementType;
+                            csvObjectMapper.writeValues(outputStream, charset, arg, replayIterable, header);
+                            return;
                         } else {
                             throw new CodecException("Cannot write CSV list without @CsvFormat(columns=...) on the element type " +
                                 elementRawType.getName() + ". Please annotate the element type with @CsvFormat(columns={...}).");

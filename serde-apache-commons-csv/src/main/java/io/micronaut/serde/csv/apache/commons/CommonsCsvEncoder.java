@@ -189,6 +189,25 @@ public class CommonsCsvEncoder extends CsvEncoder {
         }
         if (p != null) {
             p.close();
+        } else {
+            // No rows were written; emit pending header if present and not yet written
+            if (header != null && !header.isEmpty() && !headerWritten) {
+                CSVFormat format = CSVFormat.DEFAULT.builder()
+                    .setDelimiter(delimiter())
+                    .setQuote(quoteChar())
+                    .setEscape(escapeChar())
+                    .setRecordSeparator(lineSeparator())
+                    .setNullString(nullValue())
+                    .get();
+                if (writer != null) {
+                    p = new CSVPrinter(writer, format);
+                } else {
+                    p = new CSVPrinter(new OutputStreamWriter(outputStream, charset), format);
+                }
+                p.printRecord((Object[]) header.toArray(new String[0]));
+                p.flush();
+                p.close();
+            }
         }
     }
 }

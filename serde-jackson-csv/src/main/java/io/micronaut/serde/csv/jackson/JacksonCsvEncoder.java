@@ -169,8 +169,20 @@ public class JacksonCsvEncoder extends CsvEncoder {
         CsvGenerator gen = generator;
         if (gen != null) {
             gen.close();
-        } else if (outputStream != null) {
-            outputStream.close();
+        } else {
+            // No rows were written; emit pending header if present and not yet written
+            if (header != null && !header.isEmpty() && !headerWritten) {
+                gen = createGenerator();
+                gen.writeStartArray();
+                for (String column : header) {
+                    gen.writeString(column);
+                }
+                gen.writeEndArray();
+                gen.flush();
+                gen.close();
+            } else if (outputStream != null) {
+                outputStream.close();
+            }
         }
     }
 }

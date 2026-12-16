@@ -21,7 +21,6 @@ import io.micronaut.json.tree.JsonNode;
 import io.micronaut.serde.Decoder;
 import io.micronaut.serde.LimitingStream;
 import io.micronaut.serde.csv.introspection.CsvFormatConfig;
-import io.micronaut.serde.csv.introspection.CsvIntrospection;
 import io.micronaut.serde.csv.mapper.CsvRecordMappings;
 import io.micronaut.serde.support.AbstractStreamDecoder;
 import org.jspecify.annotations.Nullable;
@@ -52,12 +51,29 @@ public abstract class CsvDecoder extends AbstractStreamDecoder implements CsvStr
     protected CsvDecoder(Map<String, @Nullable String> row,
                          boolean nullOnEmpty,
                          @Nullable CsvLineDecoder lineDecoder) {
-        super(LimitingStream.DEFAULT_LIMITS);
+        this(row, nullOnEmpty, lineDecoder, LimitingStream.DEFAULT_LIMITS);
+    }
+
+    protected CsvDecoder(Map<String, @Nullable String> row,
+                         boolean nullOnEmpty,
+                         @Nullable CsvLineDecoder lineDecoder,
+                         LimitingStream.RemainingLimits limits) {
+        super(limits);
         this.row = row;
         this.nullOnEmpty = nullOnEmpty;
         this.lineDecoder = lineDecoder;
         // Create iterator over entry set for ordered traversal
         this.entryIterator = row.entrySet().iterator();
+    }
+
+    /**
+     * Returns the current limits for this decoder. Used by inline decoders to inherit
+     * parent limits instead of using defaults.
+     *
+     * @return The current limits
+     */
+    protected LimitingStream.RemainingLimits getLimits() {
+        return ourLimits();
     }
 
     /**
@@ -111,30 +127,38 @@ public abstract class CsvDecoder extends AbstractStreamDecoder implements CsvStr
     }
 
     /**
-     * Opens an object. At the start of a row this is the row itself; anywhere else the current
-     * cell carries a self-contained CSV record that is decoded with the format of its argument.
-     * This keeps value decoding a decoder concern, so a deserializer can simply ask for the
-     * object it was given.
+     * Returns whether this decoder is positioned on a scalar cell that carries an inline CSV
+     * record, rather than at the start of a row object.
+     *
+     * @return {@code true} when the current token is a scalar value
      */
-    @Override
-    protected AbstractStreamDecoder decodeObject0(Argument<?> type,
-                                                  AbstractStreamDecoder.TokenType currentToken) throws IOException {
-        if (currentToken == AbstractStreamDecoder.TokenType.START_OBJECT) {
-            return super.decodeObject0(currentToken);
-        }
-        preDecodeValue(currentToken);
+    public boolean isInlineValue() {
+        AbstractStreamDecoder.TokenType t = token;
+        return t != null && t != AbstractStreamDecoder.TokenType.START_OBJECT;
+    }
+
+    /**
+     * Decodes the current cell as a self-contained inline CSV record using the given format and
+     * returns a decoder over the resulting property row. A nested bean is encoded into a single
+     * cell, so the deserializer that knows the target type asks for the inline record instead of
+     * calling {@link #decodeObject(Argument)}.
+     *
+     * @param format The format of the inline value
+     * @return A decoder positioned at the start of the inline record
+     * @throws IOException If the cell cannot be decoded
+     */
+    public CsvDecoder decodeInlineObject(CsvFormatConfig format) throws IOException {
         CsvLineDecoder decoder = lineDecoder;
         if (decoder == null) {
-            throw createDeserializationException("Cannot decode the CSV value of "
-                + type.getType().getName() + ": no CSV line decoder is configured.", currentValue);
+            throw createDeserializationException(
+                "Cannot decode the inline CSV value: no CSV line decoder is configured.", currentValue);
         }
-        CsvFormatConfig format = CsvIntrospection.formatFor(type);
         List<@Nullable String> cells = decoder.decodeLine(format, currentValue == null ? "" : currentValue);
         Map<String, @Nullable String> propertyValues = CsvRecordMappings.rowToPropertyMap(format, cells);
         // The value decoder is independent of this row; move past the cell before returning it.
         nextToken();
-        CsvDecoder valueDecoder = forRow(propertyValues, format.nullOnEmpty(), decoder);
-        return (AbstractStreamDecoder) valueDecoder.decodeObject(type);
+        // Inherit limits from this decoder to respect mapper-configured limits
+        return forRow(propertyValues, format.nullOnEmpty(), decoder, getLimits());
     }
 
     @Override
@@ -214,13 +238,20 @@ public abstract class CsvDecoder extends AbstractStreamDecoder implements CsvStr
     }
 
     public static CsvDecoder forRow(Map<String, @Nullable String> row) {
-        return forRow(row, true, null);
+        return forRow(row, true, null, LimitingStream.DEFAULT_LIMITS);
     }
 
     public static CsvDecoder forRow(Map<String, @Nullable String> row,
                                     boolean nullOnEmpty,
                                     @Nullable CsvLineDecoder lineDecoder) {
-        return new CsvDecoder(row, nullOnEmpty, lineDecoder) {
+        return forRow(row, nullOnEmpty, lineDecoder, LimitingStream.DEFAULT_LIMITS);
+    }
+
+    public static CsvDecoder forRow(Map<String, @Nullable String> row,
+                                    boolean nullOnEmpty,
+                                    @Nullable CsvLineDecoder lineDecoder,
+                                    LimitingStream.RemainingLimits limits) {
+        return new CsvDecoder(row, nullOnEmpty, lineDecoder, limits) {
             @Override
             public void close() {
                 // no-op

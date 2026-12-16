@@ -18,6 +18,7 @@ package io.micronaut.serde.csv.apache.commons;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.type.Argument;
 import io.micronaut.serde.Decoder;
+import io.micronaut.serde.LimitingStream;
 import io.micronaut.serde.csv.decoder.AbstractCsvStreamDecoder;
 import io.micronaut.serde.csv.decoder.CsvDecoder;
 import io.micronaut.serde.csv.decoder.CsvLineDecoder;
@@ -51,6 +52,8 @@ public class CommonsCsvDecoder extends AbstractCsvStreamDecoder {
     @Nullable
     private final InputStream inputStream;
     @Nullable
+    private final Reader reader;
+    @Nullable
     private final CsvLineDecoder lineDecoder;
     @Nullable
     private volatile CSVParser parser;
@@ -63,51 +66,63 @@ public class CommonsCsvDecoder extends AbstractCsvStreamDecoder {
     private Class<?> formatType;
     private CsvFormatConfig format = CsvFormatConfig.DEFAULT;
     private CsvRecordMappings.ColumnMapping columnMapping = CsvRecordMappings.mapping(CsvFormatConfig.DEFAULT);
+    private boolean readerInitialized = false;
+    private final LimitingStream.RemainingLimits streamLimits;
 
     public CommonsCsvDecoder(InputStream inputStream) {
-        this(inputStream, CsvObjectMapper.DEFAULT_CHARSET);
+        this(inputStream, CsvObjectMapper.DEFAULT_CHARSET, null, LimitingStream.DEFAULT_LIMITS);
     }
 
     public CommonsCsvDecoder(InputStream inputStream, Charset charset) {
-        this(inputStream, charset, null);
+        this(inputStream, charset, null, LimitingStream.DEFAULT_LIMITS);
     }
 
     public CommonsCsvDecoder(InputStream inputStream, Charset charset, @Nullable CsvLineDecoder lineDecoder) {
+        this(inputStream, charset, lineDecoder, LimitingStream.DEFAULT_LIMITS);
+    }
+
+    public CommonsCsvDecoder(InputStream inputStream, Charset charset, @Nullable CsvLineDecoder lineDecoder, LimitingStream.RemainingLimits limits) {
         this.inputStream = inputStream;
+        this.reader = null;
         this.charset = charset;
         this.lineDecoder = lineDecoder;
+        this.streamLimits = limits;
     }
 
     public CommonsCsvDecoder(Reader reader, @Nullable CsvLineDecoder lineDecoder) {
+        this(reader, lineDecoder, LimitingStream.DEFAULT_LIMITS);
+    }
+
+    public CommonsCsvDecoder(Reader reader, @Nullable CsvLineDecoder lineDecoder, LimitingStream.RemainingLimits limits) {
         this.inputStream = null;
+        this.reader = reader;
         this.charset = CsvObjectMapper.DEFAULT_CHARSET;
         this.lineDecoder = lineDecoder;
-        try {
-            CSVFormat format = CsvFormats.from(CsvFormatConfig.DEFAULT);
-            CSVParser newParser = format.parse(reader);
-            parser = newParser;
-            recordIterator = newParser.iterator();
-            parserConfig = CsvFormatConfig.DEFAULT;
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to parse CSV", e);
-        }
+        this.streamLimits = limits;
+        // Parser is initialized lazily on first type-dependent call
     }
 
     public CommonsCsvDecoder(Map<String, @Nullable String> row) {
+        this(row, LimitingStream.DEFAULT_LIMITS);
+    }
+
+    public CommonsCsvDecoder(Map<String, @Nullable String> row, LimitingStream.RemainingLimits limits) {
         super(row);
         this.inputStream = null;
+        this.reader = null;
         this.charset = CsvObjectMapper.DEFAULT_CHARSET;
         this.lineDecoder = null;
+        this.streamLimits = limits;
     }
 
     private void ensureParser(CsvFormatConfig config) {
-        if (inputStream == null) {
+        if (inputStream == null && reader == null) {
             return;
         }
         CSVParser p = parser;
         CsvFormatConfig cfg = parserConfig;
         if (p != null) {
-            // One decoder instance supports only one format. The input stream cannot be
+            // One decoder instance supports only one format. The input stream/reader cannot be
             // rewound, so a config change cannot rebuild the parser.
             if (!Objects.equals(cfg, config)) {
                 throw new IllegalStateException("Cannot change CSV format mid-stream. One " +
@@ -129,10 +144,14 @@ public class CommonsCsvDecoder extends AbstractCsvStreamDecoder {
             }
             try {
                 CSVFormat format = CsvFormats.from(config);
-                CSVParser newParser = format.parse(new InputStreamReader(inputStream, charset));
-                parser = newParser;
-                recordIterator = newParser.iterator();
+                if (inputStream != null) {
+                    parser = format.parse(new InputStreamReader(inputStream, charset));
+                } else {
+                    parser = format.parse(reader);
+                }
+                recordIterator = parser.iterator();
                 parserConfig = config;
+                readerInitialized = true;
             } catch (IOException e) {
                 throw new RuntimeException("Failed to parse CSV", e);
             }
@@ -174,7 +193,7 @@ public class CommonsCsvDecoder extends AbstractCsvStreamDecoder {
 
     @Override
     public boolean hasNextRow() {
-        if (inputStream == null && parser == null) {
+        if (inputStream == null && reader == null && parser == null) {
             return false;
         }
         ensureParser(CsvFormatConfig.DEFAULT);
@@ -183,7 +202,7 @@ public class CommonsCsvDecoder extends AbstractCsvStreamDecoder {
 
     @Override
     public boolean hasNextRow(Argument<?> type) {
-        if (inputStream == null && parser == null) {
+        if (inputStream == null && reader == null && parser == null) {
             return false;
         }
         ensureParser(formatFor(type));
@@ -192,22 +211,28 @@ public class CommonsCsvDecoder extends AbstractCsvStreamDecoder {
 
     @Override
     public Decoder decodeObject(Argument<?> type) throws IOException {
-        if (inputStream == null && currentRow != null) {
+        if (inputStream == null && reader == null && currentRow != null) {
             return currentRow.decodeObject(type);
         }
         CsvFormatConfig config = formatFor(type);
         ensureParser(config);
         CsvDecoder rowDecoder;
         if (recordIterator == null || !recordIterator.hasNext()) {
-            rowDecoder = CsvDecoder.forRow(new LinkedHashMap<>(), config.nullOnEmpty(), lineDecoder);
+            rowDecoder = CsvDecoder.forRow(new LinkedHashMap<>(), config.nullOnEmpty(), lineDecoder, streamLimits);
         } else {
             CSVRecord record = recordIterator.next();
-            List<String> columns = config.columns();
+            // Use parsed header names from the file when available for correct binding by name
+            List<String> columns = headerColumns();
+            if (columns.isEmpty()) {
+                columns = config.columns();
+            }
             Map<String, @Nullable String> row = CsvRecords.toMap(record, columns);
             Map<String, @Nullable String> propertyRow = CsvRecordMappings.toPropertyMap(config, row, columnMapping);
-            rowDecoder = CsvDecoder.forRow(propertyRow, config.nullOnEmpty(), lineDecoder);
+            rowDecoder = CsvDecoder.forRow(propertyRow, config.nullOnEmpty(), lineDecoder, streamLimits);
         }
-        if (inputStream == null) {
+        // For Reader-based decoders, don't cache currentRow so each call advances
+        // For InputStream-based decoders, cache for single-row decode path
+        if (inputStream != null) {
             currentRow = rowDecoder;
         }
         return rowDecoder.decodeObject(type);

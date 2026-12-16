@@ -98,12 +98,12 @@ public class JacksonCsvObjectMapper extends CsvObjectMapper {
 
     @Override
     protected io.micronaut.serde.Decoder newDecoder(InputStream inputStream, Charset charset) {
-        return new JacksonCsvDecoder(inputStream, charset, this::decodeCsvLine);
+        return new JacksonCsvDecoder(inputStream, charset, this::decodeCsvLine, streamLimits());
     }
 
     @Override
     protected io.micronaut.serde.Decoder newDecoder(java.io.Reader reader) {
-        return new JacksonCsvDecoder(reader, this::decodeCsvLine);
+        return new JacksonCsvDecoder(reader, this::decodeCsvLine, streamLimits());
     }
 
     @Override

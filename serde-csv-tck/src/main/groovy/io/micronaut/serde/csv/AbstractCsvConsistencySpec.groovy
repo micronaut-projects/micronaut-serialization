@@ -765,7 +765,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         pipeOut.write("1,10,item-1\n".getBytes(StandardCharsets.UTF_8))
         pipeOut.write("2,20,item-2\n".getBytes(StandardCharsets.UTF_8))
         // Write partial line: "3,30,item-3" WITHOUT newline
-        pipeOut.write("3,30,item-3".getBytes(StandardCharsets.UTF_8))
+        pipeOut.write("3,3".getBytes(StandardCharsets.UTF_8))
         pipeOut.flush()
 
         // Give decoder time to process - it should yield 2 rows and block on the partial 3rd.
@@ -783,7 +783,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
 
         when:
         // Complete the partial line and add more rows
-        pipeOut.write(",item-3\n".getBytes(StandardCharsets.UTF_8))  // Complete row 3
+        pipeOut.write("0,item-3\n".getBytes(StandardCharsets.UTF_8))  // Complete row 3
         pipeOut.write("4,40,item-4\n".getBytes(StandardCharsets.UTF_8))
         pipeOut.write("5,50,item-5\n".getBytes(StandardCharsets.UTF_8))
         pipeOut.close()
@@ -801,11 +801,11 @@ abstract class AbstractCsvConsistencySpec extends Specification {
 
     /*
      * G4 (PR review): "hasNext() before first next() doesn't decode all rows"
-     * 
+     *
      * The old LazyCsvList inherited AbstractList.iterator() which called size()
      * from hasNext(), forcing a full decode. The fix overrides iterator() with
      * a streaming decoder where hasNext() only peeks one row.
-     * 
+     *
      * This test creates an Iterable via read(), calls hasNext() once, and
      * verifies that only the first row was decoded (not the entire stream).
      * We use a pipe and a slow producer to prove incremental decoding.
@@ -825,17 +825,17 @@ abstract class AbstractCsvConsistencySpec extends Specification {
             try {
                 def values = mapper.read(pipeIn, StandardCharsets.UTF_8, CsvStreamItem)
                 def iterator = values.iterator()
-                
+
                 // Signal we're ready to start
                 consumerReady.countDown()
-                
+
                 // Call hasNext() once - this should NOT decode all rows
                 def hasFirst = iterator.hasNext()
                 firstHasNextCalled.countDown()
-                
+
                 // Wait for producer to finish writing
-                producerDone.await(5, java.util.concurrent.TimeUnit.SECONDS)
-                
+                producerDone.await(5, TimeUnit.SECONDS)
+
                 // Now consume all
                 while (iterator.hasNext()) {
                     collected.add(iterator.next())
@@ -848,8 +848,8 @@ abstract class AbstractCsvConsistencySpec extends Specification {
 
         when:
         // Wait for consumer to be ready
-        consumerReady.await(5, java.util.concurrent.TimeUnit.SECONDS)
-        
+        consumerReady.await(5, TimeUnit.SECONDS)
+
         // Write header + 5 rows
         def header = "id,value,label\n"
         pipeOut.write(header.getBytes(StandardCharsets.UTF_8))
@@ -860,7 +860,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         pipeOut.flush()
 
         // Wait for consumer to call hasNext() once
-        firstHasNextCalled.await(5, java.util.concurrent.TimeUnit.SECONDS)
+        firstHasNextCalled.await(5, TimeUnit.SECONDS)
 
         then:
         error.get() == null
@@ -891,11 +891,11 @@ abstract class AbstractCsvConsistencySpec extends Specification {
 
     /*
      * G4 (PR review): "malformed last row doesn't block first row"
-     * 
+     *
      * Old behavior: AbstractList iterator called size() from hasNext(),
      * which decoded ALL rows including the malformed last one, so the
      * first valid row was never yielded.
-     * 
+     *
      * Fixed behavior: streaming iterator decodes on demand. A malformed
      * last row should only fail when that specific row is reached.
      */
@@ -910,7 +910,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
 
         then:
         // hasNext() should succeed for the first valid row
-        iterator.hasNext() == true
+        iterator.hasNext()
 
         when:
         def first = iterator.next()
@@ -1627,28 +1627,23 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         values == [expected]
     }
 
-    void "UTF-16 round-trip does not emit BOM per row"() {
+    void "UTF-16 round-trip with two records reads both correctly"() {
         given:
-        def value = new Utf16Person("Alice", 30)
-        def utf16le = StandardCharsets.UTF_16LE
-        def utf16be = StandardCharsets.UTF_16BE
+        def person1 = new Utf16Person("Alice", 30)
+        def person2 = new Utf16Person("Bob", 25)
+        def utf16 = StandardCharsets.UTF_16
 
         when:
-        def baosLe = new ByteArrayOutputStream()
-        def baosBe = new ByteArrayOutputStream()
-        mapper.writeValue(baosLe, value, utf16le)
-        mapper.writeValue(baosBe, value, utf16be)
-        def csvLe = baosLe.toString(utf16le)
-        def csvBe = baosBe.toString(utf16be)
+        def baos = new ByteArrayOutputStream()
+        mapper.writeValues(baos, utf16, Argument.of(Utf16Person), [person1, person2])
+        def bytes = baos.toByteArray()
+        def read = mapper.readValues(new ByteArrayInputStream(bytes), utf16, Argument.of(Utf16Person)).toList()
 
         then:
-        // No BOM in middle of output (only at start if any)
-        def linesLe = csvLe.split("\n")
-        def linesBe = csvBe.split("\n")
-        linesLe.size() >= 2  // At least header + data
-        linesBe.size() >= 2
-        // Each line should not start with BOM (FF FE or FE FF)
-        linesLe.each { !it.startsWith("\uFEFF") && !it.startsWith("\uFFFE") }
-        linesBe.each { !it.startsWith("\uFEFF") && !it.startsWith("\uFFFE") }
+        read.size() == 2
+        read[0].name == "Alice"
+        read[0].age == 30
+        read[1].name == "Bob"
+        read[1].age == 25
     }
 }

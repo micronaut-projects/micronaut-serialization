@@ -15,6 +15,7 @@
  */
 package io.micronaut.serde.csv;
 
+import io.micronaut.core.annotation.AnnotationMetadata;
 import io.micronaut.core.beans.BeanIntrospection;
 import io.micronaut.core.beans.BeanIntrospector;
 import io.micronaut.core.beans.BeanProperty;
@@ -80,8 +81,19 @@ public final class CsvBeanSerializer implements Serializer<Object> {
         }
         CsvEncoder csvEncoder = (CsvEncoder) encoder.encodeObject(type);
         for (int i = 0; i < columns.size(); i++) {
+            BeanProperty<?, ?> property = properties.get(i);
+            // Skip property if it has @JsonView and the current view doesn't match
+            if (property != null) {
+                AnnotationMetadata propMetadata = property.getAnnotationMetadata();
+                if (propMetadata != null) {
+                    Class<?>[] propertyViews = propMetadata.classValues("com.fasterxml.jackson.annotation.JsonView");
+                    if (propertyViews != null && propertyViews.length > 0 && !context.hasView(propertyViews)) {
+                        continue;
+                    }
+                }
+            }
             String column = columns.get(i);
-            Object v = readProperty(properties.get(i), value);
+            Object v = readProperty(property, value);
             csvEncoder.encodeKey(column);
             if (v == null) {
                 csvEncoder.encodeNull();

@@ -19,17 +19,20 @@ import io.micronaut.context.annotation.BootstrapContextCompatible;
 import io.micronaut.core.annotation.AnnotationValue;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.beans.BeanIntrospection;
+import io.micronaut.core.beans.BeanIntrospector;
 import io.micronaut.core.type.Argument;
 import io.micronaut.serde.SerdeRegistry;
 import io.micronaut.serde.csv.annotation.CsvFormat;
 import io.micronaut.serde.csv.introspection.CsvFormatConfig;
 import io.micronaut.serde.csv.introspection.CsvIntrospection;
+import io.micronaut.serde.support.util.SubtypeInfo;
 import org.jspecify.annotations.Nullable;
 import jakarta.inject.Singleton;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -48,7 +51,8 @@ public class CsvMetadataRegistry {
 
     private static volatile @Nullable CsvMetadataRegistry current;
 
-    private final ConcurrentHashMap<Argument<?>, CsvHeader> headerCache = new ConcurrentHashMap<>();
+    // Cache keyed by registry identity + element type to prevent cross-registry header reuse
+    private final Map<SerdeRegistry, ConcurrentHashMap<Argument<?>, CsvHeader>> headerCacheByRegistry = new ConcurrentHashMap<>();
 
     private final ConcurrentHashMap<Argument<?>, CsvFormatConfig> formatConfigCache = new ConcurrentHashMap<>();
 
@@ -75,7 +79,8 @@ public class CsvMetadataRegistry {
      * @return The resolved header
      */
     public CsvHeader headerFor(Argument<?> elementType, SerdeRegistry registry) {
-        return headerCache.computeIfAbsent(elementType, arg -> computeHeader(arg, registry));
+        ConcurrentHashMap<Argument<?>, CsvHeader> cache = headerCacheByRegistry.computeIfAbsent(registry, r -> new ConcurrentHashMap<>());
+        return cache.computeIfAbsent(elementType, arg -> computeHeader(arg, registry));
     }
 
     /**
@@ -115,6 +120,23 @@ public class CsvMetadataRegistry {
             return new CsvHeader(cols.isEmpty() ? List.of(rawType.getSimpleName().toLowerCase()) : cols, CsvFormat.Header.PRESENT);
         }
         List<String> union = new ArrayList<>();
+        // First, collect discriminator column from parent/subtype metadata
+        String discriminatorColumn = null;
+        BeanIntrospection<?> parentIntrospection = null;
+        try {
+            parentIntrospection = BeanIntrospector.SHARED.findIntrospection(rawType).orElse(null);
+            if (parentIntrospection != null) {
+                SubtypeInfo info = SubtypeInfo.createForType(parentIntrospection.getAnnotationMetadata());
+                if (info != null) {
+                    discriminatorColumn = info.discriminatorName();
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        // Add discriminator column first if present
+        if (discriminatorColumn != null) {
+            union.add(discriminatorColumn);
+        }
         for (BeanIntrospection<?> subtype : subtypes) {
             List<String> cols = CsvIntrospection.columnsFor(subtype.getBeanType());
             if (cols.isEmpty()) {
