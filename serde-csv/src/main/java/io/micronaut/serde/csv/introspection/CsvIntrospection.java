@@ -131,7 +131,21 @@ public final class CsvIntrospection {
                                                   AnnotationMetadata metadata,
                                                   String[] configuredColumns) {
         if (configuredColumns.length > 0) {
-            List<String> columns = List.of(configuredColumns);
+            Set<String> ignored = new HashSet<>();
+            for (BeanProperty<?, ?> property : introspection.getBeanProperties()) {
+                AnnotationValue<CsvProperty> csvProperty = property.getAnnotationMetadata()
+                    .findAnnotation(CsvProperty.class)
+                    .orElse(null);
+                if (csvProperty != null && csvProperty.booleanValue("ignore").orElse(false)) {
+                    ignored.add(property.getName());
+                }
+            }
+            List<String> columns = new ArrayList<>();
+            for (String column : configuredColumns) {
+                if (!ignored.contains(column)) {
+                    columns.add(column);
+                }
+            }
             return new ResolvedColumns(columns, columns);
         }
         List<Column> columns = new ArrayList<>();
