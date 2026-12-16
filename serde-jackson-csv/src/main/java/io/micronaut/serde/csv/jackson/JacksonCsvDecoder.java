@@ -255,7 +255,10 @@ public class JacksonCsvDecoder extends AbstractCsvStreamDecoder {
         if (inputStream == null && reader == null && parser == null) {
             return false;
         }
-        ensureParser(CsvFormatConfig.DEFAULT);
+        if (parser == null) {
+            // Parser not yet initialized by a type-dependent call; no rows available yet.
+            return false;
+        }
         return currentRowMap != null || loadNextRowQuietly();
     }
 

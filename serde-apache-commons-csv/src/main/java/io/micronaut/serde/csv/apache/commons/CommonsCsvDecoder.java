@@ -196,7 +196,11 @@ public class CommonsCsvDecoder extends AbstractCsvStreamDecoder {
         if (inputStream == null && reader == null && parser == null) {
             return false;
         }
-        ensureParser(CsvFormatConfig.DEFAULT);
+        CSVParser p = parser;
+        if (p == null) {
+            // Parser not yet initialized by a type-dependent call; no rows available yet.
+            return false;
+        }
         return recordIterator != null && recordIterator.hasNext();
     }
 
