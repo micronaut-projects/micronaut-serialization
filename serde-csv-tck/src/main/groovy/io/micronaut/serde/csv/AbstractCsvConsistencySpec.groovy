@@ -788,7 +788,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         pipeOut.write("5,50,item-5\n".getBytes(StandardCharsets.UTF_8))
         pipeOut.close()
 
-        secondPhaseDone.await(5, TimeUnit.SECONDS)
+        assert secondPhaseDone.await(5, TimeUnit.SECONDS) : "Timed out waiting for second phase"
 
         then:
         !consumerThread.isAlive()
@@ -834,7 +834,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
                 firstHasNextCalled.countDown()
 
                 // Wait for producer to finish writing
-                producerDone.await(5, TimeUnit.SECONDS)
+                assert producerDone.await(5, TimeUnit.SECONDS) : "Timed out waiting for producer"
 
                 // Now consume all
                 while (iterator.hasNext()) {
@@ -848,7 +848,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
 
         when:
         // Wait for consumer to be ready
-        consumerReady.await(5, TimeUnit.SECONDS)
+        assert consumerReady.await(5, TimeUnit.SECONDS) : "Timed out waiting for consumer ready"
 
         // Write header + 5 rows
         def header = "id,value,label\n"
@@ -860,7 +860,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         pipeOut.flush()
 
         // Wait for consumer to call hasNext() once
-        firstHasNextCalled.await(5, TimeUnit.SECONDS)
+        assert firstHasNextCalled.await(5, TimeUnit.SECONDS) : "Timed out waiting for first hasNext"
 
         then:
         error.get() == null
