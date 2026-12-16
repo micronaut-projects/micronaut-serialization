@@ -66,7 +66,6 @@ public class CommonsCsvDecoder extends AbstractCsvStreamDecoder {
     private Class<?> formatType;
     private CsvFormatConfig format = CsvFormatConfig.DEFAULT;
     private CsvRecordMappings.ColumnMapping columnMapping = CsvRecordMappings.mapping(CsvFormatConfig.DEFAULT);
-    private boolean readerInitialized = false;
     private final LimitingStream.RemainingLimits streamLimits;
 
     public CommonsCsvDecoder(InputStream inputStream) {
@@ -151,7 +150,6 @@ public class CommonsCsvDecoder extends AbstractCsvStreamDecoder {
                 }
                 recordIterator = parser.iterator();
                 parserConfig = config;
-                readerInitialized = true;
             } catch (IOException e) {
                 throw new RuntimeException("Failed to parse CSV", e);
             }
