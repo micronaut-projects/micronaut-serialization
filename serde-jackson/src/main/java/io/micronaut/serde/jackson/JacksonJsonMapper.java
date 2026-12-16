@@ -345,20 +345,17 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         } catch (StreamReadException pe) {
             throw new JsonSyntaxException(pe);
         }
-        boolean created = false;
         try {
             if (arrayElements && parser.nextToken() != JsonToken.START_ARRAY) {
                 throw new IOException("Expected START_ARRAY token");
             }
-            JsonValueBatchReader<T> reader = new ParserBatchReader<>(parser, arrayElements, type);
-            created = true;
-            return reader;
+            return new ParserBatchReader<>(parser, arrayElements, type);
         } catch (StreamReadException pe) {
+            parser.close();
             throw new JsonSyntaxException(pe);
-        } finally {
-            if (!created) {
-                parser.close();
-            }
+        } catch (IOException | RuntimeException e) {
+            parser.close();
+            throw e;
         }
     }
 
@@ -699,12 +696,21 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
             if (keywordEnd < 0 && keywordLength == 0) {
                 return;
             }
-            TokenStreamLocation location = parser.currentTokenLocation();
-            long start = location.getByteOffset();
+            long start = tokenStart();
             if (keywordEnd >= 0 && start == keywordEnd) {
                 throw new JsonSyntaxException("After top-level scalars, there must be whitespace before the next node");
             }
             keywordEnd = keywordLength == 0 || start < 0 ? -1 : start + keywordLength;
+        }
+
+        /**
+         * @return The offset of the current token in the bytes, or in the characters of a parser that decodes the
+         * bytes to characters, e.g. without canonicalized property names: those are bytes in a keyword
+         */
+        private long tokenStart() {
+            TokenStreamLocation location = parser.currentTokenLocation();
+            long start = location.getByteOffset();
+            return start < 0 ? location.getCharOffset() : start;
         }
 
         @Override

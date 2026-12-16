@@ -12,6 +12,7 @@ dependencies {
 
     testAnnotationProcessor(platform(mn.micronaut.core.bom))
     testAnnotationProcessor(mn.micronaut.inject.java)
+    testAnnotationProcessor(projects.micronautSerdeProcessor)
     testAnnotationProcessor(mnValidation.micronaut.validation.processor)
 
     testImplementation(mn.micronaut.http.server.netty)
@@ -23,6 +24,4 @@ dependencies {
 
 tasks.withType<Test> {
     useJUnitPlatform()
-    // registers TckExclusions, which disables single methods of the TCK
-    systemProperty("junit.jupiter.extensions.autodetection.enabled", "true")
 }

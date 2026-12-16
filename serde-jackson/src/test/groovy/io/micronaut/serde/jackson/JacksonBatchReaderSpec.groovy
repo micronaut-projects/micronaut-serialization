@@ -12,6 +12,7 @@ import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import spock.lang.Specification
 import tools.jackson.core.StreamReadConstraints
+import tools.jackson.core.TokenStreamFactory
 import tools.jackson.core.io.IOContext
 import tools.jackson.core.io.InputDecorator
 import tools.jackson.core.json.JsonFactory
@@ -116,7 +117,8 @@ class JacksonBatchReaderSpec extends Specification {
 
     void "a skipped value is not bound"() {
         given:
-            byte[] bytes = utf8('[{"name":"a"},{"name":"b"}]')
+            // the first element does not bind to an Item: skipping it must not read it as one
+            byte[] bytes = utf8('[[1],{"name":"b"}]')
             def reader = mapper.createBatchReader(bytes, 1, bytes.length - 2, true, true, Argument.of(Item))
 
         when:
@@ -189,7 +191,11 @@ class JacksonBatchReaderSpec extends Specification {
     void "a keyword in a JSON stream must be followed by whitespace"() {
         given:
             byte[] bytes = utf8('true"false"')
-            def reader = mapper.createBatchReader(bytes, 0, bytes.length, false, false, Argument.of(Object))
+            def configuration = new SerdeJacksonConfiguration()
+            // without canonicalized property names, a parser decodes the bytes to characters and has no byte offsets
+            configuration.jsonFactoryFeatures = [(TokenStreamFactory.Feature.CANONICALIZE_PROPERTY_NAMES): canonicalize]
+            def reader = mapper.cloneWithConfiguration(configuration)
+                .createBatchReader(bytes, 0, bytes.length, false, false, Argument.of(Object))
 
         when:
             def first = reader.next()
@@ -201,6 +207,9 @@ class JacksonBatchReaderSpec extends Specification {
 
         cleanup:
             reader.close()
+
+        where:
+            canonicalize << [true, false]
     }
 
     void "each value is read with a decoder of its own, so that a value a deserializer leaves unread does not move the next one"() {
