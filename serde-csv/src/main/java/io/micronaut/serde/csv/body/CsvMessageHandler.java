@@ -188,7 +188,8 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
      * @param <V>     The element type
      * @return A value assignable to the requested type
      */
-    private static <V> Iterable<V> materialize(Iterable<V> values, Class<?> rawType) {
+    @SuppressWarnings("unchecked")
+    private static <V> Object materialize(Iterable<V> values, Class<?> rawType) {
         if (!isSupportedCollection(rawType)) {
             throw new IllegalArgumentException("Cannot decode CSV to " + rawType.getName()
                 + "; supported collection types are Iterable, Collection, List and Set");
