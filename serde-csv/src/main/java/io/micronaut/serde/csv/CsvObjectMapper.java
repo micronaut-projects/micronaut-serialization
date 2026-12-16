@@ -332,7 +332,7 @@ public abstract class CsvObjectMapper implements ObjectMapper {
     public <T> void writeValues(OutputStream out, Charset charset,
                                 Argument<T> elementType, Iterable<? extends T> values) throws IOException {
         CsvFormatConfig format = CsvIntrospection.formatFor(elementType);
-        CsvHeader header = format.header() == CsvFormat.Header.PRESENT && !format.columns().isEmpty()
+        CsvHeader header = format.writeHeader() && !format.columns().isEmpty()
             ? new CsvHeader(format.columns(), format.header())
             : null;
         writeValuesWithHeader(out, values, elementType, header, CsvListOptions.DEFAULT, charset);
@@ -818,7 +818,7 @@ public abstract class CsvObjectMapper implements ObjectMapper {
     public <T> void writeValues(Writer writer, Charset charset,
                                 Argument<T> elementType, Iterable<? extends T> values) throws IOException {
         CsvFormatConfig format = CsvIntrospection.formatFor(elementType);
-        CsvHeader csvHeader = format.header() == CsvFormat.Header.PRESENT && !format.columns().isEmpty()
+        CsvHeader csvHeader = format.writeHeader() && !format.columns().isEmpty()
             ? new CsvHeader(format.columns(), format.header())
             : null;
         writeValuesWithHeader(writer, values, elementType, csvHeader, CsvListOptions.DEFAULT);
