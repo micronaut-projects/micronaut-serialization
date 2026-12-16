@@ -26,13 +26,15 @@ import io.micronaut.serde.csv.annotation.CsvFormat;
 import io.micronaut.serde.csv.introspection.CsvFormatConfig;
 import io.micronaut.serde.csv.introspection.CsvIntrospection;
 import io.micronaut.serde.support.util.SubtypeInfo;
-import org.jspecify.annotations.Nullable;
 import jakarta.inject.Singleton;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -51,8 +53,11 @@ public class CsvMetadataRegistry {
 
     private static volatile @Nullable CsvMetadataRegistry current;
 
-    // Cache keyed by registry identity + element type to prevent cross-registry header reuse
-    private final Map<SerdeRegistry, ConcurrentHashMap<Argument<?>, CsvHeader>> headerCacheByRegistry = new ConcurrentHashMap<>();
+    // Cache keyed by registry identity + element type to prevent cross-registry header reuse.
+    // WeakHashMap keys allow SerdeRegistry instances to be garbage collected when their context
+    // is destroyed, preventing memory leaks.
+    private final Map<SerdeRegistry, ConcurrentHashMap<Argument<?>, CsvHeader>> headerCacheByRegistry =
+        Collections.synchronizedMap(new WeakHashMap<>());
 
     private final ConcurrentHashMap<Argument<?>, CsvFormatConfig> formatConfigCache = new ConcurrentHashMap<>();
 
@@ -79,8 +84,12 @@ public class CsvMetadataRegistry {
      * @return The resolved header
      */
     public CsvHeader headerFor(Argument<?> elementType, SerdeRegistry registry) {
-        ConcurrentHashMap<Argument<?>, CsvHeader> cache = headerCacheByRegistry.computeIfAbsent(registry, r -> new ConcurrentHashMap<>());
-        return cache.computeIfAbsent(elementType, arg -> computeHeader(arg, registry));
+        // Synchronize the compound computeIfAbsent since WeakHashMap is not thread-safe for
+        // compound operations even when wrapped in Collections.synchronizedMap.
+        synchronized (headerCacheByRegistry) {
+            ConcurrentHashMap<Argument<?>, CsvHeader> cache = headerCacheByRegistry.computeIfAbsent(registry, r -> new ConcurrentHashMap<>());
+            return cache.computeIfAbsent(elementType, arg -> computeHeader(arg, registry));
+        }
     }
 
     /**
