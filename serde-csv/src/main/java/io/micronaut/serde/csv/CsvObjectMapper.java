@@ -414,8 +414,17 @@ public abstract class CsvObjectMapper implements ObjectMapper {
                     CsvColumnLayout layout = CsvColumnLayout.of(cols, propNames, options.unknownColumns());
                     csvEncoder.configureColumns(layout);
                 }
-                if (header != null && header.writeHeader()) {
-                    csvEncoder.writeHeader(cols);
+                if (header != null) {
+                    if (header.writeHeader()) {
+                        csvEncoder.writeHeader(cols);
+                    }
+                } else if (format.writeHeader()) {
+                    // No explicit header passed, but the format requests one:
+                    // use explicit columns if configured, otherwise property names.
+                    List<String> headerCols = !cols.isEmpty() ? cols : format.propertyNames();
+                    if (!headerCols.isEmpty()) {
+                        csvEncoder.writeHeader(headerCols);
+                    }
                 }
             }
             try (Serializer.EncoderContext context = registry.newEncoderContext(JsonViewUtil.extractView(serdeConfiguration, elementType, view))) {
