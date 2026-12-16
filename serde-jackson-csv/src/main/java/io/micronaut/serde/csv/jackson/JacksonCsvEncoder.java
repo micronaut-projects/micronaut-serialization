@@ -98,13 +98,15 @@ public class JacksonCsvEncoder extends CsvEncoder {
             }
         }
 
-        // The explicit header, when set, is written once before the first row
+        // The explicit header, when set, is written once before the first row.
+        // Mark it written immediately so a failed data-row flush cannot duplicate it.
         if (header != null && !header.isEmpty() && !headerWritten) {
             gen.writeStartArray();
             for (String column : header) {
                 gen.writeString(column);
             }
             gen.writeEndArray();
+            headerWritten = true;
         }
 
         gen.writeStartArray();
@@ -114,7 +116,6 @@ public class JacksonCsvEncoder extends CsvEncoder {
         }
         gen.writeEndArray();
         gen.flush();
-        headerWritten = true;
     }
 
     /**
