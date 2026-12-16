@@ -1327,18 +1327,16 @@ public abstract class CsvObjectMapper implements ObjectMapper {
                         @SuppressWarnings("unchecked")
                         Deserializer<? extends T> subtypeDeser = (Deserializer<? extends T>) new CsvBeanDeserializer(runtimeType, CsvObjectMapper.this::decodeCsvLine, context);
                         // Project row onto requested header columns, supplying null for missing trailing cells
-                        Map<String, @Nullable String> projectedRow = projectRow(rawRow);
                         CsvFormatConfig subtypeFormat = CsvIntrospection.formatFor(runtimeType);
-                        CsvRecordMappings.ColumnMapping mapping = CsvRecordMappings.mapping(subtypeFormat);
-                        Map<String, @Nullable String> propRow = CsvRecordMappings.toPropertyMap(subtypeFormat, projectedRow, mapping);
+                        Map<String, @Nullable String> projectedRow = projectRow(rawRow, subtypeFormat);
+                        Map<String, @Nullable String> propRow = normalizeRow(subtypeFormat, projectedRow);
                         CsvDecoder propDecoder = CsvDecoder.forRow(propRow, subtypeFormat.nullOnEmpty(), CsvObjectMapper.this::decodeCsvLine);
                         result = (T) subtypeDeser.deserializeNullable(propDecoder, context, (Argument) subtypeArg);
                     } else if (deserializer != null) {
                         // Project row onto requested header columns
-                        Map<String, @Nullable String> projectedRow = projectRow(rawRow);
                         CsvFormatConfig format = CsvIntrospection.formatFor(type);
-                        CsvRecordMappings.ColumnMapping mapping = CsvRecordMappings.mapping(format);
-                        Map<String, @Nullable String> propRow = CsvRecordMappings.toPropertyMap(format, projectedRow, mapping);
+                        Map<String, @Nullable String> projectedRow = projectRow(rawRow, format);
+                        Map<String, @Nullable String> propRow = normalizeRow(format, projectedRow);
                         CsvDecoder propDecoder = CsvDecoder.forRow(propRow, format.nullOnEmpty(), CsvObjectMapper.this::decodeCsvLine);
                         result = deserializeRow(propDecoder, type, context, deserializer);
                     } else {
@@ -1351,10 +1349,9 @@ public abstract class CsvObjectMapper implements ObjectMapper {
                     // Homogeneous path: decode row as map, project onto requested header columns
                     CsvDecoder rowDecoder = decodeRowAsMap(type);
                     Map<String, @Nullable String> rawRow = rowDecoder.row();
-                    Map<String, @Nullable String> projectedRow = projectRow(rawRow);
                     CsvFormatConfig format = CsvIntrospection.formatFor(type);
-                    CsvRecordMappings.ColumnMapping mapping = CsvRecordMappings.mapping(format);
-                    Map<String, @Nullable String> propRow = CsvRecordMappings.toPropertyMap(format, projectedRow, mapping);
+                    Map<String, @Nullable String> projectedRow = projectRow(rawRow, format);
+                    Map<String, @Nullable String> propRow = normalizeRow(format, projectedRow);
                     CsvDecoder propDecoder = CsvDecoder.forRow(propRow, format.nullOnEmpty(), CsvObjectMapper.this::decodeCsvLine);
                     result = deserializeRow(propDecoder, type, context, deserializer);
                 } else {
@@ -1377,19 +1374,45 @@ public abstract class CsvObjectMapper implements ObjectMapper {
         }
 
         /**
-         * Projects the raw row (keyed by file column names) onto the requested header columns.
-         * Missing columns become null. Extra columns are dropped (or rejected in STRICT mode,
-         * already validated in validateHeaderOnce).
+         * Projects the raw row (keyed by bean property names) onto the requested header columns.
+         * Header columns (file column names) are translated to property names using the format's
+         * column mapping before lookup, so renamed columns (@CsvProperty(name=...)) resolve
+         * correctly. Missing columns become null. Extra columns are dropped.
          */
-        private Map<String, @Nullable String> projectRow(Map<String, @Nullable String> rawRow) {
+        private Map<String, @Nullable String> projectRow(Map<String, @Nullable String> rawRow,
+                                                          CsvFormatConfig format) {
             if (header == null) {
                 return rawRow;
             }
+            List<String> columns = format.columns();
+            List<String> propertyNames = format.propertyNames();
             Map<String, @Nullable String> projected = new LinkedHashMap<>(header.columns().size());
             for (String col : header.columns()) {
-                projected.put(col, rawRow.get(col));
+                int idx = columns.indexOf(col);
+                String propName = (idx >= 0 && idx < propertyNames.size()) ? propertyNames.get(idx) : col;
+                projected.put(propName, rawRow.get(propName));
             }
             return projected;
+        }
+
+        /**
+         * Normalizes cell values (trimming, null-value conversion) for a property-name-keyed row.
+         * Replaces {@link CsvRecordMappings#toPropertyMap} after projection, since the keys are
+         * already property names and no further renaming is needed.
+         */
+        private static Map<String, @Nullable String> normalizeRow(CsvFormatConfig config,
+                                                                   Map<String, @Nullable String> values) {
+            Map<String, @Nullable String> result = new LinkedHashMap<>(values.size());
+            for (Map.Entry<String, @Nullable String> entry : values.entrySet()) {
+                String v = entry.getValue();
+                if (v == null) {
+                    result.put(entry.getKey(), null);
+                    continue;
+                }
+                String normalized = config.trim() ? v.trim() : v;
+                result.put(entry.getKey(), normalized.equals(config.nullValue()) ? null : normalized);
+            }
+            return result;
         }
 
         private CsvDecoder decodeRowAsMap(Argument<?> arg) throws IOException {
