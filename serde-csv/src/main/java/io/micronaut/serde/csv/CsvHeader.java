@@ -85,6 +85,7 @@ public record CsvHeader(List<String> columns, CsvFormat.Header mode) {
      * deserializable subtypes, the columns are derived from the element type itself.</p>
      *
      * @param elementType The declared element type (may be a supertype with subtypes)
+     * @param registry    The serde registry used to enumerate deserializable subtypes
      * @return A header whose columns are the union of all subtype columns in declaration order
      * @since 3.3.0
      */
