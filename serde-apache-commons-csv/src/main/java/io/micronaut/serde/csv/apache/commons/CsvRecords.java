@@ -49,10 +49,20 @@ public final class CsvRecords {
         if (columns.isEmpty()) {
             map = record.toMap();
         } else {
-            int size = record.size();
-            map = new LinkedHashMap<>(columns.size());
-            for (int i = 0; i < columns.size(); i++) {
-                map.put(columns.get(i), i < size ? record.get(i) : null);
+            Map<String, String> byName = record.toMap();
+            if (!byName.isEmpty()) {
+                // Record has header names: bind by name so column order in the file does not matter.
+                map = new LinkedHashMap<>(columns.size());
+                for (String column : columns) {
+                    map.put(column, byName.get(column));
+                }
+            } else {
+                // No header in the file: bind positionally.
+                int size = record.size();
+                map = new LinkedHashMap<>(columns.size());
+                for (int i = 0; i < columns.size(); i++) {
+                    map.put(columns.get(i), i < size ? record.get(i) : null);
+                }
             }
         }
         if (map.isEmpty()) {
