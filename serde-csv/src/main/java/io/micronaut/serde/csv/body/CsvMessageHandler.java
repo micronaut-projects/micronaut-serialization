@@ -35,7 +35,6 @@ import io.micronaut.http.body.ResponseBodyWriter;
 import io.micronaut.http.codec.CodecException;
 import io.micronaut.serde.csv.CsvHeader;
 import io.micronaut.serde.csv.CsvObjectMapper;
-import io.micronaut.serde.csv.annotation.CsvFormat;
 import io.micronaut.serde.csv.introspection.CsvFormatConfig;
 import io.micronaut.serde.csv.introspection.CsvIntrospection;
 import jakarta.inject.Singleton;
@@ -51,7 +50,11 @@ import java.lang.annotation.Inherited;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * {@link MessageBodyHandler} that encodes and decodes CSV using the {@link CsvObjectMapper}.
@@ -252,27 +255,47 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
                        @Nullable Argument<T> type,
                        @Nullable MediaType mediaType,
                        T object) throws IOException {
+        if (type == null) {
+            throw new CodecException("Cannot write CSV without type information; "
+                + "ResponseBodyWriter/MessageBodyHandler always provide Argument<T>");
+        }
         Charset charset = charset(mediaType);
-        Class<?> rawType = type != null ? type.getType() : object.getClass();
+        Class<?> rawType = type.getType();
         // A bean POJO implementing Iterable is written as a single bean row, not as a list of elements.
         if (isBeanType(rawType)) {
-            csvObjectMapper.writeValue(outputStream, object, charset);
+            csvObjectMapper.writeValue(outputStream, type, object, charset);
             return;
         }
         if (Iterable.class.isAssignableFrom(rawType)) {
             Iterable<?> iterable = (Iterable<?>) object;
-            Argument<?> elementType = type != null ? type.getWrappedType() : null;
+            Argument<?> elementType = type.getWrappedType();
             Class<?> elementRawType = elementType != null ? elementType.getType() : null;
 
+            // Declared POJO element type: columns come from the declared type's @CsvFormat or
+            // property introspection. Never infer columns or element type from runtime elements.
             if (elementRawType != null && elementRawType != Object.class && !Map.class.isAssignableFrom(elementRawType)
                     && elementType != null && isBeanType(elementRawType)) {
-                // Declared POJO element type: require @CsvFormat(columns=...) on the element type,
-                // taken from the declared generic type argument. Never infer columns or element type
-                // from runtime elements — heterogeneous lists cannot be reliably serialized by peeking
-                // at the first element.
+                CsvFormatConfig format = CsvIntrospection.formatFor(elementRawType);
+                List<String> columns = !format.columns().isEmpty()
+                    ? format.columns()
+                    : format.propertyNames();
+                if (columns.isEmpty()) {
+                    throw new CodecException("Cannot write CSV list without column information on the element type "
+                        + elementRawType.getName() + ". Annotate with @CsvFormat(columns={...}).");
+                }
+                CsvHeader header = new CsvHeader(columns, format.header());
+                @SuppressWarnings("unchecked")
+                Argument<Object> arg = (Argument<Object>) elementType;
+                csvObjectMapper.writeValues(outputStream, charset, arg, iterable, header);
+                return;
+            }
+
+            // Map elements: require @CsvFormat(columns=...) on the element type.
+            // Never peek at the first element to derive column names.
+            if (elementRawType != null && Map.class.isAssignableFrom(elementRawType) && elementType != null) {
                 CsvFormatConfig format = CsvIntrospection.formatFor(elementRawType);
                 if (format.columns().isEmpty()) {
-                    throw new CodecException("Cannot write CSV list without @CsvFormat(columns=...) on the element type "
+                    throw new CodecException("Cannot write CSV list of maps without @CsvFormat(columns=...) on the element type "
                         + elementRawType.getName() + ". Please annotate the element type with @CsvFormat(columns={...}).");
                 }
                 CsvHeader header = new CsvHeader(format.columns(), format.header());
@@ -282,76 +305,11 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
                 return;
             }
 
-            // Map elements or untyped (Object) elements: derive columns from the first element.
-            // This is the only place we inspect the first runtime element — to read map keys or
-            // bean property names — never to infer a POJO element type for heterogeneous lists.
-            Iterator<?> it = iterable.iterator();
-            if (!it.hasNext()) {
-                throw new CodecException("Cannot write an empty CSV list without column information. "
-                    + "Annotate the element type with @CsvFormat(columns={...}).");
-            }
-            Object first = it.next();
-            List<String> columns;
-            CsvFormat.Header headerMode;
-            if (first instanceof Map<?, ?> map && !map.isEmpty()) {
-                columns = new ArrayList<>();
-                for (Object key : map.keySet()) {
-                    if (key != null) {
-                        columns.add(key.toString());
-                    }
-                }
-                headerMode = CsvFormat.Header.ABSENT;
-            } else if (isBeanType(first.getClass())) {
-                CsvFormatConfig format = CsvIntrospection.formatFor(first.getClass());
-                if (format.columns().isEmpty()) {
-                    throw new CodecException("Cannot write CSV list without column information. "
-                        + "Annotate the element type with @CsvFormat(columns={...}).");
-                }
-                columns = format.columns();
-                headerMode = format.header();
-            } else {
-                throw new CodecException("Cannot write CSV list without column information. "
-                    + "Annotate the element type with @CsvFormat(columns={...}) or provide maps with string keys.");
-            }
-            if (columns.isEmpty()) {
-                throw new CodecException("Cannot write CSV list without column information. "
-                    + "Annotate the element type with @CsvFormat(columns={...}) or provide maps with string keys.");
-            }
-            Iterable<?> replay = getReplay(columns, first, it);
-            CsvHeader header = new CsvHeader(columns, headerMode);
-            @SuppressWarnings("unchecked")
-            Argument<Object> arg = (Argument<Object>) (elementType != null ? elementType : Argument.of(Object.class));
-            csvObjectMapper.writeValues(outputStream, charset, arg, replay, header);
-        } else {
-            csvObjectMapper.writeValue(outputStream, object, charset);
-        }
-    }
-
-    private static Iterable<?> getReplay(List<String> columns, Object first, Iterator<?> it) {
-        if (columns.isEmpty()) {
             throw new CodecException("Cannot write CSV list without column information. "
-                + "Annotate the element type with @CsvFormat(columns={...}) or provide maps with string keys.");
+                + "Annotate the element type with @CsvFormat(columns={...}) or provide an explicit header.");
+        } else {
+            csvObjectMapper.writeValue(outputStream, type, object, charset);
         }
-        // Replay the iterable so the peeked first element is not lost (handles one-shot iterables).
-        final Object peeked = first;
-        final Iterator<?> remaining = it;
-        return () -> new Iterator<>() {
-            private boolean firstPending = true;
-
-            @Override
-            public boolean hasNext() {
-                return firstPending || remaining.hasNext();
-            }
-
-            @Override
-            public Object next() {
-                if (firstPending) {
-                    firstPending = false;
-                    return peeked;
-                }
-                return remaining.next();
-            }
-        };
     }
 
     @Override

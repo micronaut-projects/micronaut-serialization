@@ -120,15 +120,16 @@ abstract class AbstractCsvMessageHandlerSpec extends Specification {
         when:
         def codec = createCodec()
         def output = new ByteArrayOutputStream()
-        def type = Argument.of(ArrayList, String)
+        def type = Argument.of(ArrayList, Person)
         def data = [
-            [name: "Alice", age: "30"],
-            [name: "Bob", age: "25"],
+            new Person("Alice", 30),
+            new Person("Bob", 25),
         ]
         codec.writeTo(type, new MediaType("text/csv"), data, null, output)
         def result = output.toString(StandardCharsets.UTF_8)
 
         then:
+        // Person has no @CsvFormat(header=PRESENT), so no header row is emitted.
         result == "Alice,30\nBob,25\n"
     }
 
@@ -186,10 +187,12 @@ abstract class AbstractCsvMessageHandlerSpec extends Specification {
         when:
         def codec = createCodec()
         def output = new ByteArrayOutputStream()
-        codec.writeTo(null, new MediaType("text/csv"), [name: "Alice", age: "30"], null, output)
+        def type = Argument.of(Person)
+        codec.writeTo(type, new MediaType("text/csv"), new Person("Alice", 30), null, output)
         def result = output.toString(Charset.forName("UTF-8"))
 
         then:
+        // Person has no @CsvFormat(header=PRESENT), so no header row is emitted.
         result == "Alice,30\n"
     }
 
@@ -350,7 +353,9 @@ abstract class AbstractCsvMessageHandlerSpec extends Specification {
             new CsvPersonList("Alice", 30, "alice@example.com"),
             new CsvPersonList("Bob", 25, "bob@example.com")
         ]
-        def request = HttpRequest.POST("/csv/write-list", data)
+        def baos = new ByteArrayOutputStream()
+        csvObjectMapper.writeValues(baos, StandardCharsets.UTF_8, Argument.of(CsvPersonList), data)
+        def request = HttpRequest.POST("/csv/write-list", baos.toByteArray())
                 .contentType(MediaType.TEXT_CSV)
                 .accept(MediaType.TEXT_CSV)
         def exchange = client.toBlocking().exchange(request, String)
