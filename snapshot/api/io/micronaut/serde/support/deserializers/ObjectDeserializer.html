@@ -66,6 +66,7 @@ loadScripts(document, 'script');</script>
 <ol class="toc-list">
 <li><a href="#createSpecific(io.micronaut.serde.Deserializer.DecoderContext,io.micronaut.core.type.Argument)" tabindex="0">createSpecific(Deserializer.DecoderContext, Argument)</a></li>
 <li><a href="#getDeserializableBean(io.micronaut.core.type.Argument,java.util.Map,io.micronaut.serde.Deserializer.DecoderContext)" tabindex="0">getDeserializableBean(Argument, Map, Deserializer.DecoderContext)</a></li>
+<li><a href="#getOrCreateDeserializableBean(io.micronaut.core.type.Argument,java.util.Map,io.micronaut.serde.Deserializer.DecoderContext)" tabindex="0">getOrCreateDeserializableBean(Argument, Map, Deserializer.DecoderContext)</a></li>
 </ol>
 </li>
 </ol>
@@ -147,6 +148,11 @@ implements <a href="../../util/CustomizableDeserializer.html" title="interface i
  @Nullable <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Map.html" title="class or interface in java.util" class="external-link">Map</a>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>, io.micronaut.core.type.Argument&lt;?&gt;&gt;&nbsp;typeArguments,
  <a href="../../Deserializer.DecoderContext.html" title="interface in io.micronaut.serde">Deserializer.DecoderContext</a>&nbsp;decoderContext)</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>&lt;T&gt;&nbsp;io.micronaut.serde.support.deserializers.DeserBean<wbr>&lt;T&gt;</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getOrCreateDeserializableBean(io.micronaut.core.type.Argument,java.util.Map,io.micronaut.serde.Deserializer.DecoderContext)" class="member-name-link">getOrCreateDeserializableBean</a><wbr>(io.micronaut.core.type.Argument&lt;T&gt;&nbsp;type,
+ @Nullable <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Map.html" title="class or interface in java.util" class="external-link">Map</a>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>, io.micronaut.core.type.Argument&lt;?&gt;&gt;&nbsp;typeArguments,
+ <a href="../../Deserializer.DecoderContext.html" title="interface in io.micronaut.serde">Deserializer.DecoderContext</a>&nbsp;decoderContext)</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
 </div>
 </div>
 </div>
@@ -218,6 +224,22 @@ implements <a href="../../util/CustomizableDeserializer.html" title="interface i
  @Nullable <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Map.html" title="class or interface in java.util" class="external-link">Map</a>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>, io.micronaut.core.type.Argument&lt;?&gt;&gt;&nbsp;typeArguments,
  <a href="../../Deserializer.DecoderContext.html" title="interface in io.micronaut.serde">Deserializer.DecoderContext</a>&nbsp;decoderContext)</span>
                                                                      throws <span class="exceptions"><a href="../../exceptions/SerdeException.html" title="class in io.micronaut.serde.exceptions">SerdeException</a></span></div>
+<dl class="notes">
+<dt>Throws:</dt>
+<dd><code><a href="../../exceptions/SerdeException.html" title="class in io.micronaut.serde.exceptions">SerdeException</a></code></dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="getOrCreateDeserializableBean(io.micronaut.core.type.Argument,java.util.Map,io.micronaut.serde.Deserializer.DecoderContext)">
+<h3>getOrCreateDeserializableBean</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="type-parameters">&lt;T&gt;</span>
+<span class="return-type">io.micronaut.serde.support.deserializers.DeserBean&lt;T&gt;</span>&nbsp;<span class="element-name">getOrCreateDeserializableBean</span><wbr><span class="parameters">(io.micronaut.core.type.Argument&lt;T&gt;&nbsp;type,
+ @Nullable <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Map.html" title="class or interface in java.util" class="external-link">Map</a>&lt;<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>, io.micronaut.core.type.Argument&lt;?&gt;&gt;&nbsp;typeArguments,
+ <a href="../../Deserializer.DecoderContext.html" title="interface in io.micronaut.serde">Deserializer.DecoderContext</a>&nbsp;decoderContext)</span>
+                                                                             throws <span class="exceptions"><a href="../../exceptions/SerdeException.html" title="class in io.micronaut.serde.exceptions">SerdeException</a></span></div>
 <dl class="notes">
 <dt>Throws:</dt>
 <dd><code><a href="../../exceptions/SerdeException.html" title="class in io.micronaut.serde.exceptions">SerdeException</a></code></dd>

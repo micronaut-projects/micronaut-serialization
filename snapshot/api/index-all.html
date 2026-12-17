@@ -424,6 +424,8 @@ independent of value of the property.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/jackson/builder/TestBuildSubtype2.Builder.html#bar(java.lang.String)" class="member-name-link">bar(String)</a> - Method in class io.micronaut.serde.jackson.builder.<a href="io/micronaut/serde/jackson/builder/TestBuildSubtype2.Builder.html" title="class in io.micronaut.serde.jackson.builder">TestBuildSubtype2.Builder</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/serde/support/util/BeanInitializations.Bean.html#%3Cinit%3E()" class="member-name-link">Bean()</a> - Constructor for class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/BeanInitializations.Bean.html" title="class in io.micronaut.serde.support.util">BeanInitializations.Bean</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/support/util/BeanDefKey.html" class="type-name-link" title="class in io.micronaut.serde.support.util">BeanDefKey</a> - Class in <a href="io/micronaut/serde/support/util/package-summary.html">io.micronaut.serde.support.util</a></dt>
 <dd>
 <div class="block">Can be used as a key for type.</div>
@@ -436,12 +438,22 @@ independent of value of the property.</div>
 </dd>
 <dt><a href="io/micronaut/serde/processor/sourcegen/beans/BeanDeserializerSourceGen.html#%3Cinit%3E(io.micronaut.inject.visitor.VisitorContext.Language)" class="member-name-link">BeanDeserializerSourceGen(VisitorContext.Language)</a> - Constructor for class io.micronaut.serde.processor.sourcegen.beans.<a href="io/micronaut/serde/processor/sourcegen/beans/BeanDeserializerSourceGen.html" title="class in io.micronaut.serde.processor.sourcegen.beans">BeanDeserializerSourceGen</a></dt>
 <dd>&nbsp;</dd>
-<dt><a href="io/micronaut/serde/support/util/BeanInitializations.html" class="type-name-link" title="class in io.micronaut.serde.support.util">BeanInitializations&lt;B&gt;</a> - Class in <a href="io/micronaut/serde/support/util/package-summary.html">io.micronaut.serde.support.util</a></dt>
+<dt><a href="io/micronaut/serde/support/util/BeanInitializations.html" class="type-name-link" title="class in io.micronaut.serde.support.util">BeanInitializations</a> - Class in <a href="io/micronaut/serde/support/util/package-summary.html">io.micronaut.serde.support.util</a></dt>
 <dd>
-<div class="block">The beans of one kind being initialized by the current thread, innermost last.</div>
+<div class="block">Coordinates thread-private initialization waves for <code>DeserBean</code> and <code>SerBean</code> graphs.</div>
 </dd>
-<dt><a href="io/micronaut/serde/support/util/BeanInitializations.html#%3Cinit%3E()" class="member-name-link">BeanInitializations()</a> - Constructor for class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/BeanInitializations.html" title="class in io.micronaut.serde.support.util">BeanInitializations</a></dt>
-<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/serde/support/util/BeanInitializations.Bean.html" class="type-name-link" title="class in io.micronaut.serde.support.util">BeanInitializations.Bean</a> - Class in <a href="io/micronaut/serde/support/util/package-summary.html">io.micronaut.serde.support.util</a></dt>
+<dd>
+<div class="block">Base lifecycle state for beans initialized by <a href="io/micronaut/serde/support/util/BeanInitializations.html" title="class in io.micronaut.serde.support.util"><code>BeanInitializations</code></a>.</div>
+</dd>
+<dt><a href="io/micronaut/serde/support/util/BeanInitializations.Creator.html" class="type-name-link" title="interface in io.micronaut.serde.support.util">BeanInitializations.Creator&lt;B&gt;</a> - Interface in <a href="io/micronaut/serde/support/util/package-summary.html">io.micronaut.serde.support.util</a></dt>
+<dd>
+<div class="block">Creates a new bean instance during a wave cache miss.</div>
+</dd>
+<dt><a href="io/micronaut/serde/support/util/BeanInitializations.Initializer.html" class="type-name-link" title="interface in io.micronaut.serde.support.util">BeanInitializations.Initializer&lt;B&gt;</a> - Interface in <a href="io/micronaut/serde/support/util/package-summary.html">io.micronaut.serde.support.util</a></dt>
+<dd>
+<div class="block">Initializes a bean instance inside an active wave.</div>
+</dd>
 <dt><a href="io/micronaut/serde/processor/sourcegen/beans/BeanSerdeShape.BeanProperty.html#%3Cinit%3E(java.lang.String,io.micronaut.inject.ast.ClassElement,io.micronaut.inject.ast.ClassElement,boolean,boolean,io.micronaut.inject.ast.MethodElement,io.micronaut.inject.ast.MethodElement,io.micronaut.inject.ast.FieldElement,io.micronaut.inject.ast.FieldElement)" class="member-name-link">BeanProperty(String, ClassElement, ClassElement, boolean, boolean, MethodElement, MethodElement, FieldElement, FieldElement)</a> - Constructor for record class io.micronaut.serde.processor.sourcegen.beans.<a href="io/micronaut/serde/processor/sourcegen/beans/BeanSerdeShape.BeanProperty.html" title="class in io.micronaut.serde.processor.sourcegen.beans">BeanSerdeShape.BeanProperty</a></dt>
 <dd>
 <div class="block">Creates a property without contributed key metadata.</div>
@@ -1207,6 +1219,10 @@ ensuring no tabs are used for indentation.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/jsonb/MicronautJsonbReflectionProvider.html#create()" class="member-name-link">create()</a> - Method in class io.micronaut.serde.jsonb.<a href="io/micronaut/serde/jsonb/MicronautJsonbReflectionProvider.html" title="class in io.micronaut.serde.jsonb">MicronautJsonbReflectionProvider</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/serde/support/util/BeanInitializations.Creator.html#create()" class="member-name-link">create()</a> - Method in interface io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/BeanInitializations.Creator.html" title="interface in io.micronaut.serde.support.util">BeanInitializations.Creator</a></dt>
+<dd>
+<div class="block">Constructs the bean instance.</div>
+</dd>
 <dt><a href="io/micronaut/serde/support/util/JsonNodeEncoder.html#create()" class="member-name-link">create()</a> - Static method in class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/JsonNodeEncoder.html" title="class in io.micronaut.serde.support.util">JsonNodeEncoder</a></dt>
 <dd>
 <div class="block">Creates a new instance.</div>
@@ -3062,10 +3078,6 @@ serialized names of the constants of an enum.</div>
 <dd>
 <div class="block">Ensures reflection-only JSON-B features are not used by the generated provider.</div>
 </dd>
-<dt><a href="io/micronaut/serde/support/util/BeanInitializations.html#enter(B)" class="member-name-link">enter(B)</a> - Method in class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/BeanInitializations.html" title="class in io.micronaut.serde.support.util">BeanInitializations</a></dt>
-<dd>
-<div class="block">Records that the bean starts initializing.</div>
-</dd>
 <dt><a href="io/micronaut/serde/processor/sourcegen/SimpleSerdeShapeDecision.ShapeKind.html#ENUM" class="member-name-link">ENUM</a> - Enum constant in enum class io.micronaut.serde.processor.sourcegen.<a href="io/micronaut/serde/processor/sourcegen/SimpleSerdeShapeDecision.ShapeKind.html" title="enum class in io.micronaut.serde.processor.sourcegen">SimpleSerdeShapeDecision.ShapeKind</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/processor/sourcegen/enums/EnumSerdeShape.EnumConstant.html#%3Cinit%3E(java.lang.String,java.lang.String)" class="member-name-link">EnumConstant(String, String)</a> - Constructor for record class io.micronaut.serde.processor.sourcegen.enums.<a href="io/micronaut/serde/processor/sourcegen/enums/EnumSerdeShape.EnumConstant.html" title="class in io.micronaut.serde.processor.sourcegen.enums">EnumSerdeShape.EnumConstant</a></dt>
@@ -3385,10 +3397,6 @@ format string rather than as an argument of one.</div>
 </dd>
 <dt><a href="io/micronaut/serde/config/annotation/SerdeConfig.SerSubtyped.DiscriminatorType.html#EXISTING_PROPERTY" class="member-name-link">EXISTING_PROPERTY</a> - Enum constant in enum class io.micronaut.serde.config.annotation.<a href="io/micronaut/serde/config/annotation/SerdeConfig.SerSubtyped.DiscriminatorType.html" title="enum class in io.micronaut.serde.config.annotation">SerdeConfig.SerSubtyped.DiscriminatorType</a></dt>
 <dd>&nbsp;</dd>
-<dt><a href="io/micronaut/serde/support/util/BeanInitializations.html#exit()" class="member-name-link">exit()</a> - Method in class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/BeanInitializations.html" title="class in io.micronaut.serde.support.util">BeanInitializations</a></dt>
-<dd>
-<div class="block">Records that the innermost bean completed its initialization.</div>
-</dd>
 <dt><a href="io/micronaut/serde/protobuf/ProtoProperty.html#explicitPresence()" class="member-name-link">explicitPresence()</a> - Method in record class io.micronaut.serde.protobuf.<a href="io/micronaut/serde/protobuf/ProtoProperty.html" title="class in io.micronaut.serde.protobuf">ProtoProperty</a></dt>
 <dd>
 <div class="block">Returns the value of the <a href="./io/micronaut/serde/protobuf/ProtoProperty.html#param-explicitPresence"><code>explicitPresence</code></a> record component.</div>
@@ -3479,6 +3487,11 @@ format string rather than as an argument of one.</div>
 <dt><a href="io/micronaut/serde/config/annotation/SerdeConfig.html#FILTER" class="member-name-link">FILTER</a> - Static variable in annotation interface io.micronaut.serde.config.annotation.<a href="io/micronaut/serde/config/annotation/SerdeConfig.html" title="annotation interface in io.micronaut.serde.config.annotation">SerdeConfig</a></dt>
 <dd>
 <div class="block">Property filter name.</div>
+</dd>
+<dt><a href="io/micronaut/serde/support/util/BeanInitializations.html#find(java.util.concurrent.ConcurrentMap,K,io.micronaut.serde.support.util.BeanInitializations.Creator,io.micronaut.serde.support.util.BeanInitializations.Initializer)" class="member-name-link">find(ConcurrentMap, K, BeanInitializations.Creator, BeanInitializations.Initializer)</a> - Static method in class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/BeanInitializations.html" title="class in io.micronaut.serde.support.util">BeanInitializations</a></dt>
+<dd>
+<div class="block">Finds a published bean or creates one inside the current thread's initialization wave,
+initializing it when <code>init</code> is non-null.</div>
 </dd>
 <dt><a href="io/micronaut/serde/toon/util/ToonEscapes.html#findClosingQuote(java.lang.String,int)" class="member-name-link">findClosingQuote(String, int)</a> - Static method in class io.micronaut.serde.toon.util.<a href="io/micronaut/serde/toon/util/ToonEscapes.html" title="class in io.micronaut.serde.toon.util">ToonEscapes</a></dt>
 <dd>
@@ -4460,6 +4473,8 @@ decoding.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/xml/tck/ObjectOnlyBean.html#getObject()" class="member-name-link">getObject()</a> - Method in class io.micronaut.serde.xml.tck.<a href="io/micronaut/serde/xml/tck/ObjectOnlyBean.html" title="class in io.micronaut.serde.xml.tck">ObjectOnlyBean</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/serde/support/deserializers/ObjectDeserializer.html#getOrCreateDeserializableBean(io.micronaut.core.type.Argument,java.util.Map,io.micronaut.serde.Deserializer.DecoderContext)" class="member-name-link">getOrCreateDeserializableBean(Argument, Map, Deserializer.DecoderContext)</a> - Method in class io.micronaut.serde.support.deserializers.<a href="io/micronaut/serde/support/deserializers/ObjectDeserializer.html" title="class in io.micronaut.serde.support.deserializers">ObjectDeserializer</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/processor/SerdeAnnotationVisitor.html#getOrder()" class="member-name-link">getOrder()</a> - Method in class io.micronaut.serde.processor.<a href="io/micronaut/serde/processor/SerdeAnnotationVisitor.html" title="class in io.micronaut.serde.processor">SerdeAnnotationVisitor</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/processor/sourcegen/SerdeSourceGenVisitor.html#getOrder()" class="member-name-link">getOrder()</a> - Method in class io.micronaut.serde.processor.sourcegen.<a href="io/micronaut/serde/processor/sourcegen/SerdeSourceGenVisitor.html" title="class in io.micronaut.serde.processor.sourcegen">SerdeSourceGenVisitor</a></dt>
@@ -5319,8 +5334,15 @@ per-property inclusion check entirely.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/tck/tests/InetAddressTest.html#%3Cinit%3E()" class="member-name-link">InetAddressTest()</a> - Constructor for class io.micronaut.serde.tck.tests.<a href="io/micronaut/serde/tck/tests/InetAddressTest.html" title="class in io.micronaut.serde.tck.tests">InetAddressTest</a></dt>
 <dd>&nbsp;</dd>
-<dt><a href="io/micronaut/serde/support/util/BeanInitializations.html#initializingWithin(B)" class="member-name-link">initializingWithin(B)</a> - Method in class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/BeanInitializations.html" title="class in io.micronaut.serde.support.util">BeanInitializations</a></dt>
-<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/serde/support/util/BeanInitializations.Initializer.html#initialize(B)" class="member-name-link">initialize(B)</a> - Method in interface io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/BeanInitializations.Initializer.html" title="interface in io.micronaut.serde.support.util">BeanInitializations.Initializer</a></dt>
+<dd>
+<div class="block">Initializes the supplied bean.</div>
+</dd>
+<dt><a href="io/micronaut/serde/support/util/BeanInitializations.html#initialize(B,io.micronaut.serde.support.util.BeanInitializations.Initializer)" class="member-name-link">initialize(B, BeanInitializations.Initializer)</a> - Static method in class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/BeanInitializations.html" title="class in io.micronaut.serde.support.util">BeanInitializations</a></dt>
+<dd>
+<div class="block">Initializes a bean already created within the current wave (such as a subtype or unwrapped child)
+or a standalone bean initialized outside a registry map.</div>
+</dd>
 <dt><a href="io/micronaut/serde/toon/tck/ObjectBean.html#inner()" class="member-name-link">inner()</a> - Method in record class io.micronaut.serde.toon.tck.<a href="io/micronaut/serde/toon/tck/ObjectBean.html" title="class in io.micronaut.serde.toon.tck">ObjectBean</a></dt>
 <dd>
 <div class="block">Returns the value of the <a href="./io/micronaut/serde/toon/tck/ObjectBean.html#param-inner"><code>inner</code></a> record component.</div>
@@ -5711,6 +5733,10 @@ about the property that was incorrect.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/xml/tck/Users3.User.html#isActive" class="member-name-link">isActive</a> - Variable in class io.micronaut.serde.xml.tck.<a href="io/micronaut/serde/xml/tck/Users3.User.html" title="class in io.micronaut.serde.xml.tck">Users3.User</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/serde/support/util/BeanInitializations.html#isActive()" class="member-name-link">isActive()</a> - Static method in class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/BeanInitializations.html" title="class in io.micronaut.serde.support.util">BeanInitializations</a></dt>
+<dd>
+<div class="block">Returns whether the current thread is inside an active bean-initialization wave.</div>
+</dd>
 <dt><a href="io/micronaut/serde/config/CoercionPolicy.html#isAllowed(io.micronaut.serde.config.CoercionPolicy.Coercion)" class="member-name-link">isAllowed(CoercionPolicy.Coercion)</a> - Method in class io.micronaut.serde.config.<a href="io/micronaut/serde/config/CoercionPolicy.html" title="class in io.micronaut.serde.config">CoercionPolicy</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/yaml/SerdeYamlConfiguration.html#isAllowLongKeys()" class="member-name-link">isAllowLongKeys()</a> - Method in class io.micronaut.serde.yaml.<a href="io/micronaut/serde/yaml/SerdeYamlConfiguration.html" title="class in io.micronaut.serde.yaml">SerdeYamlConfiguration</a></dt>
@@ -5793,6 +5819,10 @@ property of the same type, and every bean property is such a parameter.</div>
 <dd>
 <div class="block">Whether the property type is the owning type itself, so the generated serde can reuse itself.</div>
 </dd>
+<dt><a href="io/micronaut/serde/support/util/BeanInitializations.Bean.html#isDocumentBound()" class="member-name-link">isDocumentBound()</a> - Method in class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/BeanInitializations.Bean.html" title="class in io.micronaut.serde.support.util">BeanInitializations.Bean</a></dt>
+<dd>
+<div class="block">Returns whether initializing this bean or one of its dependencies bound it to a document context.</div>
+</dd>
 <dt><a href="io/micronaut/serde/util/DocumentContextTracker.html#isDocumentBound(java.lang.Object)" class="member-name-link">isDocumentBound(Object)</a> - Static method in interface io.micronaut.serde.util.<a href="io/micronaut/serde/util/DocumentContextTracker.html" title="interface in io.micronaut.serde.util">DocumentContextTracker</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/support/util/DocumentIdUtil.html#isDocumentId(io.micronaut.core.annotation.AnnotationMetadata)" class="member-name-link">isDocumentId(AnnotationMetadata)</a> - Static method in class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/DocumentIdUtil.html" title="class in io.micronaut.serde.support.util">DocumentIdUtil</a></dt>
@@ -5866,6 +5896,10 @@ type itself, which the generated serdes handle by reusing themselves.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/jsonb/MicronautJsonbProvider.JsonbSerdeConfiguration.html#isInetAddressAsNumeric()" class="member-name-link">isInetAddressAsNumeric()</a> - Method in record class io.micronaut.serde.jsonb.<a href="io/micronaut/serde/jsonb/MicronautJsonbProvider.JsonbSerdeConfiguration.html" title="class in io.micronaut.serde.jsonb">MicronautJsonbProvider.JsonbSerdeConfiguration</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/serde/support/util/BeanInitializations.Bean.html#isInitialized()" class="member-name-link">isInitialized()</a> - Method in class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/BeanInitializations.Bean.html" title="class in io.micronaut.serde.support.util">BeanInitializations.Bean</a></dt>
+<dd>
+<div class="block">Returns whether this bean's initialization wave has completed publication.</div>
+</dd>
 <dt><a href="io/micronaut/serde/support/reference/PendingDocumentIdReference.html#isInstance(java.lang.Object)" class="member-name-link">isInstance(Object)</a> - Method in class io.micronaut.serde.support.reference.<a href="io/micronaut/serde/support/reference/PendingDocumentIdReference.html" title="class in io.micronaut.serde.support.reference">PendingDocumentIdReference</a></dt>
 <dd>
 <div class="block">Checks whether a bean is compatible with the expected bean type.</div>
@@ -7788,6 +7822,15 @@ when read, a scalar value is an identifier reference that may precede the refere
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/support/util/BufferingJsonNodeProcessor.html#onNext(T)" class="member-name-link">onNext(byte[])</a> - Method in class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/BufferingJsonNodeProcessor.html" title="class in io.micronaut.serde.support.util">BufferingJsonNodeProcessor</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/serde/support/util/BeanInitializations.Bean.html#onPublish()" class="member-name-link">onPublish()</a> - Method in class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/BeanInitializations.Bean.html" title="class in io.micronaut.serde.support.util">BeanInitializations.Bean</a></dt>
+<dd>
+<div class="block">Runs once the enclosing initialization wave completes and has propagated document binding,
+immediately before the bean is marked initialized and published.</div>
+</dd>
+<dt><a href="io/micronaut/serde/support/util/BeanInitializations.Bean.html#onRollback()" class="member-name-link">onRollback()</a> - Method in class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/BeanInitializations.Bean.html" title="class in io.micronaut.serde.support.util">BeanInitializations.Bean</a></dt>
+<dd>
+<div class="block">Resets initialization-time state if the enclosing initialization scope rolls back after a failure.</div>
+</dd>
 <dt><a href="io/micronaut/serde/support/util/BufferingJsonNodeProcessor.html#onSubscribe(org.reactivestreams.Subscription)" class="member-name-link">onSubscribe(Subscription)</a> - Method in class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/BufferingJsonNodeProcessor.html" title="class in io.micronaut.serde.support.util">BufferingJsonNodeProcessor</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/protobuf/ProtoProperty.html#opaqueWireType()" class="member-name-link">opaqueWireType()</a> - Method in record class io.micronaut.serde.protobuf.<a href="io/micronaut/serde/protobuf/ProtoProperty.html" title="class in io.micronaut.serde.protobuf">ProtoProperty</a></dt>
@@ -9413,6 +9456,10 @@ when the strategy cannot be resolved at compile time.</div>
 <dd>
 <div class="block">Sets the delimiter used to separate inline array values, tabular row
 cells, and keyed entry-row cells.</div>
+</dd>
+<dt><a href="io/micronaut/serde/support/util/BeanInitializations.Bean.html#setDocumentBound(boolean)" class="member-name-link">setDocumentBound(boolean)</a> - Method in class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/BeanInitializations.Bean.html" title="class in io.micronaut.serde.support.util">BeanInitializations.Bean</a></dt>
+<dd>
+<div class="block">Updates whether this bean is bound to a document context.</div>
 </dd>
 <dt><a href="io/micronaut/serde/yaml/SerdeYamlConfiguration.ReadFeatures.html#setEmptyStringAsNull(boolean)" class="member-name-link">setEmptyStringAsNull(boolean)</a> - Method in class io.micronaut.serde.yaml.<a href="io/micronaut/serde/yaml/SerdeYamlConfiguration.ReadFeatures.html" title="class in io.micronaut.serde.yaml">SerdeYamlConfiguration.ReadFeatures</a></dt>
 <dd>

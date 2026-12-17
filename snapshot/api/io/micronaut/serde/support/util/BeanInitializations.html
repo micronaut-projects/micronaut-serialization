@@ -54,18 +54,13 @@ loadScripts(document, 'script');</script>
 <div class="toc-header">Contents&nbsp;<input type="text" class="filter-input" disabled placeholder="Filter contents (type .)" aria-label="Filter table of contents" autocomplete="off" spellcheck="false"><input type="reset" class="reset-filter" disabled tabindex="-1" value="Reset"></div>
 <ol class="toc-list" tabindex="-1">
 <li><a href="#" tabindex="0">Description</a></li>
-<li><a href="#constructor-summary" tabindex="0">Constructor Summary</a></li>
+<li><a href="#nested-class-summary" tabindex="0">Nested Class Summary</a></li>
 <li><a href="#method-summary" tabindex="0">Method Summary</a></li>
-<li><a href="#constructor-detail" tabindex="0">Constructor Details</a>
-<ol class="toc-list">
-<li><a href="#%3Cinit%3E()" tabindex="0">BeanInitializations()</a></li>
-</ol>
-</li>
 <li><a href="#method-detail" tabindex="0">Method Details</a>
 <ol class="toc-list">
-<li><a href="#enter(B)" tabindex="0">enter(B)</a></li>
-<li><a href="#exit()" tabindex="0">exit()</a></li>
-<li><a href="#initializingWithin(B)" tabindex="0">initializingWithin(B)</a></li>
+<li><a href="#isActive()" tabindex="0">isActive()</a></li>
+<li><a href="#find(java.util.concurrent.ConcurrentMap,K,io.micronaut.serde.support.util.BeanInitializations.Creator,io.micronaut.serde.support.util.BeanInitializations.Initializer)" tabindex="0">find(ConcurrentMap, K, BeanInitializations.Creator, BeanInitializations.Initializer)</a></li>
+<li><a href="#initialize(B,io.micronaut.serde.support.util.BeanInitializations.Initializer)" tabindex="0">initialize(B, BeanInitializations.Initializer)</a></li>
 </ol>
 </li>
 </ol>
@@ -73,24 +68,24 @@ loadScripts(document, 'script');</script>
 <main role="main">
 <!-- ======== START OF CLASS DATA ======== -->
 <div class="header">
-<h1 title="Class BeanInitializations" class="title">Class BeanInitializations&lt;B&gt;</h1>
+<h1 title="Class BeanInitializations" class="title">Class BeanInitializations</h1>
 </div>
 <div class="inheritance" title="Inheritance Tree"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html" title="class or interface in java.lang" class="external-link">java.lang.Object</a>
-<div class="inheritance">io.micronaut.serde.support.util.BeanInitializations&lt;B&gt;</div>
+<div class="inheritance">io.micronaut.serde.support.util.BeanInitializations</div>
 </div>
 <section class="class-description" id="class-description">
-<dl class="notes">
-<dt>Type Parameters:</dt>
-<dd><span id="type-param-B"><code>B</code> - The bean type</span></dd>
-</dl>
 <hr>
 <div class="horizontal-scroll">
 <div class="type-signature"><span class="annotations">@Internal
-</span><span class="modifiers">public final class </span><span class="element-name type-name-label">BeanInitializations&lt;B&gt;</span>
+</span><span class="modifiers">public final class </span><span class="element-name type-name-label">BeanInitializations</span>
 <span class="extends-implements">extends <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html" title="class or interface in java.lang" class="external-link">Object</a></span></div>
-<div class="block">The beans of one kind being initialized by the current thread, innermost last. A bean that refers back to a bean
-still being initialized, through a cycle of properties, holds the serdes of that bean, so it is bound to the
-document whenever that bean turns out to be, which is only known once that bean completes.</div>
+<div class="block">Coordinates thread-private initialization waves for <code>DeserBean</code> and <code>SerBean</code> graphs.
+<p>
+On a cache miss, a thread constructs and initializes the reachable bean graph inside a thread-local
+wave without exposing unfinished beans to other threads and without holding locks across nested
+serde lookups. Once the outermost initialization scope finishes, document-binding flags propagate
+across all recorded usage edges, each bean completes publication cleanup, and initialized entries
+are published into their registry maps with <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/ConcurrentMap.html#putIfAbsent(K,V)" title="class or interface in java.util.concurrent" class="external-link"><code>ConcurrentMap.putIfAbsent(Object, Object)</code></a>.</div>
 <dl class="notes">
 <dt>Since:</dt>
 <dd>3.3.0</dd>
@@ -99,16 +94,30 @@ document whenever that bean turns out to be, which is only known once that bean 
 </section>
 <section class="summary">
 <ul class="summary-list">
-<!-- ======== CONSTRUCTOR SUMMARY ======== -->
+<!-- ======== NESTED CLASS SUMMARY ======== -->
 <li>
-<section class="constructor-summary" id="constructor-summary">
-<h2>Constructor Summary</h2>
-<div class="caption"><span>Constructors</span></div>
-<div class="summary-table two-column-summary">
-<div class="table-header col-first">Constructor</div>
+<section class="nested-class-summary" id="nested-class-summary">
+<h2>Nested Class Summary</h2>
+<div class="caption"><span>Nested Classes</span></div>
+<div class="summary-table three-column-summary">
+<div class="table-header col-first">Modifier and Type</div>
+<div class="table-header col-second">Class</div>
 <div class="table-header col-last">Description</div>
-<div class="col-constructor-name even-row-color"><code><a href="#%3Cinit%3E()" class="member-name-link">BeanInitializations</a>()</code></div>
-<div class="col-last even-row-color">&nbsp;</div>
+<div class="col-first even-row-color"><code>static class&nbsp;</code></div>
+<div class="col-second even-row-color"><code><a href="BeanInitializations.Bean.html" class="type-name-link" title="class in io.micronaut.serde.support.util">BeanInitializations.Bean</a></code></div>
+<div class="col-last even-row-color">
+<div class="block">Base lifecycle state for beans initialized by <a href="BeanInitializations.html" title="class in io.micronaut.serde.support.util"><code>BeanInitializations</code></a>.</div>
+</div>
+<div class="col-first odd-row-color"><code>static interface&nbsp;</code></div>
+<div class="col-second odd-row-color"><code><a href="BeanInitializations.Creator.html" class="type-name-link" title="interface in io.micronaut.serde.support.util">BeanInitializations.Creator</a>&lt;<a href="BeanInitializations.Creator.html#type-param-B" title="type parameter in BeanInitializations.Creator">B</a> extends <a href="BeanInitializations.Bean.html" title="class in io.micronaut.serde.support.util">BeanInitializations.Bean</a>&gt;</code></div>
+<div class="col-last odd-row-color">
+<div class="block">Creates a new bean instance during a wave cache miss.</div>
+</div>
+<div class="col-first even-row-color"><code>static interface&nbsp;</code></div>
+<div class="col-second even-row-color"><code><a href="BeanInitializations.Initializer.html" class="type-name-link" title="interface in io.micronaut.serde.support.util">BeanInitializations.Initializer</a>&lt;<a href="BeanInitializations.Initializer.html#type-param-B" title="type parameter in BeanInitializations.Initializer">B</a> extends <a href="BeanInitializations.Bean.html" title="class in io.micronaut.serde.support.util">BeanInitializations.Bean</a>&gt;</code></div>
+<div class="col-last even-row-color">
+<div class="block">Initializes a bean instance inside an active wave.</div>
+</div>
 </div>
 </section>
 </li>
@@ -117,25 +126,33 @@ document whenever that bean turns out to be, which is only known once that bean 
 <section class="method-summary" id="method-summary">
 <h2>Method Summary</h2>
 <div id="method-summary-table">
-<div class="table-tabs" role="tablist" aria-orientation="horizontal"><button id="method-summary-table-tab0" role="tab" aria-selected="true" aria-controls="method-summary-table.tabpanel" tabindex="0" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table', 3)" class="active-table-tab">All Methods</button><button id="method-summary-table-tab2" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab2', 3)" class="table-tab">Instance Methods</button><button id="method-summary-table-tab4" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab4', 3)" class="table-tab">Concrete Methods</button></div>
+<div class="table-tabs" role="tablist" aria-orientation="horizontal"><button id="method-summary-table-tab0" role="tab" aria-selected="true" aria-controls="method-summary-table.tabpanel" tabindex="0" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table', 3)" class="active-table-tab">All Methods</button><button id="method-summary-table-tab1" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab1', 3)" class="table-tab">Static Methods</button><button id="method-summary-table-tab4" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab4', 3)" class="table-tab">Concrete Methods</button></div>
 <div id="method-summary-table.tabpanel" role="tabpanel" aria-labelledby="method-summary-table-tab0">
 <div class="summary-table three-column-summary">
 <div class="table-header col-first">Modifier and Type</div>
 <div class="table-header col-second">Method</div>
 <div class="table-header col-last">Description</div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>void</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#enter(B)" class="member-name-link">enter</a><wbr>(<a href="#type-param-B" title="type parameter in BeanInitializations">B</a>&nbsp;bean)</code></div>
-<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
-<div class="block">Records that the bean starts initializing.</div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code>static &lt;K, B extends <a href="BeanInitializations.Bean.html" title="class in io.micronaut.serde.support.util">BeanInitializations.Bean</a>&gt;<br>B</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code><a href="#find(java.util.concurrent.ConcurrentMap,K,io.micronaut.serde.support.util.BeanInitializations.Creator,io.micronaut.serde.support.util.BeanInitializations.Initializer)" class="member-name-link">find</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/ConcurrentMap.html" title="class or interface in java.util.concurrent" class="external-link">ConcurrentMap</a>&lt;K,<wbr>B&gt;&nbsp;published,
+ K&nbsp;key,
+ <a href="BeanInitializations.Creator.html" title="interface in io.micronaut.serde.support.util">BeanInitializations.Creator</a>&lt;B&gt;&nbsp;creator,
+ @Nullable <a href="BeanInitializations.Initializer.html" title="interface in io.micronaut.serde.support.util">BeanInitializations.Initializer</a>&lt;B&gt;&nbsp;init)</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4">
+<div class="block">Finds a published bean or creates one inside the current thread's initialization wave,
+initializing it when <code>init</code> is non-null.</div>
 </div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>void</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#exit()" class="member-name-link">exit</a>()</code></div>
-<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
-<div class="block">Records that the innermost bean completed its initialization.</div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code>static &lt;B extends <a href="BeanInitializations.Bean.html" title="class in io.micronaut.serde.support.util">BeanInitializations.Bean</a>&gt;<br>void</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code><a href="#initialize(B,io.micronaut.serde.support.util.BeanInitializations.Initializer)" class="member-name-link">initialize</a><wbr>(B&nbsp;bean,
+ <a href="BeanInitializations.Initializer.html" title="interface in io.micronaut.serde.support.util">BeanInitializations.Initializer</a>&lt;B&gt;&nbsp;init)</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4">
+<div class="block">Initializes a bean already created within the current wave (such as a subtype or unwrapped child)
+or a standalone bean initialized outside a registry map.</div>
 </div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/List.html" title="class or interface in java.util" class="external-link">List</a><wbr>&lt;<a href="#type-param-B" title="type parameter in BeanInitializations">B</a>&gt;</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#initializingWithin(B)" class="member-name-link">initializingWithin</a><wbr>(<a href="#type-param-B" title="type parameter in BeanInitializations">B</a>&nbsp;bean)</code></div>
-<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code>static boolean</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code><a href="#isActive()" class="member-name-link">isActive</a>()</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4">
+<div class="block">Returns whether the current thread is inside an active bean-initialization wave.</div>
+</div>
 </div>
 </div>
 </div>
@@ -148,60 +165,71 @@ document whenever that bean turns out to be, which is only known once that bean 
 </section>
 <section class="details">
 <ul class="details-list">
-<!-- ========= CONSTRUCTOR DETAIL ======== -->
-<li>
-<section class="constructor-details" id="constructor-detail">
-<h2>Constructor Details</h2>
-<ul class="member-list">
-<li>
-<section class="detail" id="&lt;init&gt;()">
-<h3>BeanInitializations</h3>
-<div class="horizontal-scroll">
-<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="element-name">BeanInitializations</span>()</div>
-</div>
-</section>
-</li>
-</ul>
-</section>
-</li>
 <!-- ============ METHOD DETAIL ========== -->
 <li>
 <section class="method-details" id="method-detail">
 <h2>Method Details</h2>
 <ul class="member-list">
 <li>
-<section class="detail" id="enter(B)">
-<h3 id="enter(java.lang.Object)">enter</h3>
+<section class="detail" id="isActive()">
+<h3>isActive</h3>
 <div class="horizontal-scroll">
-<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type">void</span>&nbsp;<span class="element-name">enter</span><wbr><span class="parameters">(<a href="#type-param-B" title="type parameter in BeanInitializations">B</a>&nbsp;bean)</span></div>
-<div class="block">Records that the bean starts initializing.</div>
+<div class="member-signature"><span class="modifiers">public static</span>&nbsp;<span class="return-type">boolean</span>&nbsp;<span class="element-name">isActive</span>()</div>
+<div class="block">Returns whether the current thread is inside an active bean-initialization wave.</div>
 <dl class="notes">
-<dt>Parameters:</dt>
-<dd><code>bean</code> - The bean</dd>
+<dt>Returns:</dt>
+<dd><code>true</code> while the current thread is initializing a bean graph</dd>
 </dl>
 </div>
 </section>
 </li>
 <li>
-<section class="detail" id="exit()">
-<h3>exit</h3>
+<section class="detail" id="find(java.util.concurrent.ConcurrentMap,K,io.micronaut.serde.support.util.BeanInitializations.Creator,io.micronaut.serde.support.util.BeanInitializations.Initializer)">
+<h3 id="find(java.util.concurrent.ConcurrentMap,java.lang.Object,io.micronaut.serde.support.util.BeanInitializations.Creator,io.micronaut.serde.support.util.BeanInitializations.Initializer)">find</h3>
 <div class="horizontal-scroll">
-<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type">void</span>&nbsp;<span class="element-name">exit</span>()</div>
-<div class="block">Records that the innermost bean completed its initialization. The beans are initialized once, so the thread
-keeps nothing once the outermost one completes.</div>
+<div class="member-signature"><span class="modifiers">public static</span>&nbsp;<span class="type-parameters">&lt;K, B extends <a href="BeanInitializations.Bean.html" title="class in io.micronaut.serde.support.util">BeanInitializations.Bean</a>&gt;</span>
+<span class="return-type">B</span>&nbsp;<span class="element-name">find</span><wbr><span class="parameters">(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/ConcurrentMap.html" title="class or interface in java.util.concurrent" class="external-link">ConcurrentMap</a>&lt;K,<wbr>B&gt;&nbsp;published,
+ K&nbsp;key,
+ <a href="BeanInitializations.Creator.html" title="interface in io.micronaut.serde.support.util">BeanInitializations.Creator</a>&lt;B&gt;&nbsp;creator,
+ @Nullable <a href="BeanInitializations.Initializer.html" title="interface in io.micronaut.serde.support.util">BeanInitializations.Initializer</a>&lt;B&gt;&nbsp;init)</span>
+throws <span class="exceptions"><a href="../../exceptions/SerdeException.html" title="class in io.micronaut.serde.exceptions">SerdeException</a></span></div>
+<div class="block">Finds a published bean or creates one inside the current thread's initialization wave,
+initializing it when <code>init</code> is non-null.</div>
+<dl class="notes">
+<dt>Type Parameters:</dt>
+<dd><span id="find(java.util.concurrent.ConcurrentMap,K,io.micronaut.serde.support.util.BeanInitializations.Creator,io.micronaut.serde.support.util.BeanInitializations.Initializer)-type-param-K"><code>K</code> - The key type</span></dd>
+<dd><span id="find(java.util.concurrent.ConcurrentMap,K,io.micronaut.serde.support.util.BeanInitializations.Creator,io.micronaut.serde.support.util.BeanInitializations.Initializer)-type-param-B"><code>B</code> - The bean type</span></dd>
+<dt>Parameters:</dt>
+<dd><code>published</code> - The published registry map</dd>
+<dd><code>key</code> - The cache key</dd>
+<dd><code>creator</code> - The bean constructor</dd>
+<dd><code>init</code> - The bean initializer, or <code>null</code> to construct without initializing yet</dd>
+<dt>Returns:</dt>
+<dd>The published bean on a cache hit or outermost publication, or the wave-local bean while nested</dd>
+<dt>Throws:</dt>
+<dd><code><a href="../../exceptions/SerdeException.html" title="class in io.micronaut.serde.exceptions">SerdeException</a></code> - If bean construction or initialization fails</dd>
+</dl>
 </div>
 </section>
 </li>
 <li>
-<section class="detail" id="initializingWithin(B)">
-<h3 id="initializingWithin(java.lang.Object)">initializingWithin</h3>
+<section class="detail" id="initialize(B,io.micronaut.serde.support.util.BeanInitializations.Initializer)">
+<h3 id="initialize(io.micronaut.serde.support.util.BeanInitializations.Bean,io.micronaut.serde.support.util.BeanInitializations.Initializer)">initialize</h3>
 <div class="horizontal-scroll">
-<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/List.html" title="class or interface in java.util" class="external-link">List</a>&lt;<a href="#type-param-B" title="type parameter in BeanInitializations">B</a>&gt;</span>&nbsp;<span class="element-name">initializingWithin</span><wbr><span class="parameters">(<a href="#type-param-B" title="type parameter in BeanInitializations">B</a>&nbsp;bean)</span></div>
+<div class="member-signature"><span class="modifiers">public static</span>&nbsp;<span class="type-parameters">&lt;B extends <a href="BeanInitializations.Bean.html" title="class in io.micronaut.serde.support.util">BeanInitializations.Bean</a>&gt;</span>
+<span class="return-type">void</span>&nbsp;<span class="element-name">initialize</span><wbr><span class="parameters">(B&nbsp;bean,
+ <a href="BeanInitializations.Initializer.html" title="interface in io.micronaut.serde.support.util">BeanInitializations.Initializer</a>&lt;B&gt;&nbsp;init)</span>
+         throws <span class="exceptions"><a href="../../exceptions/SerdeException.html" title="class in io.micronaut.serde.exceptions">SerdeException</a></span></div>
+<div class="block">Initializes a bean already created within the current wave (such as a subtype or unwrapped child)
+or a standalone bean initialized outside a registry map.</div>
 <dl class="notes">
+<dt>Type Parameters:</dt>
+<dd><span id="initialize(B,io.micronaut.serde.support.util.BeanInitializations.Initializer)-type-param-B"><code>B</code> - The bean type</span></dd>
 <dt>Parameters:</dt>
-<dd><code>bean</code> - A bean still being initialized, reached again through a cycle</dd>
-<dt>Returns:</dt>
-<dd>The beans that started initializing after it, which depend on its serdes</dd>
+<dd><code>bean</code> - The bean to initialize</dd>
+<dd><code>init</code> - The bean initializer</dd>
+<dt>Throws:</dt>
+<dd><code><a href="../../exceptions/SerdeException.html" title="class in io.micronaut.serde.exceptions">SerdeException</a></code> - If initialization fails</dd>
 </dl>
 </div>
 </section>
