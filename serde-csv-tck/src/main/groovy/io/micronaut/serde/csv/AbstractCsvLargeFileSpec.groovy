@@ -52,7 +52,7 @@ abstract class AbstractCsvLargeFileSpec extends Specification {
         when:
         def csv = loadResource()
         def input = new ByteArrayInputStream(csv.bytes)
-        def records = mapper.readValues(input, Argument.of(Map, String, String))
+        def records = mapper.readValues(input, CsvObjectMapper.DEFAULT_CHARSET, Argument.of(Map, String, String))
 
         then:
         records.count { true } == 500

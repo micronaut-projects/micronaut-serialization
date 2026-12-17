@@ -20,6 +20,8 @@ import io.micronaut.core.annotation.Internal;
 import io.micronaut.serde.SerdeRegistry;
 import io.micronaut.serde.config.SerdeConfiguration;
 import io.micronaut.serde.csv.CsvObjectMapper;
+import io.micronaut.serde.csv.decoder.CsvStreamDecoder;
+import io.micronaut.serde.csv.encoder.CsvEncoder;
 import io.micronaut.serde.csv.introspection.CsvFormatConfig;
 import jakarta.inject.Singleton;
 import org.apache.commons.csv.CSVParser;
@@ -58,22 +60,22 @@ public class ApacheCommonsCsvObjectMapper extends CsvObjectMapper {
     }
 
     @Override
-    protected io.micronaut.serde.Encoder newEncoder(OutputStream outputStream, Charset charset) {
+    protected CsvEncoder newEncoder(OutputStream outputStream, Charset charset) {
         return new CommonsCsvEncoder(outputStream, null, charset);
     }
 
     @Override
-    protected io.micronaut.serde.Encoder newEncoder(Writer writer) {
+    protected CsvEncoder newEncoder(Writer writer) {
         return new CommonsCsvEncoder(writer);
     }
 
     @Override
-    protected io.micronaut.serde.Decoder newDecoder(InputStream inputStream, Charset charset) {
+    protected CsvStreamDecoder newDecoder(InputStream inputStream, Charset charset) {
         return new CommonsCsvDecoder(inputStream, charset, this::decodeCsvLine, streamLimits());
     }
 
     @Override
-    protected io.micronaut.serde.Decoder newDecoder(java.io.Reader reader) {
+    protected CsvStreamDecoder newDecoder(java.io.Reader reader) {
         return new CommonsCsvDecoder(reader, this::decodeCsvLine, streamLimits());
     }
 

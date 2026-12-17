@@ -15,6 +15,7 @@
  */
 package io.micronaut.serde.csv.apache.commons;
 
+import io.micronaut.core.type.Argument;
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
@@ -43,7 +44,7 @@ class CsvCharsetTest {
         Person person = new Person("Zoé", 42);
 
         // Write with a header row so it can be read back as a typed value
-        String csv = csvObjectMapper.writeToString(List.of(person), List.of("name", "age"));
+        String csv = csvObjectMapper.writeToString(Argument.of(Person.class), List.of(person), List.of("name", "age"));
         byte[] bytes = csv.getBytes(StandardCharsets.ISO_8859_1);
 
         // 'é' is a single byte 0xE9 in ISO-8859-1 (two bytes 0xC3 0xA9 in UTF-8)
@@ -61,7 +62,7 @@ class CsvCharsetTest {
         Person person = new Person("Zoé", 42);
 
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        csvObjectMapper.writeValues(out, List.of(person), StandardCharsets.ISO_8859_1);
+        csvObjectMapper.writeValues(out, StandardCharsets.ISO_8859_1, Argument.of(Person.class), List.of(person));
         byte[] bytes = out.toByteArray();
 
         assertTrue(new String(bytes, StandardCharsets.ISO_8859_1).contains("Zoé"));

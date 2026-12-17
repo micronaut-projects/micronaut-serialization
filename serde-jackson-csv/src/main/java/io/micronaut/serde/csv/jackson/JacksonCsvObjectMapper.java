@@ -20,6 +20,8 @@ import io.micronaut.core.annotation.Internal;
 import io.micronaut.serde.SerdeRegistry;
 import io.micronaut.serde.config.SerdeConfiguration;
 import io.micronaut.serde.csv.CsvObjectMapper;
+import io.micronaut.serde.csv.decoder.CsvStreamDecoder;
+import io.micronaut.serde.csv.encoder.CsvEncoder;
 import io.micronaut.serde.csv.introspection.CsvFormatConfig;
 import jakarta.inject.Singleton;
 import org.jspecify.annotations.Nullable;
@@ -32,7 +34,6 @@ import tools.jackson.dataformat.csv.CsvSchema;
 import tools.jackson.dataformat.csv.CsvWriteFeature;
 
 import java.io.ByteArrayOutputStream;
-import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.StringReader;
@@ -87,27 +88,27 @@ public class JacksonCsvObjectMapper extends CsvObjectMapper {
     }
 
     @Override
-    protected io.micronaut.serde.Encoder newEncoder(OutputStream outputStream, Charset charset) {
+    protected CsvEncoder newEncoder(OutputStream outputStream, Charset charset) {
         return new JacksonCsvEncoder(outputStream, charset);
     }
 
     @Override
-    protected io.micronaut.serde.Encoder newEncoder(Writer writer) {
+    protected CsvEncoder newEncoder(Writer writer) {
         return new JacksonCsvEncoder(writer);
     }
 
     @Override
-    protected io.micronaut.serde.Decoder newDecoder(InputStream inputStream, Charset charset) {
+    protected CsvStreamDecoder newDecoder(InputStream inputStream, Charset charset) {
         return new JacksonCsvDecoder(inputStream, charset, this::decodeCsvLine, streamLimits());
     }
 
     @Override
-    protected io.micronaut.serde.Decoder newDecoder(java.io.Reader reader) {
+    protected CsvStreamDecoder newDecoder(java.io.Reader reader) {
         return new JacksonCsvDecoder(reader, this::decodeCsvLine, streamLimits());
     }
 
     @Override
-    protected String encodeCsvLine(CsvFormatConfig format, List<@Nullable String> cells) throws IOException {
+    protected String encodeCsvLine(CsvFormatConfig format, List<@Nullable String> cells) {
         CsvSchema schema = lineSchema(format);
         CsvFactory factory = lineWriteFactory(format);
         ByteArrayOutputStream baos = LINE_BUFFER.get();

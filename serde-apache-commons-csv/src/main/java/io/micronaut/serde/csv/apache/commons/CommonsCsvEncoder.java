@@ -30,6 +30,7 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.nio.charset.Charset;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Apache Commons CSV based {@link CsvEncoder} implementation. Writes CSV records using a
@@ -144,11 +145,7 @@ public class CommonsCsvEncoder extends CsvEncoder {
                         .setRecordSeparator(lineSeparator())
                         .setNullString(nullValue())
                         .get();
-                    if (writer != null) {
-                        p = new CSVPrinter(writer, format);
-                    } else {
-                        p = new CSVPrinter(new OutputStreamWriter(outputStream, charset), format);
-                    }
+                    p = new CSVPrinter(Objects.requireNonNullElseGet(writer, () -> new OutputStreamWriter(outputStream, charset)), format);
                     if (header != null && !header.isEmpty()) {
                         p.printRecord((Object[]) header.toArray(new String[0]));
                     }

@@ -38,6 +38,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
     void "csv property rename order and ignore are honored when writing"() {
         when:
         def csv = mapper.writeToString(
+            Argument.of(CsvMappedNoFormat),
             [new CsvMappedNoFormat("C", "A", "ignored", "B")],
             ["a_renamed", "b", "c"]
         )
@@ -59,7 +60,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         def value = new CsvJsonOrdered("Alice", "S3CR3T-TOKEN", "1")
 
         when:
-        def csv = mapper.writeToString([value])
+        def csv = mapper.writeToString(Argument.of(CsvJsonOrdered), [value])
         def line = mapper.writeAsLine(value)
         def values = mapper.readAll("display_name,id\nAlice,1\n", CsvJsonOrdered).toList()
 
@@ -75,7 +76,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         def value = new CsvPropertyOnlyIgnore("Alice", "S3CR3T-TOKEN", "42")
 
         when:
-        def csv = mapper.writeToString([value])
+        def csv = mapper.writeToString(Argument.of(CsvPropertyOnlyIgnore), [value])
         def line = mapper.writeAsLine(value)
 
         then:
@@ -89,7 +90,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         def value = new CsvAllIgnored("secret1", "secret2")
 
         when:
-        def csv = mapper.writeToString([value])
+        def csv = mapper.writeToString(Argument.of(CsvAllIgnored), [value])
         def line = mapper.writeAsLine(value)
 
         then:
@@ -117,7 +118,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         def value = new CsvExplicitIgnored("Alice", "S3CR3T", "42")
 
         when:
-        def csv = mapper.writeToString([value])
+        def csv = mapper.writeToString(Argument.of(CsvExplicitIgnored), [value])
         def line = mapper.writeAsLine(value)
 
         then:
@@ -132,7 +133,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         def value = new CsvFormatIgnored("secret1", "secret2")
 
         when:
-        def csv = mapper.writeToString([value])
+        def csv = mapper.writeToString(Argument.of(CsvFormatIgnored), [value])
         def line = mapper.writeAsLine(value)
 
         then:
@@ -152,7 +153,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
 
     void "nested beans without a property-level CsvFormat are rejected"() {
         when:
-        mapper.writeToString([new CsvNestedBean("1", new Person("Alice", 30))])
+        mapper.writeToString(Argument.of(CsvNestedBean), [new CsvNestedBean("1", new Person("Alice", 30))])
 
         then:
         def e = thrown(Exception)
@@ -184,7 +185,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         def value = new CsvInlineProperty("1", new Person("Alice", 30))
 
         when:
-        def csv = mapper.writeToString([value])
+        def csv = mapper.writeToString(Argument.of(CsvInlineProperty), [value])
         def line = mapper.writeAsLine(value)
         def values = mapper.readAll("id,person\n1,Alice|30\n", CsvInlineProperty).toList()
 
@@ -199,7 +200,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         def value = new CsvClassInlineProperty("1", new CsvBeanPerson("Alice", 30))
 
         when:
-        def csv = mapper.writeToString([value])
+        def csv = mapper.writeToString(Argument.of(CsvClassInlineProperty), [value])
         def line = mapper.writeAsLine(value)
         def values = mapper.readAll("id,person\n1,Alice|30\n", CsvClassInlineProperty).toList()
 
@@ -214,7 +215,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         def value = new CsvJsonPropertyInlineProperty("Hello, CSV!", new CsvBeanPerson("foo", 1))
 
         when:
-        def csv = mapper.writeToString([value])
+        def csv = mapper.writeToString(Argument.of(CsvJsonPropertyInlineProperty), [value])
         def line = mapper.writeAsLine(value)
         def values = mapper.readAll('message,inner_data\n"Hello, CSV!",foo|1\n', CsvJsonPropertyInlineProperty).toList()
 
@@ -230,7 +231,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
 
         when:
         def line = mapper.writeAsLine(value)
-        def csv = mapper.writeToString([value], ["id", "person"])
+        def csv = mapper.writeToString(Argument.of(CsvInlineProperty), [value], ["id", "person"])
         def values = mapper.readAll(csv, CsvInlineProperty).toList()
 
         then:
@@ -243,7 +244,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         def value = new CsvRecordComponentFormat(new CsvRecordComponentFormat.Name("John", "Doe"), 25)
 
         when:
-        def csv = mapper.writeToString([value])
+        def csv = mapper.writeToString(Argument.of(CsvRecordComponentFormat), [value])
         def line = mapper.writeAsLine(value)
         def values = mapper.readAll("full_name,age\nJohn|Doe,25\n", CsvRecordComponentFormat).toList()
 
@@ -262,7 +263,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         )
 
         when:
-        def csv = mapper.writeToString([value])
+        def csv = mapper.writeToString(Argument.of(CsvMultiInlineProperty), [value])
         def line = mapper.writeAsLine(value)
         def values = mapper.readAll("id,person,address_info\n1,Alice|30,New York;10001\n", CsvMultiInlineProperty).toList()
 
@@ -279,7 +280,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         def value = new CsvNestedInlineProperty("1", company)
 
         when:
-        def csv = mapper.writeToString([value])
+        def csv = mapper.writeToString(Argument.of(CsvNestedInlineProperty), [value])
         def line = mapper.writeAsLine(value)
         def values = mapper.readAll("id,company\n1,Acme Corp|Bob;45\n", CsvNestedInlineProperty).toList()
 
@@ -295,7 +296,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         def value = new CsvNoHeader("Alice", 30)
 
         when:
-        def csv = mapper.writeToString([value])
+        def csv = mapper.writeToString(Argument.of(CsvNoHeader), [value])
         def line = mapper.writeAsLine(value)
         def values = mapper.readAll(csv, CsvNoHeader).toList()
 
@@ -310,7 +311,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         def value = new CsvAbsentWithColumns("1", "Alice")
 
         when:
-        def csv = mapper.writeToString([value])
+        def csv = mapper.writeToString(Argument.of(CsvAbsentWithColumns), [value])
         def line = mapper.writeAsLine(value)
         def values = mapper.readAll(csv, CsvAbsentWithColumns).toList()
 
@@ -327,7 +328,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         def value = new CsvWithNullAndTrim("Alice", null)
 
         when:
-        def csv = mapper.writeToString([value])
+        def csv = mapper.writeToString(Argument.of(CsvWithNullAndTrim), [value])
         def line = mapper.writeAsLine(value)
 
         then:
@@ -342,8 +343,8 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         Iterable<CsvWithNullAndTrim> headerValues = () -> List.of(value).iterator()
 
         when:
-        def csv = mapper.writeToString(values)
-        def withHeader = mapper.writeToString(headerValues, ["name", "age"])
+        def csv = mapper.writeToString(Argument.of(CsvWithNullAndTrim), values)
+        def withHeader = mapper.writeToString(Argument.of(CsvWithNullAndTrim), headerValues, ["name", "age"])
 
         then:
         csv.trim() == "name,age\nAlice,NULL"
@@ -365,7 +366,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         def value = new CsvWithNullAndTrim("Alice, Jr.", 30)
 
         when:
-        def csv = mapper.writeToString([value])
+        def csv = mapper.writeToString(Argument.of(CsvWithNullAndTrim), [value])
         def values = mapper.readAll(csv, CsvWithNullAndTrim).toList()
 
         then:
@@ -378,7 +379,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         def value = new CsvInlineWithNull("1", null)
 
         when:
-        def csv = mapper.writeToString([value])
+        def csv = mapper.writeToString(Argument.of(CsvInlineWithNull), [value])
         def line = mapper.writeAsLine(value)
         def values = mapper.readAll("id,person\n1,\n", CsvInlineWithNull).toList()
 
@@ -393,7 +394,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
 
     void "writing a null record fails with a mapping exception"() {
         when:
-        mapper.writeToString([new Person("Alice", 30), null])
+        mapper.writeToString(Argument.of(Person), [new Person("Alice", 30), null])
 
         then:
         thrown(CsvException)
@@ -405,7 +406,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         record.put(null, "value")
 
         when:
-        mapper.writeToString([record])
+        mapper.writeToString(Argument.of(Map), [record])
 
         then:
         thrown(CsvException)
@@ -444,7 +445,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
 
     void "writes an explicit header"() {
         when:
-        def csv = mapper.writeToString([new Person("Alice", 30)], ["name", "age"])
+        def csv = mapper.writeToString(Argument.of(Person), [new Person("Alice", 30)], ["name", "age"])
 
         then:
         csv.trim() == "name,age\nAlice,30"
@@ -452,7 +453,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
 
     void "writes rows in supplied header order (F1)"() {
         when:
-        def csv = mapper.writeToString([new Person("Alice", 30)], ["age", "name"])
+        def csv = mapper.writeToString(Argument.of(Person), [new Person("Alice", 30)], ["age", "name"])
 
         then:
         csv.trim() == "age,name\n30,Alice"
@@ -460,7 +461,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
 
     void "writes Map with explicit header emits header row (F2)"() {
         when:
-        def csv = mapper.writeToString([[name: "Alice", age: "30"]], ["name", "age"])
+        def csv = mapper.writeToString(Argument.of(Map), [[name: "Alice", age: "30"]], ["name", "age"])
 
         then:
         csv.trim() == "name,age\nAlice,30"
@@ -469,7 +470,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
     void "reads and writes maps without a bean type"() {
         when:
         def values = mapper.readAll("name,age\nAlice,30\n", Map).toList()
-        def csv = mapper.writeToString([[name: "Alice", age: 30]])
+        def csv = mapper.writeToString(Argument.of(Map), [[name: "Alice", age: 30]])
         def line = mapper.writeAsLine([name: "Alice", age: 30])
 
         then:
@@ -483,7 +484,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         def value = new CsvBeanPerson("Alice", 30)
 
         when:
-        def csv = mapper.writeToString([value], ["name", "age"])
+        def csv = mapper.writeToString(Argument.of(CsvBeanPerson), [value], ["name", "age"])
         def values = mapper.readAll(csv, CsvBeanPerson).toList()
 
         then:
@@ -510,7 +511,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         def value = new CsvJsonPropertyRenamed("Alice", 30)
 
         when:
-        def csv = mapper.writeToString([value], ["display_name", "age"])
+        def csv = mapper.writeToString(Argument.of(CsvJsonPropertyRenamed), [value], ["display_name", "age"])
         def values = mapper.readAll(csv, CsvJsonPropertyRenamed).toList()
 
         then:
@@ -982,7 +983,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         def value = new CsvNullableFields("Alice", null, 30)
 
         when:
-        def csv = mapper.writeToString([value])
+        def csv = mapper.writeToString(Argument.of(CsvNullableFields), [value])
         def values = mapper.readAll(csv, CsvNullableFields).toList()
 
         then:
@@ -1003,7 +1004,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         def value = new CsvNoNullOnEmpty("Alice", null, 30)
 
         when:
-        def csv = mapper.writeToString([value])
+        def csv = mapper.writeToString(Argument.of(CsvNoNullOnEmpty), [value])
         def values = mapper.readAll(csv, CsvNoNullOnEmpty).toList()
 
         then:
@@ -1027,7 +1028,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         def value = new CsvWithNullAndTrim("Alice", null)
 
         when:
-        def csv = mapper.writeToString([value])
+        def csv = mapper.writeToString(Argument.of(CsvWithNullAndTrim), [value])
 
         then:
         csv.trim() == "name,age\nAlice,NULL"
@@ -1090,7 +1091,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         def outputStream = new ByteArrayOutputStream()
 
         when:
-        mapper.writeValue(outputStream, value, StandardCharsets.UTF_8)
+        mapper.writeValue(outputStream, Argument.of(Person.class), value, StandardCharsets.UTF_8)
         def csv = outputStream.toString(StandardCharsets.UTF_8)
 
         then:
@@ -1103,7 +1104,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         def outputStream = new ByteArrayOutputStream()
 
         when:
-        mapper.writeValues(outputStream, values, StandardCharsets.UTF_8)
+        mapper.writeValues(outputStream, StandardCharsets.UTF_8, Argument.of(Person), values)
         def csv = outputStream.toString(StandardCharsets.UTF_8)
 
         then:
@@ -1115,7 +1116,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         def value = new Person("Zoé", 42)
 
         when:
-        def csv = mapper.writeToString([value], ["name", "age"])
+        def csv = mapper.writeToString(Argument.of(Person), [value], ["name", "age"])
         def bytes = csv.getBytes(StandardCharsets.ISO_8859_1)
 
         then:
@@ -1584,7 +1585,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         def sample = new CsvSample("abc", new Total('$', 123.45), 42, "text", "US", "12345", "USA", "list", "addr", "email@example.com", "555-1234", "Alice")
 
         when:
-        def csv = mapper.writeToString([sample], ["alphanumeric", "total", "numberRange", "text", "region", "postalZip", "country", "list", "address", "email", "phone", "name"])
+        def csv = mapper.writeToString(Argument.of(CsvSample), [sample], ["alphanumeric", "total", "numberRange", "text", "region", "postalZip", "country", "list", "address", "email", "phone", "name"])
         def values = mapper.readAll(csv, CsvSample).toList()
 
         then:
