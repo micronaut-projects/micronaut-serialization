@@ -133,6 +133,56 @@ abstract class AbstractCsvMessageHandlerSpec extends Specification {
         result == "Alice,30\nBob,25\n"
     }
 
+    void "write list of maps infers columns from first element and writes header"() {
+        when:
+        def codec = createCodec()
+        def output = new ByteArrayOutputStream()
+        def type = Argument.of(ArrayList, Map)
+        def data = [
+            [name: "Alice", age: 30],
+            [name: "Bob", age: 25],
+        ]
+        codec.writeTo(type, new MediaType("text/csv"), data, null, output)
+        def result = output.toString(StandardCharsets.UTF_8)
+
+        then:
+        // Columns inferred from first map's keys, header written with PRESENT mode
+        result == "name,age\nAlice,30\nBob,25\n"
+    }
+
+    void "write list of maps with one-shot iterable replays first element"() {
+        when:
+        def codec = createCodec()
+        def output = new ByteArrayOutputStream()
+        def type = Argument.of(ArrayList, Map)
+        // Simulate a one-shot iterable (e.g. from an HTTP response body)
+        def data = [] as Iterable
+        def maps = [[name: "Alice", age: 30], [name: "Bob", age: 25]]
+        def iterator = maps.iterator()
+        data = { ->
+            return iterator as Iterator
+        }() as Iterable
+        codec.writeTo(type, new MediaType("text/csv"), data, null, output)
+        def result = output.toString(StandardCharsets.UTF_8)
+
+        then:
+        // First element is replayed, so both records appear in output
+        result == "name,age\nAlice,30\nBob,25\n"
+    }
+
+    void "write empty list of maps writes nothing"() {
+        when:
+        def codec = createCodec()
+        def output = new ByteArrayOutputStream()
+        def type = Argument.of(ArrayList, Map)
+        def data = [] as List<Map>
+        codec.writeTo(type, new MediaType("text/csv"), data, null, output)
+        def result = output.toString(StandardCharsets.UTF_8)
+
+        then:
+        result == ""
+    }
+
     void "write single iterable-backed bean is not treated as a list"() {
         when:
         def codec = createCodec()
