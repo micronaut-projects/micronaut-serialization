@@ -109,6 +109,11 @@ public abstract class JsonNodeEncoder extends LimitingStream implements Encoder 
     }
 
     @Override
+    public boolean allowsWholeFloatsAsIntegers() {
+        return true;
+    }
+
+    @Override
     public void encodeDouble(double value) {
         encodeValue(JsonNode.createNumberNode(value));
     }
