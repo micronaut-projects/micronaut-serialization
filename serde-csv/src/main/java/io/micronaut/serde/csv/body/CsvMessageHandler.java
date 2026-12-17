@@ -43,6 +43,7 @@ import org.jspecify.annotations.Nullable;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.Writer;
 import java.lang.annotation.Documented;
 import java.nio.charset.Charset;
 import java.lang.annotation.ElementType;
@@ -191,7 +192,6 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
      * @param <V>     The element type
      * @return A value assignable to the requested type
      */
-    @SuppressWarnings("unchecked")
     private static <V> Object materialize(Iterable<V> values, Class<?> rawType) {
         if (!isSupportedCollection(rawType)) {
             throw new IllegalArgumentException("Cannot decode CSV to " + rawType.getName()
@@ -269,12 +269,11 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
         if (Iterable.class.isAssignableFrom(rawType)) {
             Iterable<?> iterable = (Iterable<?>) object;
             Argument<?> elementType = type.getWrappedType();
-            Class<?> elementRawType = elementType != null ? elementType.getType() : null;
+            Class<?> elementRawType = elementType.getType();
 
             // Declared POJO element type: columns come from the declared type's @CsvFormat or
             // property introspection. Never infer columns or element type from runtime elements.
-            if (elementRawType != null && elementRawType != Object.class && !Map.class.isAssignableFrom(elementRawType)
-                    && elementType != null && isBeanType(elementRawType)) {
+            if (elementRawType != Object.class && !Map.class.isAssignableFrom(elementRawType) && isBeanType(elementRawType)) {
                 CsvFormatConfig format = CsvIntrospection.formatFor(elementRawType);
                 List<String> columns = !format.columns().isEmpty()
                     ? format.columns()
@@ -292,7 +291,7 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
 
             // Map elements: require @CsvFormat(columns=...) on the element type.
             // Never peek at the first element to derive column names.
-            if (elementRawType != null && Map.class.isAssignableFrom(elementRawType) && elementType != null) {
+            if (Map.class.isAssignableFrom(elementRawType)) {
                 CsvFormatConfig format = CsvIntrospection.formatFor(elementRawType);
                 if (format.columns().isEmpty()) {
                     throw new CodecException("Cannot write CSV list of maps without @CsvFormat(columns=...) on the element type "

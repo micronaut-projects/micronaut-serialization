@@ -37,7 +37,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.StringReader;
-import java.io.Writer;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.List;
@@ -93,11 +92,6 @@ public class JacksonCsvObjectMapper extends CsvObjectMapper {
     }
 
     @Override
-    protected CsvEncoder newEncoder(Writer writer) {
-        return new JacksonCsvEncoder(writer);
-    }
-
-    @Override
     protected CsvStreamDecoder newDecoder(InputStream inputStream, Charset charset) {
         return new JacksonCsvDecoder(inputStream, charset, this::decodeCsvLine, streamLimits());
     }
@@ -143,7 +137,7 @@ public class JacksonCsvObjectMapper extends CsvObjectMapper {
     }
 
     private CsvFactory lineWriteFactory(CsvFormatConfig config) {
-        return lineWriteFactoryCache.computeIfAbsent(config, c -> CsvFactory.builder()
+        return lineWriteFactoryCache.computeIfAbsent(config, _ -> CsvFactory.builder()
             .configure(CsvWriteFeature.STRICT_CHECK_FOR_QUOTING, true)
             .build());
     }

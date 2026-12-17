@@ -60,7 +60,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.Reader;
 import java.io.UncheckedIOException;
-import java.io.Writer;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.AbstractList;
@@ -180,8 +179,6 @@ public abstract class CsvObjectMapper implements ObjectMapper {
                                                           @Nullable Class<?> view);
 
     protected abstract CsvEncoder newEncoder(OutputStream outputStream, Charset charset);
-
-    protected abstract CsvEncoder newEncoder(Writer writer);
 
     protected abstract CsvStreamDecoder newDecoder(InputStream inputStream, Charset charset);
 
@@ -362,18 +359,6 @@ public abstract class CsvObjectMapper implements ObjectMapper {
         writeValuesWithHeader(out, values, elementType, header, options, charset);
     }
 
-    public <T> void writeValues(Writer writer,
-                                Argument<T> elementType, Iterable<? extends T> values,
-                                CsvHeader header) throws IOException {
-        writeValuesWithHeader(writer, values, elementType, header, CsvListOptions.DEFAULT);
-    }
-
-    public <T> void writeValues(Writer writer,
-                                Argument<T> elementType, Iterable<? extends T> values,
-                                CsvHeader header, CsvListOptions options) throws IOException {
-        writeValuesWithHeader(writer, values, elementType, header, options);
-    }
-
     private <T> void writeValuesWithHeader(OutputStream outputStream,
                               Iterable<? extends T> values,
                               Argument<T> elementType,
@@ -386,20 +371,6 @@ public abstract class CsvObjectMapper implements ObjectMapper {
             header,
             options,
             () -> newEncoder(outputStream, charset)
-        );
-    }
-
-    private <T> void writeValuesWithHeader(Writer writer,
-                              Iterable<? extends T> values,
-                              Argument<T> elementType,
-                              @Nullable CsvHeader header,
-                              CsvListOptions options) throws IOException {
-        writeValuesInternal(
-            values,
-            elementType,
-            header,
-            options,
-            () -> newEncoder(writer)
         );
     }
 
@@ -713,57 +684,6 @@ public abstract class CsvObjectMapper implements ObjectMapper {
         }
         writeValuesWithHeader(baos, values, elementType, csvHeader, CsvListOptions.DEFAULT, DEFAULT_CHARSET);
         return baos.toString(DEFAULT_CHARSET);
-    }
-
-    private void writeValuesLegacy(Writer writer,
-                                   Iterable<?> values,
-                                   Argument<?> elementType,
-                                   @Nullable Collection<String> header) throws IOException {
-        CsvFormatConfig format = CsvIntrospection.formatFor(elementType);
-        try (CsvEncoder encoder = newEncoder(writer)) {
-            encoder.setLineEncoder(this::encodeCsvLine);
-            encoder.configure(format);
-            // Configure column projection when explicit header provided
-            if (header != null && !header.isEmpty()) {
-                List<String> cols = new ArrayList<>(header);
-                List<String> propNames = cols;
-                if (!format.propertyNames().isEmpty() && format.propertyNames().size() == cols.size()) {
-                    propNames = format.propertyNames();
-                }
-                CsvColumnLayout layout = CsvColumnLayout.of(cols, propNames, CsvUnknownColumnPolicy.IGNORE);
-                encoder.configureColumns(layout);
-                encoder.writeHeader(cols);
-            } else if (format.writeHeader()) {
-                List<String> headerCols = !format.columns().isEmpty()
-                    ? format.columns()
-                    : format.propertyNames();
-                if (!headerCols.isEmpty()) {
-                    encoder.writeHeader(headerCols);
-                }
-            }
-            // Hoist EncoderContext and serializer creation out of the per-row loop
-            try (Serializer.EncoderContext context = registry.newEncoderContext(JsonViewUtil.extractView(serdeConfiguration, elementType, view))) {
-                // Cache last serializer for homogeneous iterables (single-slot cache)
-                Serializer<Object> cachedSerializer = null;
-                Class<?> cachedType = null;
-                Argument<Object> cachedArgument = null;
-
-                for (Object value : values) {
-                    requireWritable(value);
-                    Class<?> valueType = value.getClass();
-                    if (valueType == cachedType && cachedSerializer != null && cachedArgument != null) {
-                        cachedSerializer.serialize(encoder, context, cachedArgument, value);
-                    } else {
-                        Argument<Object> valueArg = (Argument<Object>) Argument.of(valueType);
-                        Serializer<Object> serializer = resolveSerializer(encoder, valueType, valueArg, context);
-                        cachedSerializer = serializer;
-                        cachedType = valueType;
-                        cachedArgument = valueArg;
-                        serializer.serialize(encoder, context, valueArg, value);
-                    }
-                }
-            }
-        }
     }
 
     public List<@Nullable String> writeAsLine(@Nullable Object value) throws IOException {

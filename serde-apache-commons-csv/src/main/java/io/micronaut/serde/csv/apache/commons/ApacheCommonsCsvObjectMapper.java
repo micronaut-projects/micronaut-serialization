@@ -65,11 +65,6 @@ public class ApacheCommonsCsvObjectMapper extends CsvObjectMapper {
     }
 
     @Override
-    protected CsvEncoder newEncoder(Writer writer) {
-        return new CommonsCsvEncoder(writer);
-    }
-
-    @Override
     protected CsvStreamDecoder newDecoder(InputStream inputStream, Charset charset) {
         return new CommonsCsvDecoder(inputStream, charset, this::decodeCsvLine, streamLimits());
     }
