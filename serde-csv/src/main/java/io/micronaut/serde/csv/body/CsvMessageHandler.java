@@ -320,6 +320,7 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
                             }
                             return iterator.hasNext();
                         }
+
                         @Override
                         public Object next() {
                             if (!firstEmitted) {
