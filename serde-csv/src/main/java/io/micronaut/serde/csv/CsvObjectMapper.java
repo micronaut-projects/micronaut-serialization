@@ -63,9 +63,11 @@ import java.io.UncheckedIOException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.AbstractList;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Deque;
 import java.util.Iterator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -89,7 +91,14 @@ public abstract class CsvObjectMapper implements ObjectMapper {
      */
     public static final Charset DEFAULT_CHARSET = StandardCharsets.UTF_8;
 
-    private static final ThreadLocal<ByteArrayOutputStream> BUFFER = ThreadLocal.withInitial(() -> new ByteArrayOutputStream(256));
+    /**
+     * A per-thread stack of reusable {@link ByteArrayOutputStream} buffers. A stack (rather than
+     * a single buffer) is required so that nested encodes - for example a custom serializer that
+     * calls {@link #writeValueAsBytes} while an outer encode is in progress - each get their own
+     * buffer instead of clobbering the active outer buffer.
+     */
+    private static final ThreadLocal<Deque<ByteArrayOutputStream>> BUFFER_STACK =
+        ThreadLocal.withInitial(ArrayDeque::new);
 
     /**
      * Resolves whether a type needs the CSV-aware runtime serde instead of the serde the
@@ -674,24 +683,32 @@ public abstract class CsvObjectMapper implements ObjectMapper {
 
     public <T> String writeToString(Argument<T> elementType, Iterable<? extends T> values) throws IOException {
         ByteArrayOutputStream baos = buffer();
-        writeValues(baos, DEFAULT_CHARSET, elementType, values);
-        return baos.toString(DEFAULT_CHARSET);
+        try {
+            writeValues(baos, DEFAULT_CHARSET, elementType, values);
+            return baos.toString(DEFAULT_CHARSET);
+        } finally {
+            releaseBuffer(baos);
+        }
     }
 
     public <T> String writeToString(Argument<T> elementType, Iterable<? extends T> values,
                                     Collection<String> header) throws IOException {
         ByteArrayOutputStream baos = buffer();
-        CsvFormatConfig format = CsvIntrospection.formatFor(elementType);
-        List<String> headerCols = !format.columns().isEmpty() ? format.columns() : format.propertyNames();
-        CsvHeader csvHeader = format.writeHeader() && !headerCols.isEmpty()
-            ? new CsvHeader(headerCols, format.header())
-            : null;
-        // If an explicit header is provided, it takes precedence over the format-derived one.
-        if (!header.isEmpty()) {
-            csvHeader = new CsvHeader(new ArrayList<>(header), CsvFormat.Header.PRESENT);
+        try {
+            CsvFormatConfig format = CsvIntrospection.formatFor(elementType);
+            List<String> headerCols = !format.columns().isEmpty() ? format.columns() : format.propertyNames();
+            CsvHeader csvHeader = format.writeHeader() && !headerCols.isEmpty()
+                ? new CsvHeader(headerCols, format.header())
+                : null;
+            // If an explicit header is provided, it takes precedence over the format-derived one.
+            if (!header.isEmpty()) {
+                csvHeader = new CsvHeader(new ArrayList<>(header), CsvFormat.Header.PRESENT);
+            }
+            writeValuesWithHeader(baos, values, elementType, csvHeader, CsvListOptions.DEFAULT, DEFAULT_CHARSET);
+            return baos.toString(DEFAULT_CHARSET);
+        } finally {
+            releaseBuffer(baos);
         }
-        writeValuesWithHeader(baos, values, elementType, csvHeader, CsvListOptions.DEFAULT, DEFAULT_CHARSET);
-        return baos.toString(DEFAULT_CHARSET);
     }
 
     public List<@Nullable String> writeAsLine(@Nullable Object value) throws IOException {
@@ -710,26 +727,52 @@ public abstract class CsvObjectMapper implements ObjectMapper {
     @Override
     public byte[] writeValueAsBytes(@Nullable Object object) throws IOException {
         ByteArrayOutputStream output = buffer();
-        writeValue(output, object);
-        return output.toByteArray();
+        try {
+            writeValue(output, object);
+            return output.toByteArray();
+        } finally {
+            releaseBuffer(output);
+        }
     }
 
     @Override
     public <T> byte[] writeValueAsBytes(Argument<T> type, @Nullable T object) throws IOException {
         ByteArrayOutputStream output = buffer();
-        writeValue(output, type, object);
-        return output.toByteArray();
+        try {
+            writeValue(output, type, object);
+            return output.toByteArray();
+        } finally {
+            releaseBuffer(output);
+        }
     }
 
     /**
-     * Returns a reusable {@link ByteArrayOutputStream} for {@link #writeValueAsBytes}.
-     * Reusing the buffer across calls avoids allocating a fresh {@code ByteArrayOutputStream}
-     * and its backing array on every call, which matters on the serialization hot path.
+     * Returns a reusable {@link ByteArrayOutputStream} for {@link #writeValueAsBytes} and
+     * {@link #writeToString}. The caller must hand the buffer back with {@link #releaseBuffer}
+     * (typically in a {@code finally} block) so it can be reused by the next invocation and so
+     * nested encodes restore the outer buffer on return.
+     *
+     * @return A reset output stream ready for writing
      */
     private ByteArrayOutputStream buffer() {
-        ByteArrayOutputStream output = BUFFER.get();
+        Deque<ByteArrayOutputStream> stack = BUFFER_STACK.get();
+        ByteArrayOutputStream output = stack.pollLast();
+        if (output == null) {
+            output = new ByteArrayOutputStream(256);
+        }
         output.reset();
         return output;
+    }
+
+    /**
+     * Returns a buffer previously obtained from {@link #buffer()} to the per-thread stack so it
+     * can be reused. Safe to call from a {@code finally} block.
+     *
+     * @param output The buffer to release
+     */
+    private static void releaseBuffer(ByteArrayOutputStream output) {
+        output.reset();
+        BUFFER_STACK.get().addLast(output);
     }
 
     @Override

@@ -535,6 +535,20 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         bean.person.age == 30
     }
 
+    void "writeValueAsBytes is reentrant when a serializer performs a nested write"() {
+        given:
+        def value = new CsvReentrantWrapper("1", new CsvReentrantInner(new CsvReentrantLeaf("leaf")))
+
+        when:
+        def csv = mapper.writeToString(Argument.of(CsvReentrantWrapper), [value], ["id", "inner"])
+
+        then:
+        // With buffer reentrancy, the nested write (inside the CsvReentrantInner custom serializer)
+        // uses its own buffer and the outer output is clean. Without reentrancy, the nested write
+        // resets the shared buffer and corrupts the outer output.
+        csv.trim() == "id,inner\n1,leaf"
+    }
+
     void "json renamed property round trips without csv annotations"() {
         given:
         def value = new CsvJsonPropertyRenamed("Alice", 30)
