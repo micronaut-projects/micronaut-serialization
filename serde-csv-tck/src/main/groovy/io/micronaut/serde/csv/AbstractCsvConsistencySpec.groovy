@@ -1974,4 +1974,28 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         read[1].name == "Bob"
         read[1].age == 25
     }
+
+    void "polymorphic round trip preserves semicolon delimiter from @CsvFormat"() {
+        given:
+        def dog = new CsvSemiColonDog("Buddy", 10)
+        def cat = new CsvSemiColonCat("Whiskers", 9)
+        def header = CsvHeader.of("type", "name", "barkVolume", "lives")
+
+        when:
+        def output = new ByteArrayOutputStream()
+        mapper.writeValues(output, StandardCharsets.UTF_8, Argument.of(CsvSemiColonAnimal), [dog, cat], header)
+        def csv = output.toString(StandardCharsets.UTF_8)
+        def values = mapper.readValues(new ByteArrayInputStream(csv.bytes), StandardCharsets.UTF_8, Argument.of(CsvSemiColonAnimal), header).toList()
+
+        then:
+        csv.contains(";")
+        !csv.contains(",")
+        values.size() == 2
+        values[0] instanceof CsvSemiColonDog
+        values[0].name == "Buddy"
+        values[0].barkVolume == 10
+        values[1] instanceof CsvSemiColonCat
+        values[1].name == "Whiskers"
+        values[1].lives == 9
+    }
 }
