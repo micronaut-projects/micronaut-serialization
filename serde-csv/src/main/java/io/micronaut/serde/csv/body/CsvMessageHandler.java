@@ -35,7 +35,6 @@ import io.micronaut.http.body.ResponseBodyWriter;
 import io.micronaut.http.codec.CodecException;
 import io.micronaut.serde.csv.CsvHeader;
 import io.micronaut.serde.csv.CsvObjectMapper;
-import io.micronaut.serde.csv.annotation.CsvFormat;
 import io.micronaut.serde.csv.introspection.CsvFormatConfig;
 import io.micronaut.serde.csv.introspection.CsvIntrospection;
 import jakarta.inject.Singleton;
@@ -52,7 +51,6 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -166,7 +164,7 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
 
     @Nullable
     private CsvHeader deriveHeaderFromType(Argument<?> type, Argument<?> elementType) {
-        // Derive columns from the element type's {@link CsvProperty} name/order introspection.
+        // Try to get columns from @CsvFormat on the element type or on the Argument itself
         CsvFormatConfig format = CsvIntrospection.formatFor(elementType);
         if (!format.columns().isEmpty()) {
             return new CsvHeader(format.columns(), format.header());
@@ -288,50 +286,18 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
                 return;
             }
 
-            // Map elements: if the element type declares CSV columns, use them. Otherwise, infer columns
-            // from the first element's keys. For one-shot iterables (e.g. HTTP response bodies),
-            // capture the first element and replay it so the first record is not lost.
+            // Map elements: require @CsvFormat(columns=...) on the element type.
+            // Never peek at the first element to derive column names.
             if (Map.class.isAssignableFrom(elementRawType)) {
                 CsvFormatConfig format = CsvIntrospection.formatFor(elementRawType);
-                CsvHeader header;
-                Iterable<?> valuesToWrite = iterable;
-                if (!format.columns().isEmpty()) {
-                    header = new CsvHeader(format.columns(), format.header());
-                } else {
-                    // Infer columns from the first element.
-                    Iterator<?> iterator = iterable.iterator();
-                    if (!iterator.hasNext()) {
-                        // Empty iterable: write nothing (no header, no rows).
-                        return;
-                    }
-                    @SuppressWarnings("unchecked")
-                    Map<String, ?> firstMap = (Map<String, ?>) iterator.next();
-                    List<String> inferredColumns = new ArrayList<>(firstMap.keySet());
-                    header = new CsvHeader(inferredColumns, CsvFormat.Header.PRESENT);
-                    // Replay the first element followed by the remaining iterator.
-                    valuesToWrite = () -> new Iterator<Object>() {
-                        private boolean firstEmitted = false;
-                        @Override
-                        public boolean hasNext() {
-                            if (!firstEmitted) {
-                                return true;
-                            }
-                            return iterator.hasNext();
-                        }
-
-                        @Override
-                        public Object next() {
-                            if (!firstEmitted) {
-                                firstEmitted = true;
-                                return firstMap;
-                            }
-                            return iterator.next();
-                        }
-                    };
+                if (format.columns().isEmpty()) {
+                    throw new CodecException("Cannot write CSV list of maps without @CsvFormat(columns=...) on the element type "
+                        + elementRawType.getName() + ". Please annotate the element type with @CsvFormat(columns={...}).");
                 }
+                CsvHeader header = new CsvHeader(format.columns(), format.header());
                 @SuppressWarnings("unchecked")
                 Argument<Object> arg = (Argument<Object>) elementType;
-                csvObjectMapper.writeValues(outputStream, charset, arg, valuesToWrite, header);
+                csvObjectMapper.writeValues(outputStream, charset, arg, iterable, header);
                 return;
             }
 

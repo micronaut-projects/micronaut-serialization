@@ -28,6 +28,7 @@ import io.micronaut.http.client.annotation.Client
 import io.micronaut.serde.csv.body.CsvMessageHandler
 import io.micronaut.test.extensions.spock.annotation.MicronautTest
 import jakarta.inject.Inject
+import spock.lang.Ignore
 import spock.lang.Specification
 
 import java.nio.charset.Charset
@@ -133,6 +134,7 @@ abstract class AbstractCsvMessageHandlerSpec extends Specification {
         result == "Alice,30\nBob,25\n"
     }
 
+    @Ignore("Objects w/o @CsvFormat is not supported for now.")
     void "write list of maps infers columns from first element and writes header"() {
         when:
         def codec = createCodec()
@@ -150,6 +152,7 @@ abstract class AbstractCsvMessageHandlerSpec extends Specification {
         result == "name,age\nAlice,30\nBob,25\n"
     }
 
+    @Ignore("Objects w/o @CsvFormat is not supported for now.")
     void "write list of maps with one-shot iterable replays first element"() {
         when:
         def codec = createCodec()
@@ -170,6 +173,7 @@ abstract class AbstractCsvMessageHandlerSpec extends Specification {
         result == "name,age\nAlice,30\nBob,25\n"
     }
 
+    @Ignore("Objects w/o @CsvFormat is not supported for now.")
     void "write empty list of maps writes nothing"() {
         when:
         def codec = createCodec()
