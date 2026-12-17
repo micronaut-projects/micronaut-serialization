@@ -63,6 +63,8 @@ public class JacksonCsvDecoder extends AbstractCsvStreamDecoder {
     @Nullable
     private Class<?> formatType;
     private CsvFormatConfig format = CsvFormatConfig.DEFAULT;
+    @Nullable
+    private CsvFormatConfig formatOverride;
     private CsvRecordMappings.ColumnMapping columnMapping = CsvRecordMappings.mapping(CsvFormatConfig.DEFAULT);
     private final LimitingStream.RemainingLimits streamLimits;
 
@@ -234,6 +236,9 @@ public class JacksonCsvDecoder extends AbstractCsvStreamDecoder {
      * @return The resolved format
      */
     private CsvFormatConfig formatFor(Argument<?> type) {
+        if (formatOverride != null) {
+            return formatOverride;
+        }
         Class<?> rawType = type.getType();
         if (formatType != rawType) {
             CsvFormatConfig resolved = CsvIntrospection.formatFor(rawType);
@@ -242,6 +247,17 @@ public class JacksonCsvDecoder extends AbstractCsvStreamDecoder {
             formatType = rawType;
         }
         return format;
+    }
+
+    /**
+     * Overrides the format used to parse the stream, for example when the caller supplies a
+     * header with an ABSENT mode so the first record is not consumed as a header row.
+     *
+     * @param config The format to use for parsing
+     */
+    @Override
+    public void configureFormat(CsvFormatConfig config) {
+        this.formatOverride = config;
     }
 
     @Override

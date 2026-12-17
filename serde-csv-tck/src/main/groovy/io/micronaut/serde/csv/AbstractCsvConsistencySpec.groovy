@@ -485,6 +485,20 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         csv.trim() == "name,age\nAlice,30"
     }
 
+    void "reads a headerless map when the caller requests ABSENT header"() {
+        when:
+        def values = mapper.readAll(
+            "Alice,30\nBob,25\n",
+            Map,
+            new CsvHeader(["name", "age"], CsvFormat.Header.ABSENT),
+            CsvListOptions.DEFAULT
+        ).toList()
+
+        then:
+        values == [[name: "Alice", age: "30"], [name: "Bob", age: "25"]]
+        mapper.writeToString(Argument.of(Map), values, ["name", "age"]).trim() == "name,age\nAlice,30\nBob,25"
+    }
+
     void "reads and writes maps without a bean type"() {
         when:
         def values = mapper.readAll("name,age\nAlice,30\n", Map).toList()

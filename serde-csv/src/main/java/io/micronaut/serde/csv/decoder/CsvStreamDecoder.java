@@ -17,6 +17,7 @@ package io.micronaut.serde.csv.decoder;
 
 import io.micronaut.core.type.Argument;
 import io.micronaut.serde.Decoder;
+import io.micronaut.serde.csv.introspection.CsvFormatConfig;
 
 import java.io.IOException;
 import java.util.List;
@@ -36,5 +37,18 @@ public interface CsvStreamDecoder extends Decoder {
      */
     default List<String> headerColumns() {
         return List.of();
+    }
+
+    /**
+     * Overrides the format used to parse the stream, for example when the caller supplies a
+     * header with an ABSENT mode so the first record is not consumed as a header row.
+     * <p>
+     * Decoders that cannot support an override keep the default behavior.
+     *
+     * @param config The format to use for parsing
+     * @since 3.3.0
+     */
+    default void configureFormat(CsvFormatConfig config) {
+        // No-op by default
     }
 }

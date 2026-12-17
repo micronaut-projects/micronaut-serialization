@@ -554,8 +554,29 @@ public abstract class CsvObjectMapper implements ObjectMapper {
         // Create decoder lazily per iterator to support multiple iterations on re-readable sources
         return () -> {
             CsvStreamDecoder decoder = newDecoder(in, charset);
+            configureHeaderFormat(decoder, elementType, header);
             return new CsvRowIterator<>(decoder, elementType, resolvedShape, header, subtypeRouting, resolver, options);
         };
+    }
+
+    /**
+     * Applies a caller-supplied ABSENT header to the stream decoder so the first record is not
+     * consumed as a header row. For raw map-like targets the supplied column names become the
+     * map keys; for beans the type's CSV columns are kept and only the header mode changes.
+     *
+     * @param decoder The stream decoder
+     * @param elementType The element type
+     * @param header The caller-supplied header
+     */
+    private static void configureHeaderFormat(CsvStreamDecoder decoder, Argument<?> elementType, CsvHeader header) {
+        if (header.mode() != CsvFormat.Header.ABSENT) {
+            return;
+        }
+        CsvFormatConfig base = CsvIntrospection.formatFor(elementType.getType());
+        CsvFormatConfig config = base.columns().isEmpty()
+            ? base.withHeader(CsvFormat.Header.ABSENT).withColumns(true, header.columns())
+            : base.withHeader(CsvFormat.Header.ABSENT);
+        decoder.configureFormat(config);
     }
 
     public <T> Iterable<T> readValues(Reader reader, Argument<T> elementType) {
@@ -600,6 +621,7 @@ public abstract class CsvObjectMapper implements ObjectMapper {
         // caller must provide fresh reader per iteration.
         return () -> {
             CsvStreamDecoder decoder = newDecoder(reader);
+            configureHeaderFormat(decoder, elementType, header);
             return new CsvRowIterator<>(decoder, elementType, resolvedShape, header, subtypeRouting, resolver, options);
         };
     }
