@@ -21,36 +21,41 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The wire type of a Protocol Buffers field follows its declared type: a {@code double} field written as a
  * varint is skipped by a reader of the schema. {@code WRITE_WHOLE_FLOATS_AS_INTEGERS} therefore leaves the
- * encoding of this format alone: a mapper with the feature on writes the bytes that a mapper without it writes.
- * While the feature is on a generated serializer steps aside for the runtime serializer, so one mapper with the
- * feature covers both.
+ * encoding of this format alone, for the generated and for the runtime serializers.
  */
 class WholeFloatsWireCompatibilityTest {
 
     private static final String FEATURE = "micronaut.serde.serialization.write-whole-floats-as-integers";
+    private static final String RUNTIME_SERIALIZERS = "micronaut.serde.serialization.disable-generated-serializer";
 
     private static ApplicationContext plainContext;
     private static ApplicationContext wholeFloatsContext;
+    private static ApplicationContext runtimeWholeFloatsContext;
     private static ProtobufMapper plain;
     private static ProtobufMapper wholeFloats;
+    private static ProtobufMapper runtimeWholeFloats;
 
     @BeforeAll
     static void setup() {
         plainContext = ApplicationContext.run();
         wholeFloatsContext = ApplicationContext.run(Map.of(FEATURE, true));
+        runtimeWholeFloatsContext = ApplicationContext.run(Map.of(FEATURE, true, RUNTIME_SERIALIZERS, true));
         plain = plainContext.getBean(ProtobufMapper.class);
         wholeFloats = wholeFloatsContext.getBean(ProtobufMapper.class);
+        runtimeWholeFloats = runtimeWholeFloatsContext.getBean(ProtobufMapper.class);
     }
 
     @AfterAll
     static void cleanup() {
         plainContext.close();
         wholeFloatsContext.close();
+        runtimeWholeFloatsContext.close();
     }
 
     @Test
     void theFeatureIsOn() {
         assertTrue(wholeFloatsContext.getBean(SerializationConfiguration.class).writeWholeFloatsAsIntegers());
+        assertTrue(runtimeWholeFloatsContext.getBean(SerializationConfiguration.class).writeWholeFloatsAsIntegers());
     }
 
     @Test
@@ -87,17 +92,20 @@ class WholeFloatsWireCompatibilityTest {
             new boolean[] {true}, new Address[0]);
         byte[] expected = plain.writeValueAsBytes(Argument.of(ShapeModels.AsArray.class), value);
         assertArrayEquals(expected, wholeFloats.writeValueAsBytes(Argument.of(ShapeModels.AsArray.class), value));
+        assertArrayEquals(expected, runtimeWholeFloats.writeValueAsBytes(Argument.of(ShapeModels.AsArray.class), value));
         assertArrayEquals(value.wides(), wholeFloats.readValue(expected, Argument.of(ShapeModels.AsArray.class)).wides());
     }
 
     private static <T> void assertSameBytesAndValue(Class<T> type, T value, boolean comparable) throws Exception {
         Argument<T> argument = Argument.of(type);
         byte[] expected = plain.writeValueAsBytes(argument, value);
-        byte[] withFeature = wholeFloats.writeValueAsBytes(argument, value);
-        assertArrayEquals(expected, withFeature, "the feature changes the bytes of " + type.getSimpleName());
+        byte[] generated = wholeFloats.writeValueAsBytes(argument, value);
+        byte[] runtime = runtimeWholeFloats.writeValueAsBytes(argument, value);
+        assertArrayEquals(expected, generated, "the generated serializers change the bytes of " + type.getSimpleName());
+        assertArrayEquals(expected, runtime, "the runtime serializers change the bytes of " + type.getSimpleName());
         if (comparable) {
-            assertEquals(value, plain.readValue(withFeature, argument));
-            assertEquals(value, wholeFloats.readValue(expected, argument));
+            assertEquals(value, plain.readValue(generated, argument));
+            assertEquals(value, wholeFloats.readValue(runtime, argument));
         }
     }
 }

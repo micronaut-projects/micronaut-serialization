@@ -21,13 +21,14 @@ import io.micronaut.serde.Decoder;
 import io.micronaut.serde.Encoder;
 import io.micronaut.serde.support.SerdeRegistrar;
 import io.micronaut.serde.support.util.DecoderValueKind;
+import io.micronaut.serde.util.BuiltInScalarSerializer;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.Arrays;
 
 @Internal
-final class ShortSerde implements SerdeRegistrar<Short>, NumberSerde<Short>, DecoderValueKind.Provider {
+final class ShortSerde implements SerdeRegistrar<Short>, NumberSerde<Short>, DecoderValueKind.Provider, BuiltInScalarSerializer {
     @Override
     public Short deserialize(Decoder decoder,
                              DecoderContext decoderContext,
