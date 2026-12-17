@@ -20,6 +20,7 @@ import io.micronaut.core.beans.BeanIntrospector;
 import io.micronaut.core.beans.BeanProperty;
 import io.micronaut.core.type.Argument;
 import io.micronaut.serde.Decoder;
+import io.micronaut.serde.LimitingStream;
 import io.micronaut.serde.Deserializer;
 import io.micronaut.serde.csv.annotation.CsvFormat;
 import io.micronaut.serde.csv.decoder.CsvDecoder;
@@ -57,11 +58,27 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
     private final CsvLineDecoder codec;
     private final Deserializer.DecoderContext context;
     private final TypePlan plan;
+    private final LimitingStream.RemainingLimits limits;
 
     public CsvBeanDeserializer(Class<?> type, CsvLineDecoder codec, Deserializer.DecoderContext context) {
+        this(type, codec, context, LimitingStream.DEFAULT_LIMITS);
+    }
+
+    /**
+     * Creates a deserializer that propagates the mapper-configured stream limits to the row and
+     * property decoders it creates, so nesting depth and element limits apply consistently.
+     *
+     * @param type The bean type
+     * @param codec The CSV line decoder
+     * @param context The deserializer context
+     * @param limits The stream limits to propagate
+     */
+    public CsvBeanDeserializer(Class<?> type, CsvLineDecoder codec, Deserializer.DecoderContext context,
+                               LimitingStream.RemainingLimits limits) {
         this.type = type;
         this.codec = codec;
         this.context = context;
+        this.limits = limits;
         this.plan = TYPE_PLANS.get(type);
     }
 
@@ -220,7 +237,7 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
         Deserializer<?> deserializer = propertyDeserializer(bp);
         Argument<Object> arg = plan.propArguments().get(bp.getName());
         if (deserializer != null && arg != null) {
-            CsvDecoder propDecoder = CsvDecoder.forRow(Map.of(bp.getName(), normalized), fmt.nullOnEmpty(), codec);
+            CsvDecoder propDecoder = CsvDecoder.forRow(Map.of(bp.getName(), normalized), fmt.nullOnEmpty(), codec, this.limits);
             // Position the decoder at the cell value so inherited coercion applies.
             propDecoder.nextToken(); // START_OBJECT -> KEY
             propDecoder.nextToken(); // KEY -> STRING
@@ -231,8 +248,11 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
                 // decoder positioned at the resulting record. Always use CsvBeanDeserializer for
                 // inline beans to ensure CSV token stream compatibility, even if the nested type
                 // has a generated serde (which expects JSON tokens).
-                CsvDecoder inlineDecoder = propDecoder.decodeInlineObject(CsvIntrospection.formatFor(arg));
-                Deserializer<?> inlineDeserializer = new CsvBeanDeserializer(arg.getType(), codec, context);
+                // The nested bean is one level deeper, so it gets child limits: the mapper's
+                // maximum nesting depth is enforced per level.
+                LimitingStream.RemainingLimits child = propDecoder.nestedLimits();
+                CsvDecoder inlineDecoder = propDecoder.decodeInlineObject(CsvIntrospection.formatFor(arg), child);
+                Deserializer<?> inlineDeserializer = new CsvBeanDeserializer(arg.getType(), codec, context, child);
                 result = inlineDeserializer.deserializeNullable(inlineDecoder, context, arg);
             } else {
                 result = deserializer.deserializeNullable(propDecoder, context, arg);
@@ -277,7 +297,7 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
         }
         try {
             if (CsvObjectMapper.needsCsvBeanSerde(arg.getType())) {
-                return new CsvBeanDeserializer(arg.getType(), codec, context);
+                return new CsvBeanDeserializer(arg.getType(), codec, context, this.limits);
             }
             return context.findDeserializer(arg).createSpecific(context, arg);
         } catch (Exception ignored) {

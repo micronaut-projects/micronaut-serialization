@@ -16,9 +16,12 @@
 package io.micronaut.serde.csv
 
 import io.micronaut.core.type.Argument
+import io.micronaut.context.ApplicationContext
 import io.micronaut.serde.csv.annotation.CsvFormat
 import io.micronaut.serde.csv.error.CsvException
 import io.micronaut.serde.csv.error.CsvShapeException
+import io.micronaut.serde.config.SerdeConfiguration
+import io.micronaut.serde.exceptions.SerdeException
 import io.micronaut.test.extensions.spock.annotation.MicronautTest
 import jakarta.inject.Inject
 import spock.lang.Specification
@@ -547,6 +550,30 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         // uses its own buffer and the outer output is clean. Without reentrancy, the nested write
         // resets the shared buffer and corrupts the outer output.
         csv.trim() == "id,inner\n1,leaf"
+    }
+
+    void "stream limits propagate to nested inline beans when reading"() {
+        given:
+        def value = new CsvDepth4("root", new CsvDepth3("l3", new CsvDepth2("l2", new CsvDepth1("l1", "leaf"))))
+        // Four nested beans inline in a single cell: name,next / root,l3|l2;l1:leaf
+        def csv = "name,next\nroot,l3|l2;l1:leaf\n"
+
+        when: 'a mapper with a deep enough limit reads the nested value'
+        def deepContext = ApplicationContext.run(['micronaut.serde.maximum-nesting-depth': '16'])
+        def deep = mapper.cloneWithConfiguration(deepContext.getBean(SerdeConfiguration), null, null)
+        deepContext.close()
+
+        then:
+        deep.readValue(csv, Argument.of(CsvDepth4)) == value
+
+        when: 'a mapper with a shallow nesting limit rejects the same deeply nested value'
+        def limitedContext = ApplicationContext.run(['micronaut.serde.maximum-nesting-depth': '1'])
+        def limited = mapper.cloneWithConfiguration(limitedContext.getBean(SerdeConfiguration), null, null)
+        limitedContext.close()
+        limited.readValue(csv, Argument.of(CsvDepth4))
+
+        then:
+        thrown(SerdeException)
     }
 
     void "json renamed property round trips without csv annotations"() {

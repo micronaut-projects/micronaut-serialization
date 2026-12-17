@@ -653,7 +653,7 @@ public abstract class CsvObjectMapper implements ObjectMapper {
     public <T> @Nullable T read(List<String> value, Class<T> type) throws IOException {
         CsvFormatConfig format = CsvIntrospection.formatFor(type);
         Map<String, @Nullable String> row = CsvRecordMappings.rowToPropertyMap(format, value);
-        Decoder rowDecoder = CsvDecoder.forRow(row, format.nullOnEmpty(), this::decodeCsvLine);
+        Decoder rowDecoder = CsvDecoder.forRow(row, format.nullOnEmpty(), this::decodeCsvLine, streamLimits);
         return deserializeRow(rowDecoder, Argument.of(type));
     }
 
@@ -854,7 +854,7 @@ public abstract class CsvObjectMapper implements ObjectMapper {
     @SuppressWarnings("unchecked")
     private <T> Deserializer<? extends T> createDeserializer(Deserializer.DecoderContext context, Argument<T> type) throws IOException {
         if (NEEDS_CSV_BEAN_SERDE.get(type.getType())) {
-            return (Deserializer<? extends T>) new CsvBeanDeserializer(type.getType(), this::decodeCsvLine, context);
+            return (Deserializer<? extends T>) new CsvBeanDeserializer(type.getType(), this::decodeCsvLine, context, streamLimits);
         }
         return context.findDeserializer(type).createSpecific(context, type);
     }
@@ -1178,19 +1178,19 @@ public abstract class CsvObjectMapper implements ObjectMapper {
                     if (runtimeType != null) {
                         Argument<? extends T> subtypeArg = Argument.of((Class<? extends T>) runtimeType);
                         @SuppressWarnings("unchecked")
-                        Deserializer<? extends T> subtypeDeser = (Deserializer<? extends T>) new CsvBeanDeserializer(runtimeType, CsvObjectMapper.this::decodeCsvLine, context);
+                        Deserializer<? extends T> subtypeDeser = (Deserializer<? extends T>) new CsvBeanDeserializer(runtimeType, CsvObjectMapper.this::decodeCsvLine, context, streamLimits);
                         // Project row onto requested header columns, supplying null for missing trailing cells
                         CsvFormatConfig subtypeFormat = CsvIntrospection.formatFor(runtimeType);
                         Map<String, @Nullable String> projectedRow = projectRow(rawRow, subtypeFormat);
                         Map<String, @Nullable String> propRow = normalizeRow(subtypeFormat, projectedRow);
-                        CsvDecoder propDecoder = CsvDecoder.forRow(propRow, subtypeFormat.nullOnEmpty(), CsvObjectMapper.this::decodeCsvLine);
+                        CsvDecoder propDecoder = CsvDecoder.forRow(propRow, subtypeFormat.nullOnEmpty(), CsvObjectMapper.this::decodeCsvLine, streamLimits);
                         result = (T) subtypeDeser.deserializeNullable(propDecoder, context, (Argument) subtypeArg);
                     } else if (deserializer != null) {
                         // Project row onto requested header columns
                         CsvFormatConfig format = CsvIntrospection.formatFor(type);
                         Map<String, @Nullable String> projectedRow = projectRow(rawRow, format);
                         Map<String, @Nullable String> propRow = normalizeRow(format, projectedRow);
-                        CsvDecoder propDecoder = CsvDecoder.forRow(propRow, format.nullOnEmpty(), CsvObjectMapper.this::decodeCsvLine);
+                        CsvDecoder propDecoder = CsvDecoder.forRow(propRow, format.nullOnEmpty(), CsvObjectMapper.this::decodeCsvLine, streamLimits);
                         result = deserializeRow(propDecoder, type, context, deserializer);
                     } else {
                         if (hasSubtypeRouting) {
@@ -1205,7 +1205,7 @@ public abstract class CsvObjectMapper implements ObjectMapper {
                     CsvFormatConfig format = CsvIntrospection.formatFor(type);
                     Map<String, @Nullable String> projectedRow = projectRow(rawRow, format);
                     Map<String, @Nullable String> propRow = normalizeRow(format, projectedRow);
-                    CsvDecoder propDecoder = CsvDecoder.forRow(propRow, format.nullOnEmpty(), CsvObjectMapper.this::decodeCsvLine);
+                    CsvDecoder propDecoder = CsvDecoder.forRow(propRow, format.nullOnEmpty(), CsvObjectMapper.this::decodeCsvLine, streamLimits);
                     result = deserializeRow(propDecoder, type, context, deserializer);
                 } else {
                     throw new NoSuchElementException();
