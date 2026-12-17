@@ -27,6 +27,7 @@ import io.micronaut.serde.reference.AbstractPropertyReferenceManager;
 import io.micronaut.serde.reference.PropertyReference;
 import io.micronaut.serde.reference.SerializationReference;
 import io.micronaut.serde.support.reference.DocumentIdSerializationReference;
+import io.micronaut.serde.util.BuiltInScalarSerializerLookup;
 import io.micronaut.serde.util.DocumentContextTracker;
 import io.micronaut.serde.util.DocumentSerdes;
 import org.jspecify.annotations.Nullable;
@@ -41,7 +42,7 @@ import java.util.Set;
  * @since 1.0.0
  */
 @Internal
-class DefaultEncoderContext extends AbstractPropertyReferenceManager implements Serializer.EncoderContext, DocumentSerdes, DocumentContextTracker {
+class DefaultEncoderContext extends AbstractPropertyReferenceManager implements Serializer.EncoderContext, DocumentSerdes, DocumentContextTracker, BuiltInScalarSerializerLookup {
     // The serdes specialized for this document by serdes kept between documents, created on first use
     @Nullable
     private IdentityHashMap<Object, Object> documentSerdes;
@@ -70,6 +71,11 @@ class DefaultEncoderContext extends AbstractPropertyReferenceManager implements 
     @Override
     public final <T> Serializer<? super T> findSerializer(Argument<? extends T> forType) throws SerdeException {
         return DefaultSerdeRegistry.trackUserSerde(this, registry.findSerializer(forType));
+    }
+
+    @Override
+    public final boolean hasBuiltInScalarSerializers(int scalars) {
+        return registry.hasBuiltInScalarSerializers(scalars);
     }
 
     @Override
