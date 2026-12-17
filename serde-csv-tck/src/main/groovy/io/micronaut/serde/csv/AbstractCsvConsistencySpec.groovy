@@ -128,6 +128,21 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         line == ["Alice", "42"]
     }
 
+    void "explicit columns honor physical header order when reading"() {
+        given:
+        def value = new CsvExplicitColumns("Zoé", 42)
+
+        when:
+        def csv = mapper.writeToString(Argument.of(CsvExplicitColumns), [value])
+        // The physical file header ("age,name") is reversed vs the explicit columns ("name,age").
+        // Values must bind by physical header name, not by explicit column position.
+        def values = mapper.readAll("age,name\n42,Zoé\n", CsvExplicitColumns).toList()
+
+        then:
+        csv.trim() == "name,age\nZoé,42"
+        values == [new CsvExplicitColumns("Zoé", 42)]
+    }
+
     void "CsvFormat with all ignored properties does not leak via fallback (A2)"() {
         given:
         def value = new CsvFormatIgnored("secret1", "secret2")

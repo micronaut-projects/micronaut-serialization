@@ -129,11 +129,13 @@ public final class CsvFormats {
             CsvFormatConfig c = k.config();
             CSVFormat.Builder builder = apply(c);
             if (c.hasHeader()) {
-                if (c.explicitColumns()) {
-                    builder.setHeader(c.columns().toArray(new String[0]));
-                } else {
-                    builder.setHeader();
-                }
+                // Always auto-detect the physical header from the file. Explicit columns must
+                // not replace the physical header, otherwise data cells are bound by explicit
+                // column position instead of physical header order and values can swap when
+                // the file's column order differs from the configured column order. Explicit
+                // columns are applied at the mapping/projection layer (validateHeaderOnce /
+                // projectRow) instead.
+                builder.setHeader();
                 builder.setSkipHeaderRecord(true);
             }
             return builder.get();
