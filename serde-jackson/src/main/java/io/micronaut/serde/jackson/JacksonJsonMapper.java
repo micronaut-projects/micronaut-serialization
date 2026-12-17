@@ -162,7 +162,7 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
     public JsonMapper createSpecific(Argument<?> type) {
         @Nullable Class<?> viewClass = JsonViewUtil.extractView(serdeConfiguration, type, view);
         if (BeanInitializations.isActive()) {
-            return new JacksonJsonMapper(registry, streamConfig, serdeConfiguration, jacksonConfiguration, jsonFactory, viewClass, type, null, null);
+            return new JacksonJsonMapper(registry, streamConfig, serdeConfiguration, jacksonConfiguration, factories, viewClass, type, null, null);
         }
         JacksonJsonMapper mapper;
         try {
