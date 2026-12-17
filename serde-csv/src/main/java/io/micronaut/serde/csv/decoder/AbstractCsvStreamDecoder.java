@@ -150,7 +150,7 @@ public abstract class AbstractCsvStreamDecoder implements CsvStreamDecoder {
     }
 
     @Override
-    public Decoder decodeBuffer() throws IOException {
+    public Decoder decodeBuffer() {
         return currentRow == null ? this : currentRow.decodeBuffer();
     }
 

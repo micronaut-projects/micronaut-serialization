@@ -43,7 +43,6 @@ import org.jspecify.annotations.Nullable;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.io.Writer;
 import java.lang.annotation.Documented;
 import java.nio.charset.Charset;
 import java.lang.annotation.ElementType;
@@ -149,7 +148,7 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
     }
 
     @SuppressWarnings("unchecked")
-    private <E> T readIterable(Argument<T> type, Argument<E> elementType, InputStream inputStream, Charset charset) throws IOException {
+    private <E> T readIterable(Argument<T> type, Argument<E> elementType, InputStream inputStream, Charset charset) {
         // For HTTP list reads, the header is present in the body. Let the backend mapper
         // read it and project onto the declared CsvHeader derived from the element type.
         CsvHeader header = deriveHeaderFromType(type, elementType);

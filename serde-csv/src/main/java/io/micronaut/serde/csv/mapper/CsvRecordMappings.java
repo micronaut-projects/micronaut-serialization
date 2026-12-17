@@ -104,7 +104,7 @@ public final class CsvRecordMappings {
      * @param values The positional values
      * @return The values keyed by bean property name
      */
-    public static Map<String, @Nullable String> rowToPropertyMap(CsvFormatConfig config, List<String> values) {
+    public static Map<String, @Nullable String> rowToPropertyMap(CsvFormatConfig config, List<@Nullable String> values) {
         List<String> columns = config.columns();
         List<String> propertyNames = config.propertyNames();
         int size = Math.min(columns.size(), propertyNames.size());

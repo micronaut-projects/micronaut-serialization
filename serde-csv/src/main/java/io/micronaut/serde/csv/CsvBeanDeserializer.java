@@ -102,7 +102,7 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
                 propToCol.put(col, col);
             }
         }
-        Map<String, Object> valueByPropName = new LinkedHashMap<>();
+        Map<String, @Nullable Object> valueByPropName = new LinkedHashMap<>();
         List<BeanProperty<?, ?>> props = plan.props();
         for (BeanProperty<?, ?> bp : props) {
             String propName = bp.getName();
@@ -122,20 +122,16 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
         // where constructor parameter order differs from property declaration order.
         List<Argument<?>> ctorArgs = new ArrayList<>();
         List<BeanProperty<?, ?>> ctorProps = new ArrayList<>();
-        if (introspection != null) {
-            // Get constructor arguments in declaration order
-            for (Argument<?> ctorArg : introspection.getConstructorArguments()) {
-                String propName = ctorArg.getName();
-                if (propName != null) {
-                    ctorArgs.add(ctorArg);
-                    BeanProperty<?, ?> bp = plan.propMap().get(propName);
-                    if (bp != null) {
-                        ctorProps.add(bp);
-                    }
-                }
+        // Get constructor arguments in declaration order
+        for (Argument<?> ctorArg : introspection.getConstructorArguments()) {
+            String propName = ctorArg.getName();
+            ctorArgs.add(ctorArg);
+            BeanProperty<?, ?> bp = plan.propMap().get(propName);
+            if (bp != null) {
+                ctorProps.add(bp);
             }
         }
-        Object[] args = new Object[ctorArgs.size()];
+        @Nullable Object[] args = new Object[ctorArgs.size()];
         for (int i = 0; i < ctorArgs.size(); i++) {
             args[i] = valueByPropName.get(ctorArgs.get(i).getName());
         }
@@ -151,14 +147,12 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
                 for (int i = 0; i < ctorArgs.size(); i++) {
                     String propName = ctorArgs.get(i).getName();
                     Object v = args[i];
-                    if (propName != null) {
-                        BeanProperty<?, ?> bp = plan.propMap().get(propName);
-                        if (bp != null) {
-                            try {
-                                ((BeanProperty<Object, Object>) bp).set(instance, v);
-                            } catch (UnsupportedOperationException _ignored) {
-                                // read-only property: skip
-                            }
+                    BeanProperty<?, ?> bp = plan.propMap().get(propName);
+                    if (bp != null) {
+                        try {
+                            ((BeanProperty<Object, Object>) bp).set(instance, v);
+                        } catch (UnsupportedOperationException _ignored) {
+                            // read-only property: skip
                         }
                     }
                 }
@@ -184,13 +178,11 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
                     for (int i = 0; i < ctorArgs.size(); i++) {
                         String propName = ctorArgs.get(i).getName();
                         Object v = defaults[i];
-                        if (propName != null) {
-                            BeanProperty<?, ?> bp = plan.propMap().get(propName);
-                            if (bp != null) {
-                                try {
-                                    ((BeanProperty<Object, Object>) bp).set(instance, v);
-                                } catch (UnsupportedOperationException _ignored) {
-                                }
+                        BeanProperty<?, ?> bp = plan.propMap().get(propName);
+                        if (bp != null) {
+                            try {
+                                ((BeanProperty<Object, Object>) bp).set(instance, v);
+                            } catch (UnsupportedOperationException _) {
                             }
                         }
                     }
@@ -199,7 +191,7 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
                             Object v = valueByPropName.get(bp.getName());
                             try {
                                 ((BeanProperty<Object, Object>) bp).set(instance, v);
-                            } catch (UnsupportedOperationException _ignored) {
+                            } catch (UnsupportedOperationException _) {
                             }
                         }
                     }
@@ -213,7 +205,7 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
                 if (!ctorProps.contains(bp)) {
                     try {
                         ((BeanProperty<Object, Object>) bp).set(instance, valueByPropName.get(bp.getName()));
-                    } catch (UnsupportedOperationException _ignored) {
+                    } catch (UnsupportedOperationException _) {
                         // read-only property: skip
                     }
                 }

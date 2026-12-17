@@ -43,10 +43,7 @@ public class CommonsCsvEncoder extends CsvEncoder {
     private volatile CSVPrinter printer;
     @Nullable
     private final List<String> header;
-    @Nullable
     private final OutputStream outputStream;
-    @Nullable
-    private final Writer writer;
     private final Charset charset;
     private volatile boolean headerWritten;
 
@@ -56,23 +53,8 @@ public class CommonsCsvEncoder extends CsvEncoder {
 
     public CommonsCsvEncoder(OutputStream outputStream, @Nullable List<String> header, Charset charset) {
         this.outputStream = outputStream;
-        this.writer = null;
         this.header = header;
         this.charset = charset;
-    }
-
-    public CommonsCsvEncoder(Writer writer) {
-        this.outputStream = null;
-        this.writer = writer;
-        this.header = null;
-        this.charset = CsvObjectMapper.DEFAULT_CHARSET;
-    }
-
-    public CommonsCsvEncoder(Writer writer, @Nullable List<String> header) {
-        this.outputStream = null;
-        this.writer = writer;
-        this.header = header;
-        this.charset = CsvObjectMapper.DEFAULT_CHARSET;
     }
 
     // Commons CSV needs String cells; storing them directly avoids both boxing the primitive
@@ -145,7 +127,7 @@ public class CommonsCsvEncoder extends CsvEncoder {
                         .setRecordSeparator(lineSeparator())
                         .setNullString(nullValue())
                         .get();
-                    p = new CSVPrinter(Objects.requireNonNullElseGet(writer, () -> new OutputStreamWriter(outputStream, charset)), format);
+                    p = new CSVPrinter(new OutputStreamWriter(outputStream, charset), format);
                     if (header != null && !header.isEmpty()) {
                         p.printRecord((Object[]) header.toArray(new String[0]));
                     }
@@ -196,11 +178,7 @@ public class CommonsCsvEncoder extends CsvEncoder {
                     .setRecordSeparator(lineSeparator())
                     .setNullString(nullValue())
                     .get();
-                if (writer != null) {
-                    p = new CSVPrinter(writer, format);
-                } else {
-                    p = new CSVPrinter(new OutputStreamWriter(outputStream, charset), format);
-                }
+                p = new CSVPrinter(new OutputStreamWriter(outputStream, charset), format);
                 p.printRecord((Object[]) header.toArray(new String[0]));
                 p.flush();
                 p.close();

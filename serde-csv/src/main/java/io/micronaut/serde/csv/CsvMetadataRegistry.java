@@ -116,7 +116,7 @@ public class CsvMetadataRegistry {
         Collection<? extends BeanIntrospection<? extends Object>> subtypes;
         try {
             @SuppressWarnings("unchecked")
-            var s = (Collection<BeanIntrospection<? extends Object>>) registry.getDeserializableSubtypes(rawType);
+            var s = (Collection<BeanIntrospection<?>>) registry.getDeserializableSubtypes(rawType);
             subtypes = s;
         } catch (Exception e) {
             subtypes = List.of();
@@ -131,7 +131,7 @@ public class CsvMetadataRegistry {
         List<String> union = new ArrayList<>();
         // First, collect discriminator column from parent/subtype metadata
         String discriminatorColumn = null;
-        BeanIntrospection<?> parentIntrospection = null;
+        BeanIntrospection<?> parentIntrospection;
         try {
             parentIntrospection = BeanIntrospector.SHARED.findIntrospection(rawType).orElse(null);
             if (parentIntrospection != null) {

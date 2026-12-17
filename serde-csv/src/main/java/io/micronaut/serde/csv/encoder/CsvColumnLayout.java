@@ -60,7 +60,7 @@ public record CsvColumnLayout(List<String> columns,
                 (a, b) -> a,
                 () -> new java.util.LinkedHashMap<>(columns.size() * 2)
             ));
-        if (propertyNames != null && propertyNames.size() == columns.size()) {
+        if (propertyNames.size() == columns.size()) {
             for (int i = 0; i < columns.size(); i++) {
                 String propName = propertyNames.get(i);
                 if (!propName.equals(columns.get(i))) {

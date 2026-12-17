@@ -85,11 +85,9 @@ public final class CsvBeanSerializer implements Serializer<Object> {
             // Skip property if it has @JsonView and the current view doesn't match
             if (property != null) {
                 AnnotationMetadata propMetadata = property.getAnnotationMetadata();
-                if (propMetadata != null) {
-                    Class<?>[] propertyViews = propMetadata.classValues("com.fasterxml.jackson.annotation.JsonView");
-                    if (propertyViews != null && propertyViews.length > 0 && !context.hasView(propertyViews)) {
-                        continue;
-                    }
+                Class<?>[] propertyViews = propMetadata.classValues("com.fasterxml.jackson.annotation.JsonView");
+                if (propertyViews.length > 0 && !context.hasView(propertyViews)) {
+                    continue;
                 }
             }
             String column = columns.get(i);

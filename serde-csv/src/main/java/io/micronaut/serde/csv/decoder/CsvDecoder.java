@@ -28,6 +28,7 @@ import org.jspecify.annotations.Nullable;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -41,12 +42,12 @@ public abstract class CsvDecoder extends AbstractStreamDecoder implements CsvStr
     private final Map<String, @Nullable String> row;
     private final boolean nullOnEmpty;
     private final @Nullable CsvLineDecoder lineDecoder;
-    private AbstractStreamDecoder.@Nullable TokenType token = AbstractStreamDecoder.TokenType.START_OBJECT;
+    private @Nullable TokenType token = AbstractStreamDecoder.TokenType.START_OBJECT;
     @Nullable
     private String currentKey;
     @Nullable
     private String currentValue;
-    private java.util.Iterator<java.util.Map.Entry<String, @Nullable String>> entryIterator;
+    private final Iterator<Map.Entry<String, @Nullable String>> entryIterator;
 
     protected CsvDecoder(Map<String, @Nullable String> row,
                          boolean nullOnEmpty,
@@ -101,11 +102,10 @@ public abstract class CsvDecoder extends AbstractStreamDecoder implements CsvStr
             return;
         }
         switch (t) {
-            case START_OBJECT -> advanceToKeyOrEnd();
+            case START_OBJECT, STRING, NULL -> advanceToKeyOrEnd();
             case KEY -> token = currentValue == null && nullOnEmpty
                 ? TokenType.NULL
                 : TokenType.STRING;
-            case STRING, NULL -> advanceToKeyOrEnd();
             case END_OBJECT -> token = null;
             default -> {
                 // no-op
