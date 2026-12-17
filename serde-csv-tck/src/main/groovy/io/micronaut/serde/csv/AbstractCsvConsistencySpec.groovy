@@ -1265,6 +1265,24 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         values[1].lives == 9
     }
 
+    void "heterogeneous read projects renamed subtype-only column"() {
+        given:
+        def csv = "type,name,lives,bark_volume\ndog_renamed,Buddy,,7\ncat,Whiskers,9,\n"
+        def header = CsvHeader.of("type", "name", "lives", "bark_volume")
+
+        when:
+        def values = mapper.readValues(new ByteArrayInputStream(csv.bytes), StandardCharsets.UTF_8, Argument.of(CsvHeterogeneousAnimal), header).toList()
+
+        then:
+        values.size() == 2
+        values[0] instanceof CsvHeterogeneousDogRenamed
+        values[0].name == "Buddy"
+        values[0].barkVolume == 7
+        values[1] instanceof CsvHeterogeneousCat
+        values[1].name == "Whiskers"
+        values[1].lives == 9
+    }
+
     void "heterogeneous list round trip"() {
         given:
         def dog = new CsvHeterogeneousDog("Buddy", 10)

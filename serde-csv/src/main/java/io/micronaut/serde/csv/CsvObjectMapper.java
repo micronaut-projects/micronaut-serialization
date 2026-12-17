@@ -1287,10 +1287,10 @@ public abstract class CsvObjectMapper implements ObjectMapper {
         }
 
         /**
-         * Projects the raw row (keyed by bean property names) onto the requested header columns.
-         * Header columns (file column names) are translated to property names using the format's
-         * column mapping before lookup, so renamed columns (@CsvProperty(name=...)) resolve
-         * correctly. Missing columns become null. Extra columns are dropped.
+         * Projects the raw row (keyed by file column names) onto the requested header columns,
+         * translating each file column to the matching bean property name using the format's
+         * column mapping so renamed columns (e.g. {@code bark_volume} -> {@code barkVolume})
+         * resolve correctly. Missing columns become null. Extra columns are dropped.
          */
         private Map<String, @Nullable String> projectRow(Map<String, @Nullable String> rawRow,
                                                           CsvFormatConfig format) {
@@ -1303,7 +1303,9 @@ public abstract class CsvObjectMapper implements ObjectMapper {
             for (String col : header.columns()) {
                 int idx = columns.indexOf(col);
                 String propName = (idx >= 0 && idx < propertyNames.size()) ? propertyNames.get(idx) : col;
-                projected.put(propName, rawRow.get(propName));
+                // The raw row is keyed by the physical file columns, so look up the value by
+                // the file column rather than by the translated property name.
+                projected.put(propName, rawRow.get(col));
             }
             return projected;
         }
