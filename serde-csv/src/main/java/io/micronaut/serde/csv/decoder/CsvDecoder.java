@@ -158,9 +158,10 @@ public abstract class CsvDecoder extends AbstractStreamDecoder implements CsvStr
      * @param format The format of the inline value
      * @return A decoder positioned at the start of the inline record
      * @throws IOException If the cell cannot be decoded
+     * @throws io.micronaut.serde.exceptions.SerdeException If the nesting depth limit is exceeded
      */
     public CsvDecoder decodeInlineObject(CsvFormatConfig format) throws IOException {
-        return decodeInlineObject(format, getLimits());
+        return decodeInlineObject(format, nestedLimits());
     }
 
     /**
