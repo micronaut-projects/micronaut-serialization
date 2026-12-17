@@ -15,7 +15,6 @@
  */
 package io.micronaut.serde.csv;
 
-import io.micronaut.core.annotation.AnnotationMetadata;
 import io.micronaut.core.beans.BeanIntrospection;
 import io.micronaut.core.beans.BeanIntrospector;
 import io.micronaut.core.beans.BeanProperty;
@@ -82,10 +81,10 @@ public final class CsvBeanSerializer implements Serializer<Object> {
         CsvEncoder csvEncoder = (CsvEncoder) encoder.encodeObject(type);
         for (int i = 0; i < columns.size(); i++) {
             BeanProperty<?, ?> property = properties.get(i);
-            // Skip property if it has @JsonView and the current view doesn't match
+            // Skip property if it has a JSON view and the current view doesn't include it.
+            // Both @JsonView and @SerdeConfig(views = ...) are honored, matching the shared serde rules.
             if (property != null) {
-                AnnotationMetadata propMetadata = property.getAnnotationMetadata();
-                Class<?>[] propertyViews = propMetadata.classValues("com.fasterxml.jackson.annotation.JsonView");
+                Class<?>[] propertyViews = CsvColumnResolution.propertyViews(property);
                 if (propertyViews.length > 0 && !context.hasView(propertyViews)) {
                     continue;
                 }

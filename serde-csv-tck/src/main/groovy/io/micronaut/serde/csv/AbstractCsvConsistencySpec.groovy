@@ -1625,6 +1625,36 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         sorted.age == "30"
     }
 
+    void "serializes view-sensitive properties out of derived and explicit headers"() {
+        given:
+        def value = new CsvViewSerdeBean("Alice", "S3CR3T")
+        def publicMapper = mapper.cloneWithViewClass(CsvViewBean.CsvViews.Public)
+
+        when:
+        def derived = publicMapper.writeToString(Argument.of(CsvViewSerdeBean), [value])
+        def reordered = publicMapper.writeToString(Argument.of(CsvViewSerdeBean), [value], ["secret", "name"])
+        def full = mapper.writeToString(Argument.of(CsvViewSerdeBean), [value])
+
+        then:
+        derived.trim() == "name\nAlice"
+        reordered.trim() == "name\nAlice"
+        full.trim() == "name,secret\nAlice,S3CR3T"
+    }
+
+    void "serializes view-sensitive generated beans out of explicit headers"() {
+        given:
+        def value = new CsvViewBean("Alice", "S3CR3T")
+        def publicMapper = mapper.cloneWithViewClass(CsvViewBean.CsvViews.Public)
+
+        when:
+        def reordered = publicMapper.writeToString(Argument.of(CsvViewBean), [value], ["secret", "name"])
+        def full = mapper.writeToString(Argument.of(CsvViewBean), [value], ["secret", "name"])
+
+        then:
+        reordered.trim() == "name\nAlice"
+        full.trim() == "secret,name\nS3CR3T,Alice"
+    }
+
     void "cloneWithViewClass carries view to cloned mapper"() {
         given:
         def value = new CsvViewBean("Alice", "S3CR3T")

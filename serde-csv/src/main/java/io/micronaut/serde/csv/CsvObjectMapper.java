@@ -317,16 +317,15 @@ public abstract class CsvObjectMapper implements ObjectMapper {
             return;
         }
         CsvFormatConfig format = CsvIntrospection.formatFor(type.getType());
+        CsvColumnResolution.ResolvedColumns effective = effectiveColumns(type, null);
         try (CsvEncoder encoder = newEncoder(outputStream, DEFAULT_CHARSET)) {
             encoder.setLineEncoder(this::encodeCsvLine);
             encoder.configure(format);
-            if (format.writeHeader()) {
-                List<String> headerCols = !format.columns().isEmpty()
-                    ? format.columns()
-                    : format.propertyNames();
-                if (!headerCols.isEmpty()) {
-                    encoder.writeHeader(headerCols);
-                }
+            if (!effective.columns().isEmpty()) {
+                encoder.configureColumns(CsvColumnLayout.of(effective.columns(), effective.propertyNames(), null));
+            }
+            if (format.writeHeader() && !effective.columns().isEmpty()) {
+                encoder.writeHeader(effective.columns());
             }
             serialize(encoder, object, type);
         }
@@ -338,16 +337,15 @@ public abstract class CsvObjectMapper implements ObjectMapper {
             return;
         }
         CsvFormatConfig format = CsvIntrospection.formatFor(type.getType());
+        CsvColumnResolution.ResolvedColumns effective = effectiveColumns(type, null);
         try (CsvEncoder encoder = newEncoder(outputStream, charset)) {
             encoder.setLineEncoder(this::encodeCsvLine);
             encoder.configure(format);
-            if (format.writeHeader()) {
-                List<String> headerCols = !format.columns().isEmpty()
-                    ? format.columns()
-                    : format.propertyNames();
-                if (!headerCols.isEmpty()) {
-                    encoder.writeHeader(headerCols);
-                }
+            if (!effective.columns().isEmpty()) {
+                encoder.configureColumns(CsvColumnLayout.of(effective.columns(), effective.propertyNames(), null));
+            }
+            if (format.writeHeader() && !effective.columns().isEmpty()) {
+                encoder.writeHeader(effective.columns());
             }
             serialize(encoder, object, type);
         }
@@ -391,6 +389,50 @@ public abstract class CsvObjectMapper implements ObjectMapper {
         );
     }
 
+    /**
+     * Resolves the columns to write for the given element type, applying the current JSON view
+     * and CSV ignore rules. When an explicit header is supplied, the caller's column order is
+     * preserved but excluded columns are removed and the aligned property names are returned.
+     *
+     * @param elementType The element type
+     * @param header      The caller-supplied header, or {@code null} to derive columns from the type
+     * @return The effective columns and aligned property names
+     * @since 3.3.0
+     */
+    private CsvColumnResolution.ResolvedColumns effectiveColumns(Argument<?> elementType, @Nullable CsvHeader header) {
+        CsvFormatConfig format = CsvIntrospection.formatFor(elementType.getType());
+        BeanIntrospection<?> introspection = BeanIntrospector.SHARED.findIntrospection(elementType.getType()).orElse(null);
+        if (introspection == null) {
+            List<String> columns = header != null ? header.columns() : format.columns();
+            return new CsvColumnResolution.ResolvedColumns(columns, columns);
+        }
+        if (header == null) {
+            return CsvColumnResolution.resolveColumns(format, introspection, view);
+        }
+        Map<String, String> columnToProperty = new LinkedHashMap<>();
+        List<String> formatColumns = format.columns();
+        List<String> formatProperties = format.propertyNames();
+        for (int i = 0; i < formatColumns.size(); i++) {
+            String property = i < formatProperties.size() ? formatProperties.get(i) : formatColumns.get(i);
+            columnToProperty.put(formatColumns.get(i), property);
+            columnToProperty.put(property, property);
+        }
+        List<String> columns = new ArrayList<>(header.columns().size());
+        List<String> propertyNames = new ArrayList<>(header.columns().size());
+        for (String column : header.columns()) {
+            String property = columnToProperty.getOrDefault(column, column);
+            BeanProperty<?, ?> beanProperty = introspection.getProperty(property).orElse(null);
+            if (beanProperty != null
+                && (CsvColumnResolution.isIgnored(beanProperty)
+                    || !CsvColumnResolution.hasView(CsvColumnResolution.propertyViews(beanProperty), view))) {
+                continue;
+            }
+            columns.add(column);
+            propertyNames.add(property);
+        }
+        return new CsvColumnResolution.ResolvedColumns(List.copyOf(columns), List.copyOf(propertyNames));
+    }
+
     private <T> void writeValuesInternal(Iterable<? extends T> values,
                                          Argument<T> elementType,
                                          @Nullable CsvHeader header,
@@ -404,13 +446,10 @@ public abstract class CsvObjectMapper implements ObjectMapper {
                 // Configure column projection for heterogeneous lists. Only when there are
                 // columns to project onto; an empty column set disables projection (legacy
                 // append mode) so values are not silently dropped.
-                List<String> cols = header != null ? header.columns() : format.columns();
+                CsvColumnResolution.ResolvedColumns effective = effectiveColumns(elementType, header);
+                List<String> cols = effective.columns();
                 if (!cols.isEmpty()) {
-                    List<String> propNames = cols;
-                    if (!format.propertyNames().isEmpty() && format.propertyNames().size() == cols.size()) {
-                        propNames = format.propertyNames();
-                    }
-                    CsvColumnLayout layout = CsvColumnLayout.of(cols, propNames, options.unknownColumns());
+                    CsvColumnLayout layout = CsvColumnLayout.of(cols, effective.propertyNames(), options.unknownColumns());
                     csvEncoder.configureColumns(layout);
                 }
                 if (header != null) {
@@ -423,10 +462,9 @@ public abstract class CsvObjectMapper implements ObjectMapper {
                     }
                 } else if (format.writeHeader()) {
                     // No explicit header passed, but the format requests one:
-                    // use explicit columns if configured, otherwise property names.
-                    List<String> headerCols = !cols.isEmpty() ? cols : format.propertyNames();
-                    if (!headerCols.isEmpty()) {
-                        csvEncoder.writeHeader(headerCols);
+                    // use the effective columns (view-filtered) if configured, otherwise property names.
+                    if (!cols.isEmpty()) {
+                        csvEncoder.writeHeader(cols);
                     }
                 }
             }
