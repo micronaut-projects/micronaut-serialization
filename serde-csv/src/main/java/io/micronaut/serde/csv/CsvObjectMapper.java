@@ -469,14 +469,8 @@ public abstract class CsvObjectMapper implements ObjectMapper {
                 }
             }
             try (Serializer.EncoderContext context = registry.newEncoderContext(JsonViewUtil.extractView(serdeConfiguration, elementType, view))) {
-                Serializer<? super T> declaredSerializer = null;
                 boolean isPolymorphic = hasSubtypes(elementType.getType());
-                if (isPolymorphic) {
-                    // For polymorphic parents, always use the registry serializer (RuntimeTypeSerializer)
-                    // which emits the discriminator and delegates to the runtime subtype serializer.
-                    // This preserves subtype-only fields while still writing the discriminator column.
-                    declaredSerializer = context.findSerializer(elementType).createSpecific(context, elementType);
-                }
+                Serializer<? super T> registrySerializer = null;
                 // Single-slot per-row serializer cache by runtime value class for non-heterogeneous
                 // iterables (matches legacy writeValuesLegacy). Resolving only the declared serializer
                 // breaks List<Map> data declared as String, where each row's runtime class differs.
@@ -487,22 +481,38 @@ public abstract class CsvObjectMapper implements ObjectMapper {
                 for (T value : values) {
                     requireWritable(value);
                     try {
-                        if (declaredSerializer != null) {
-                            declaredSerializer.serialize(encoder, context, elementType, value);
-                        } else {
-                            Class<?> valueType = value.getClass();
-                            if (valueType == cachedType && cachedSerializer != null && cachedArgument != null) {
-                                cachedSerializer.serialize(encoder, context, cachedArgument, value);
-                            } else {
-                                @SuppressWarnings("unchecked")
-                                Argument<Object> valueArg = (Argument<Object>) Argument.of(valueType);
-                                Serializer<Object> serializer = resolveSerializer(encoder, valueType, valueArg, context);
-                                cachedSerializer = serializer;
-                                cachedType = valueType;
-                                cachedArgument = valueArg;
-                                serializer.serialize(encoder, context, valueArg, value);
-                            }
+                        Class<?> valueType = value.getClass();
+                        if (isPolymorphic && NEEDS_CSV_BEAN_SERDE.get(valueType)
+                            && subtypeWritesDiscriminatorAsProperty(valueType, elementType.getType())) {
+                            // Use the runtime subtype's CSV serializer so renamed CSV columns
+                            // (@CsvProperty(name = ...)) are emitted under their CSV names. The
+                            // discriminator is written through the subtype's property when its
+                            // CSV layout includes it.
+                            csvBeanSerializers.get(valueType).serialize(encoder, context, Argument.of(valueType), value);
+                            continue;
                         }
+                        if (isPolymorphic) {
+                            if (registrySerializer == null) {
+                                // For polymorphic parents without a CSV layout for the discriminator,
+                                // use the registry serializer (RuntimeTypeSerializer) which emits the
+                                // discriminator and delegates to the runtime subtype serializer.
+                                registrySerializer = context.findSerializer(elementType).createSpecific(context, elementType);
+                            }
+                            registrySerializer.serialize(encoder, context, elementType, value);
+                            continue;
+                        }
+                        Serializer<Object> serializer;
+                        if (valueType == cachedType && cachedSerializer != null && cachedArgument != null) {
+                            serializer = cachedSerializer;
+                        } else {
+                            @SuppressWarnings("unchecked")
+                            Argument<Object> valueArg = (Argument<Object>) Argument.of(valueType);
+                            serializer = resolveSerializer(encoder, valueType, valueArg, context);
+                            cachedSerializer = serializer;
+                            cachedType = valueType;
+                            cachedArgument = valueArg;
+                        }
+                        serializer.serialize(encoder, context, Argument.of(valueType), value);
                     } catch (IOException e) {
                         throw e;
                     } catch (Exception e) {
@@ -529,6 +539,20 @@ public abstract class CsvObjectMapper implements ObjectMapper {
             return csvBeanSerializers.get(valueType);
         }
         return context.findSerializer(valueArg).createSpecific(context, valueArg);
+    }
+
+    private boolean subtypeWritesDiscriminatorAsProperty(Class<?> subtypeType, Class<?> parentType) {
+        BeanIntrospection<?> parentIntrospection = BeanIntrospector.SHARED.findIntrospection(parentType).orElse(null);
+        if (parentIntrospection == null) {
+            return false;
+        }
+        SubtypeInfo info = SubtypeInfo.createForType(parentIntrospection.getAnnotationMetadata());
+        if (info == null) {
+            return false;
+        }
+        CsvFormatConfig subtypeFormat = CsvIntrospection.formatFor(subtypeType);
+        return subtypeFormat.columns().contains(info.discriminatorName())
+            || subtypeFormat.propertyNames().contains(info.discriminatorName());
     }
 
     private static void requireWritable(@Nullable Object value) throws IOException {

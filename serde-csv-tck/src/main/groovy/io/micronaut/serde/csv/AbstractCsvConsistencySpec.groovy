@@ -1283,6 +1283,25 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         values[1].lives == 9
     }
 
+    void "heterogeneous list write preserves renamed subtype column and discriminator"() {
+        given:
+        def dog = new CsvHeterogeneousDogRenamed("Buddy", 10)
+        def cat = new CsvHeterogeneousCat("Whiskers", 9)
+        def header = CsvHeader.of("type", "name", "bark_volume", "lives")
+
+        when:
+        def output = new ByteArrayOutputStream()
+        mapper.writeValues(output, StandardCharsets.UTF_8, Argument.of(CsvHeterogeneousAnimal), [dog, cat], header)
+        def csv = output.toString(StandardCharsets.UTF_8)
+
+        then:
+        def lines = csv.trim().split("\n")
+        lines.size() == 3
+        lines[0] == "type,name,bark_volume,lives"
+        lines[1] == "dog_renamed,Buddy,10,"
+        lines[2] == "cat,Whiskers,,9"
+    }
+
     void "heterogeneous list round trip"() {
         given:
         def dog = new CsvHeterogeneousDog("Buddy", 10)
