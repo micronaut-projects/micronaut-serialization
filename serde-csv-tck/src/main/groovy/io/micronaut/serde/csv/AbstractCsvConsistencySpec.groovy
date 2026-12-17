@@ -131,6 +131,19 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         line == ["Alice", "42"]
     }
 
+    void "ignored initialized property is not overwritten when reading a mutable bean"() {
+        given:
+        def csv = "name,id\nAlice,1\n"
+
+        when:
+        def value = mapper.readAll(csv, CsvIgnoredInitializedProperty).iterator().next()
+
+        then:
+        value.name == "Alice"
+        value.id == "1"
+        value.secret == "INITIAL"
+    }
+
     void "explicit columns honor physical header order when reading"() {
         given:
         def value = new CsvExplicitColumns("Zoé", 42)

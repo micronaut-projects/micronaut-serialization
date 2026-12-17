@@ -176,13 +176,14 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
                 // Set remaining writable properties not covered by constructor
                 for (BeanProperty<?, ?> bp : props) {
                     String propName = bp.getName();
-                    if (!ctorProps.contains(bp)) {
-                        Object v = valueByPropName.get(propName);
-                        try {
-                            ((BeanProperty<Object, Object>) bp).set(instance, v);
-                        } catch (UnsupportedOperationException _ignored) {
-                            // read-only property: skip
-                        }
+                    if (ctorProps.contains(bp) || CsvColumnResolution.isIgnored(bp)) {
+                        continue;
+                    }
+                    Object v = valueByPropName.get(propName);
+                    try {
+                        ((BeanProperty<Object, Object>) bp).set(instance, v);
+                    } catch (UnsupportedOperationException _ignored) {
+                        // read-only property: skip
                     }
                 }
             } catch (Exception e2) {
@@ -204,12 +205,13 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
                         }
                     }
                     for (BeanProperty<?, ?> bp : props) {
-                        if (!ctorProps.contains(bp)) {
-                            Object v = valueByPropName.get(bp.getName());
-                            try {
-                                ((BeanProperty<Object, Object>) bp).set(instance, v);
-                            } catch (UnsupportedOperationException _) {
-                            }
+                        if (ctorProps.contains(bp) || CsvColumnResolution.isIgnored(bp)) {
+                            continue;
+                        }
+                        Object v = valueByPropName.get(bp.getName());
+                        try {
+                            ((BeanProperty<Object, Object>) bp).set(instance, v);
+                        } catch (UnsupportedOperationException _) {
                         }
                     }
                 }
@@ -219,12 +221,13 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
         // writable properties must be applied here. The fallback path already set them.
         if (!fallbackUsed) {
             for (BeanProperty<?, ?> bp : props) {
-                if (!ctorProps.contains(bp)) {
-                    try {
-                        ((BeanProperty<Object, Object>) bp).set(instance, valueByPropName.get(bp.getName()));
-                    } catch (UnsupportedOperationException _) {
-                        // read-only property: skip
-                    }
+                if (ctorProps.contains(bp) || CsvColumnResolution.isIgnored(bp)) {
+                    continue;
+                }
+                try {
+                    ((BeanProperty<Object, Object>) bp).set(instance, valueByPropName.get(bp.getName()));
+                } catch (UnsupportedOperationException _) {
+                    // read-only property: skip
                 }
             }
         }
