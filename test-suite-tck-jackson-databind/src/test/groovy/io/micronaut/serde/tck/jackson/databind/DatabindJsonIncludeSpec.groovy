@@ -81,7 +81,7 @@ class Test {
 
         where:
             value | result
-            null  | """{}""" // Jackson Databind 3.2 no longer writes a null that differs from the class default
+            null  | """{"value":null}""" // Jackson Databind 3.3 writes a null that differs from the class default again, as 2.x did
             "abc"  | """{}"""
             "xyz"  | """{"value":"xyz"}"""
     }

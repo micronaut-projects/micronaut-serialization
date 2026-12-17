@@ -12,6 +12,7 @@ dependencies {
 
     testAnnotationProcessor(platform(mn.micronaut.core.bom))
     testAnnotationProcessor(mn.micronaut.inject.java)
+    testAnnotationProcessor(projects.micronautSerdeProcessor)
     testAnnotationProcessor(mnValidation.micronaut.validation.processor)
 
     testImplementation(mn.micronaut.http.server.netty)
@@ -23,4 +24,14 @@ dependencies {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+}
+
+graalvmNative {
+    binaries {
+        all {
+            // as core's own native TCK: large bodies are read with a shared arena. The static resources
+            // of the TCK jar are included by src/test/resources/META-INF/native-image/resource-config.json
+            buildArgs.add("-H:+SharedArenaSupport")
+        }
+    }
 }
