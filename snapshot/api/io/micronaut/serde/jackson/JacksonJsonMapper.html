@@ -75,6 +75,8 @@ loadScripts(document, 'script');</script>
 <li><a href="#readValue(java.io.InputStream,io.micronaut.core.type.Argument)" tabindex="0">readValue(InputStream, Argument)</a></li>
 <li><a href="#readValue(byte%5B%5D,io.micronaut.core.type.Argument)" tabindex="0">readValue(byte[], Argument)</a></li>
 <li><a href="#readValue(io.micronaut.core.io.buffer.ByteBuffer,io.micronaut.core.type.Argument)" tabindex="0">readValue(ByteBuffer, Argument)</a></li>
+<li><a href="#supportsBatchReading()" tabindex="0">supportsBatchReading()</a></li>
+<li><a href="#createBatchReader(byte%5B%5D,int,int,boolean,boolean,io.micronaut.core.type.Argument)" tabindex="0">createBatchReader(byte[], int, int, boolean, boolean, Argument)</a></li>
 <li><a href="#writeValue(java.io.OutputStream,java.lang.Object)" tabindex="0">writeValue(OutputStream, Object)</a></li>
 <li><a href="#writeValue(java.io.OutputStream,io.micronaut.core.type.Argument,T)" tabindex="0">writeValue(OutputStream, Argument, T)</a></li>
 <li><a href="#writeValueAsBytes(java.lang.Object)" tabindex="0">writeValueAsBytes(Object)</a></li>
@@ -176,36 +178,47 @@ implements <a href="JacksonObjectMapper.html" title="interface in io.micronaut.s
 <div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>io.micronaut.json.JsonMapper</code></div>
 <div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#cloneWithViewClass(java.lang.Class)" class="member-name-link">cloneWithViewClass</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Class.html" title="class or interface in java.lang" class="external-link">Class</a>&lt;?&gt;&nbsp;viewClass)</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>org.reactivestreams.Processor<wbr>&lt;byte[], io.micronaut.json.tree.JsonNode&gt;</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#createReactiveParser(java.util.function.Consumer,boolean)" class="member-name-link">createReactiveParser</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/function/Consumer.html" title="class or interface in java.util.function" class="external-link">Consumer</a>&lt;org.reactivestreams.Processor&lt;byte[], io.micronaut.json.tree.JsonNode&gt;&gt;&nbsp;onSubscribe,
- boolean&nbsp;streamArray)</code></div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>&lt;T&gt;&nbsp;io.micronaut.json.JsonValueBatchReader<wbr>&lt;T&gt;</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#createBatchReader(byte%5B%5D,int,int,boolean,boolean,io.micronaut.core.type.Argument)" class="member-name-link">createBatchReader</a><wbr>(byte[]&nbsp;bytes,
+ int&nbsp;offset,
+ int&nbsp;length,
+ boolean&nbsp;arrayElements,
+ boolean&nbsp;enclosed,
+ io.micronaut.core.type.Argument&lt;T&gt;&nbsp;type)</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>io.micronaut.json.JsonMapper</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#createSpecific(io.micronaut.core.type.Argument)" class="member-name-link">createSpecific</a><wbr>(io.micronaut.core.type.Argument&lt;?&gt;&nbsp;type)</code></div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>org.reactivestreams.Processor<wbr>&lt;byte[], io.micronaut.json.tree.JsonNode&gt;</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#createReactiveParser(java.util.function.Consumer,boolean)" class="member-name-link">createReactiveParser</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/function/Consumer.html" title="class or interface in java.util.function" class="external-link">Consumer</a>&lt;org.reactivestreams.Processor&lt;byte[], io.micronaut.json.tree.JsonNode&gt;&gt;&nbsp;onSubscribe,
+ boolean&nbsp;streamArray)</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="../SerdeRegistry.html" title="interface in io.micronaut.serde">SerdeRegistry</a></code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getSerdeRegistry()" class="member-name-link">getSerdeRegistry</a>()</code></div>
-<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>io.micronaut.json.JsonMapper</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#createSpecific(io.micronaut.core.type.Argument)" class="member-name-link">createSpecific</a><wbr>(io.micronaut.core.type.Argument&lt;?&gt;&nbsp;type)</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="../SerdeRegistry.html" title="interface in io.micronaut.serde">SerdeRegistry</a></code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getSerdeRegistry()" class="member-name-link">getSerdeRegistry</a>()</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Returns the <a href="../SerdeRegistry.html" title="interface in io.micronaut.serde"><code>SerdeRegistry</code></a> used by this object mapper, if possible.</div>
 </div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>io.micronaut.json.JsonStreamConfig</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getStreamConfig()" class="member-name-link">getStreamConfig</a>()</code></div>
-<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>&lt;T&gt;&nbsp;@Nullable T</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#readValue(byte%5B%5D,io.micronaut.core.type.Argument)" class="member-name-link">readValue</a><wbr>(byte[]&nbsp;byteArray,
- io.micronaut.core.type.Argument&lt;T&gt;&nbsp;type)</code></div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>io.micronaut.json.JsonStreamConfig</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getStreamConfig()" class="member-name-link">getStreamConfig</a>()</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
 <div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>&lt;T&gt;&nbsp;@Nullable T</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#readValue(io.micronaut.core.io.buffer.ByteBuffer,io.micronaut.core.type.Argument)" class="member-name-link">readValue</a><wbr>(io.micronaut.core.io.buffer.ByteBuffer&lt;?&gt;&nbsp;byteBuffer,
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#readValue(byte%5B%5D,io.micronaut.core.type.Argument)" class="member-name-link">readValue</a><wbr>(byte[]&nbsp;byteArray,
  io.micronaut.core.type.Argument&lt;T&gt;&nbsp;type)</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
 <div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>&lt;T&gt;&nbsp;@Nullable T</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#readValue(java.io.InputStream,io.micronaut.core.type.Argument)" class="member-name-link">readValue</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/InputStream.html" title="class or interface in java.io" class="external-link">InputStream</a>&nbsp;inputStream,
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#readValue(io.micronaut.core.io.buffer.ByteBuffer,io.micronaut.core.type.Argument)" class="member-name-link">readValue</a><wbr>(io.micronaut.core.io.buffer.ByteBuffer&lt;?&gt;&nbsp;byteBuffer,
  io.micronaut.core.type.Argument&lt;T&gt;&nbsp;type)</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
 <div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>&lt;T&gt;&nbsp;@Nullable T</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#readValueFromTree(io.micronaut.json.tree.JsonNode,io.micronaut.core.type.Argument)" class="member-name-link">readValueFromTree</a><wbr>(io.micronaut.json.tree.JsonNode&nbsp;tree,
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#readValue(java.io.InputStream,io.micronaut.core.type.Argument)" class="member-name-link">readValue</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/InputStream.html" title="class or interface in java.io" class="external-link">InputStream</a>&nbsp;inputStream,
  io.micronaut.core.type.Argument&lt;T&gt;&nbsp;type)</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>&lt;T&gt;&nbsp;@Nullable T</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#readValueFromTree(io.micronaut.json.tree.JsonNode,io.micronaut.core.type.Argument)" class="member-name-link">readValueFromTree</a><wbr>(io.micronaut.json.tree.JsonNode&nbsp;tree,
+ io.micronaut.core.type.Argument&lt;T&gt;&nbsp;type)</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>boolean</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#supportsBatchReading()" class="member-name-link">supportsBatchReading</a>()</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
 <div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>&lt;T&gt;&nbsp;T</code></div>
 <div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#updateValue(T,io.micronaut.core.type.Argument,byte%5B%5D)" class="member-name-link">updateValue</a><wbr>(T&nbsp;valueToUpdate,
@@ -276,7 +289,7 @@ implements <a href="JacksonObjectMapper.html" title="interface in io.micronaut.s
 <code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#clone()" title="class or interface in java.lang" class="external-link">clone</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#equals(java.lang.Object)" title="class or interface in java.lang" class="external-link">equals</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#finalize()" title="class or interface in java.lang" class="external-link">finalize</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#getClass()" title="class or interface in java.lang" class="external-link">getClass</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#hashCode()" title="class or interface in java.lang" class="external-link">hashCode</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#notify()" title="class or interface in java.lang" class="external-link">notify</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#notifyAll()" title="class or interface in java.lang" class="external-link">notifyAll</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#toString()" title="class or interface in java.lang" class="external-link">toString</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#wait()" title="class or interface in java.lang" class="external-link">wait</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#wait(long)" title="class or interface in java.lang" class="external-link">wait</a>, <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#wait(long,int)" title="class or interface in java.lang" class="external-link">wait</a></code></div>
 <div class="inherited-list">
 <h3 id="methods-inherited-from-class-io.micronaut.json.JsonMapper">Methods inherited from interface&nbsp;io.micronaut.json.JsonMapper</h3>
-<code>detectFeatures, readValue, readValue, readValue, readValue, readValue, readValueFromTree, writeValueAsString, writeValueAsString, writeValueAsString</code></div>
+<code>createStreamWriter, detectFeatures, readValue, readValue, readValue, readValue, readValue, readValueFromTree, writeValueAsString, writeValueAsString, writeValueAsString</code></div>
 <div class="inherited-list">
 <h3 id="methods-inherited-from-class-io.micronaut.serde.ObjectMapper">Methods inherited from interface&nbsp;<a href="../ObjectMapper.html#method-summary" title="interface in io.micronaut.serde">ObjectMapper</a></h3>
 <code><a href="../ObjectMapper.html#cloneWithFeatures(io.micronaut.json.JsonFeatures)" title="cloneWithFeatures(JsonFeatures)">cloneWithFeatures</a></code></div>
@@ -494,6 +507,39 @@ implements <a href="JacksonObjectMapper.html" title="interface in io.micronaut.s
 <dl class="notes">
 <dt>Specified by:</dt>
 <dd><code>readValue</code>&nbsp;in interface&nbsp;<code>io.micronaut.json.JsonMapper</code></dd>
+<dt>Throws:</dt>
+<dd><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/IOException.html" title="class or interface in java.io" class="external-link">IOException</a></code></dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="supportsBatchReading()">
+<h3>supportsBatchReading</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type">boolean</span>&nbsp;<span class="element-name">supportsBatchReading</span>()</div>
+<dl class="notes">
+<dt>Specified by:</dt>
+<dd><code>supportsBatchReading</code>&nbsp;in interface&nbsp;<code>io.micronaut.json.JsonMapper</code></dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="createBatchReader(byte[],int,int,boolean,boolean,io.micronaut.core.type.Argument)">
+<h3>createBatchReader</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="type-parameters">&lt;T&gt;</span>
+<span class="return-type">io.micronaut.json.JsonValueBatchReader&lt;T&gt;</span>&nbsp;<span class="element-name">createBatchReader</span><wbr><span class="parameters">(byte[]&nbsp;bytes,
+ int&nbsp;offset,
+ int&nbsp;length,
+ boolean&nbsp;arrayElements,
+ boolean&nbsp;enclosed,
+ io.micronaut.core.type.Argument&lt;T&gt;&nbsp;type)</span>
+                                                     throws <span class="exceptions"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/IOException.html" title="class or interface in java.io" class="external-link">IOException</a></span></div>
+<dl class="notes">
+<dt>Specified by:</dt>
+<dd><code>createBatchReader</code>&nbsp;in interface&nbsp;<code>io.micronaut.json.JsonMapper</code></dd>
 <dt>Throws:</dt>
 <dd><code><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/io/IOException.html" title="class or interface in java.io" class="external-link">IOException</a></code></dd>
 </dl>

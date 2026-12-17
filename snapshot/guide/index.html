@@ -7557,10 +7557,10 @@ public record SensorReading(
 class SensorReading:
     deviceId: Annotated[str, ProtoField(1)]
     recordedAt: Annotated[Long, ProtoField(2)]
-    temperatureMilliCelsius: Annotated[int, ProtoField(value=3, type=ProtoType.SINT32)]   # <b class="conum">(1)</b>
-    signalStrengths: Annotated[list[int] | None, ProtoField(4)]                            # <b class="conum">(2)</b>
-    location: Annotated[Coordinates | None, ProtoField(5)]                                 # <b class="conum">(3)</b>
-    batteryLow: Annotated[bool, ProtoField(6)]</code></pre>
+    temperatureMilliCelsius: Annotated[int, ProtoField(value=3, type=ProtoType.SINT32)] = 0   # <b class="conum">(1)</b>
+    signalStrengths: Annotated[list[int] | None, ProtoField(4)] = None                         # <b class="conum">(2)</b>
+    location: Annotated[Coordinates | None, ProtoField(5)] = None                              # <b class="conum">(3)</b>
+    batteryLow: Annotated[bool, ProtoField(6)] = False</code></pre>
 </div>
 </div>
 <div class="listingblock multi-language-sample">
@@ -7629,6 +7629,18 @@ class SensorReading {
 </td>
 <td class="content">
 A Python <code>int</code> maps to a Java <code>int</code>, so a 64-bit property is declared with <code>java.lang.Long</code> (<code>recordedAt: Annotated[Long, ProtoField(2)]</code>) to match the Java sample&#8217;s <code>long</code>.
+</td>
+</tr>
+</table>
+</div>
+<div class="admonitionblock note lang-python">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+A dataclass field that has no default and is not nullable is a required constructor argument, so a payload must contain it. A nullable field such as <code>location: Coordinates | None</code> can be absent and reads as <code>None</code>. Protobuf leaves out a field that holds its default value, such as a <code>0</code> temperature or a <code>false</code> boolean, so the Python sample gives <code>temperatureMilliCelsius</code> the default <code>0</code> and <code>batteryLow</code> the default <code>False</code> to read such a payload back.
 </td>
 </tr>
 </table>
