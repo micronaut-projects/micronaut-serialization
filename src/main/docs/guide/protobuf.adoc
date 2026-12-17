@@ -20,7 +20,7 @@ snippet::example.SensorReading[project-base="doc-examples/example-protobuf", sou
 NOTE: A Python `int` maps to a Java `int`, so a 64-bit property is declared with `java.lang.Long` (`recordedAt: Annotated[Long, ProtoField(2)]`) to match the Java sample's `long`.
 
 [.lang-python]
-NOTE: A dataclass field without a default is a required constructor argument, so a payload must contain it. Protobuf leaves out a field that holds its default value, such as a `false` boolean, so the Python sample declares `batteryLow` with the default `False` to read such a payload back.
+NOTE: A dataclass field that has no default and is not nullable is a required constructor argument, so a payload must contain it. A nullable field such as `location: Coordinates | None` can be absent and reads as `None`. Protobuf leaves out a field that holds its default value, such as a `0` temperature or a `false` boolean, so the Python sample gives `temperatureMilliCelsius` the default `0` and `batteryLow` the default `False` to read such a payload back.
 
 snippet::example.Coordinates[project-base="doc-examples/example-protobuf", source="main", tags="clazz"]
 
