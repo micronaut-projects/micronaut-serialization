@@ -83,7 +83,7 @@ import java.util.function.Predicate;
 
 @Internal
 @SuppressWarnings("java:S3776")
-final class SerBean<T> {
+final class SerBean<T> extends BeanInitializations.Bean {
     private static final Comparator<BeanReadProperty<?, Object>> BEAN_PROPERTY_COMPARATOR = (o1, o2) -> OrderUtil.COMPARATOR.compare(
             new Ordered() {
                 @Override
@@ -97,7 +97,6 @@ final class SerBean<T> {
                 }
             }
     );
-    private static final BeanInitializations<SerBean<?>> INITIALIZATIONS = new BeanInitializations<>();
     private static final String JK_PROP = "com.fasterxml.jackson.annotation.JsonProperty";
     private static final String JACKSON_VALUE = "com.fasterxml.jackson.annotation.JsonValue";
     private static final String JACKSON_KEY = "com.fasterxml.jackson.annotation.JsonKey";
@@ -141,18 +140,6 @@ final class SerBean<T> {
     // Annotation-derived features, resolved once to avoid per-call annotation lookups
     private final Set<SerializationConfiguration.Feature> beanFeaturesWith;
     private final Set<SerializationConfiguration.Feature> beanFeaturesWithout;
-    private volatile boolean initialized;
-    private volatile boolean initializing;
-    /**
-     * Whether initializing the property serdes bound them to the document, such as with a user serde keeping the
-     * context. The bean is kept between documents, so each document that uses it is marked bound as well.
-     */
-    private volatile boolean documentBound;
-    /**
-     * The beans that reached this one through a cycle while it was initializing, bound whenever this one is.
-     */
-    @Nullable
-    private List<SerBean<?>> cycleDependents;
 
     @Nullable
     private List<Initializer> initializers = new ArrayList<>();
@@ -894,69 +881,51 @@ final class SerBean<T> {
 
     public void initialize(ReentrantLock lock, Serializer.EncoderContext encoderContext) throws SerdeException {
         // Double check locking
-        if (!initialized) {
+        if (!isInitialized()) {
             lock.lock();
             try {
-                if (!initialized && !initializing) {
-                    initializing = true;
-                    encoderContext = encoderContext.withFeatures(beanFeaturesWith, beanFeaturesWithout);
-                    int bindings = DocumentContextTracker.documentBindings(encoderContext);
-                    INITIALIZATIONS.enter(this);
-                    try {
-                        for (Initializer initializer : Objects.requireNonNull(initializers)) {
-                            initializer.initialize(encoderContext);
-                        }
-                    } finally {
-                        INITIALIZATIONS.exit();
-                    }
-                    documentBound = DocumentContextTracker.documentBindings(encoderContext) != bindings;
-                    initializers = null;
-                    initialized = true;
-                    initializing = false;
-                    bindCycleDependents();
-                } else if (initializing) {
-                    addCycleDependents();
+                if (!isInitialized()) {
+                    BeanInitializations.initialize(this, bean -> bean.initializeInWave(encoderContext));
                 }
             } finally {
                 lock.unlock();
             }
         }
-        if (documentBound) {
+        markDocumentBound(encoderContext);
+    }
+
+    void initializeInWave(Serializer.EncoderContext encoderContext) throws SerdeException {
+        Serializer.EncoderContext beanContext = encoderContext.withFeatures(beanFeaturesWith, beanFeaturesWithout);
+        int bindings = DocumentContextTracker.documentBindings(beanContext);
+        for (Initializer initializer : Objects.requireNonNull(initializers)) {
+            initializer.initialize(beanContext);
+        }
+        if (DocumentContextTracker.documentBindings(beanContext) != bindings) {
+            setDocumentBound(true);
+        }
+    }
+
+    void markDocumentBound(Serializer.EncoderContext encoderContext) {
+        if (isDocumentBound()) {
             DocumentContextTracker.markDocumentBound(encoderContext);
         }
     }
 
-    /**
-     * Reached again through a cycle while initializing: the beans initialized since hold the serdes of this one.
-     */
-    private void addCycleDependents() {
-        List<SerBean<?>> within = INITIALIZATIONS.initializingWithin(this);
-        if (!within.isEmpty()) {
-            if (cycleDependents == null) {
-                cycleDependents = new ArrayList<>();
-            }
-            cycleDependents.addAll(within);
+    @Override
+    protected void onPublish() {
+        initializers = null;
+        if (jsonValue != null) {
+            jsonValue.annotationMetadata = null;
         }
-    }
-
-    /**
-     * The beans that reached this one through a cycle are bound whenever this one is.
-     */
-    private void bindCycleDependents() {
-        List<SerBean<?>> dependents = cycleDependents;
-        cycleDependents = null;
-        if (documentBound && dependents != null) {
-            for (SerBean<?> dependent : dependents) {
-                dependent.documentBound = true;
-            }
+        if (jsonKey != null) {
+            jsonKey.annotationMetadata = null;
+        }
+        for (SerProperty<T, Object> property : writeProperties) {
+            property.annotationMetadata = null;
         }
     }
 
     private static <Y, Z> void initProperty(SerProperty<Y, Z> prop, Serializer.EncoderContext encoderContext, @Nullable SerdeArgumentConf serdeArgumentConf) throws SerdeException {
-        if (prop.serializer != null) {
-            return;
-        }
-
         AnnotationMetadata annotationMetadata = Objects.requireNonNull(prop.annotationMetadata);
         Class customSer = annotationMetadata.classValue(SerdeConfig.class, SerdeConfig.SERIALIZER_CLASS).orElse(null);
         Serializer<Z> serializer;
@@ -987,6 +956,7 @@ final class SerBean<T> {
         // The bean keeps its property serializers between documents: one that a serde bean bound to the context
         // of this document is specialized again for the context of each document
         prop.serializer = ContextBoundSerdes.specialize(factory, encoderContext);
+        prop.objectSerializer = null;
 
         if (prop.serializableInto) {
             if (prop.serializer instanceof io.micronaut.serde.ObjectSerializer<Z> objectSerializer) {
@@ -1011,7 +981,6 @@ final class SerBean<T> {
                 throw new SerdeException("Serializer for a property: " + prop.name + " doesn't support serializing into an existing object");
             }
         }
-        prop.annotationMetadata = null;
     }
 
     private static <T> Serializer<T> createSpecific(FormatConfiguration configuration,

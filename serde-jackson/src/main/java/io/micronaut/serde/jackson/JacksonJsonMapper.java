@@ -41,6 +41,7 @@ import io.micronaut.serde.config.CoercionPolicy;
 import io.micronaut.serde.config.DeserializationConfiguration;
 import io.micronaut.serde.config.SerdeConfiguration;
 import io.micronaut.serde.config.SerializationConfiguration;
+import io.micronaut.serde.support.util.BeanInitializations;
 import io.micronaut.serde.support.util.JsonViewUtil;
 import io.micronaut.serde.support.util.SpecificSerdeCache;
 import jakarta.inject.Inject;
@@ -153,6 +154,10 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
 
     @Override
     public JsonMapper createSpecific(Argument<?> type) {
+        @Nullable Class<?> viewClass = JsonViewUtil.extractView(serdeConfiguration, type, view);
+        if (BeanInitializations.isActive()) {
+            return new JacksonJsonMapper(registry, streamConfig, serdeConfiguration, jacksonConfiguration, jsonFactory, viewClass, type, null, null);
+        }
         JacksonJsonMapper mapper;
         try {
             mapper = new JacksonJsonMapper(
@@ -170,7 +175,6 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
             // In a case of unknown type return this non-specific mapper
             mapper = this;
         }
-        @Nullable Class<?> viewClass = JsonViewUtil.extractView(serdeConfiguration, type, view);
         if (viewClass != view) {
             return new JacksonJsonMapper(registry, streamConfig, serdeConfiguration, jacksonConfiguration, jsonFactory, viewClass, specificType, specificDeserializer, specificSerializer);
         }
@@ -255,7 +259,9 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         try (var context = registry.newEncoderContext(JsonViewUtil.extractView(serdeConfiguration, argument, view))) {
             Serializer<? super T> serializer;
             if (isSpecificType(argument)) {
-                serializer = (Serializer<? super T>) Objects.requireNonNull(specificSerializer);
+                serializer = specificSerializer != null
+                    ? (Serializer<? super T>) specificSerializer
+                    : findDeferredSerializer(context, argument);
             } else {
                 serializer = (Serializer<? super T>) findSerializer(context, argument);
             }
@@ -274,7 +280,9 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         try (var context = registry.newDecoderContext(JsonViewUtil.extractView(serdeConfiguration, type, view))) {
             Deserializer deserializer;
             if (isSpecificType(type)) {
-                deserializer = Objects.requireNonNull(specificDeserializer);
+                deserializer = specificDeserializer != null
+                    ? specificDeserializer
+                    : findDeferredDeserializer(context, type);
             } else {
                 deserializer = findDeserializer(context, type);
             }
@@ -485,15 +493,26 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
     private <T> T updateValue(JsonParser parser, T value, Argument<T> type) throws IOException {
         // A context lives for one document: managed references and object identities do not leak between documents
         try (var context = registry.newDecoderContext(JsonViewUtil.extractView(serdeConfiguration, type, view))) {
+            boolean specific = isSpecificType(type);
+            Argument<?> effectiveType = specific ? Objects.requireNonNull(specificType) : type;
             Deserializer<T> deserializer;
-            if (isSpecificType(type)) {
-                deserializer = (Deserializer<T>) Objects.requireNonNull(specificDeserializer);
+            if (specific) {
+                if (specificDeserializer != null) {
+                    deserializer = (Deserializer<T>) specificDeserializer;
+                } else {
+                    try {
+                        deserializer = (Deserializer<T>) registry.findDeserializer(effectiveType).createSpecific(context, (Argument) effectiveType);
+                    } catch (Exception e) {
+                        effectiveType = type;
+                        deserializer = (Deserializer<T>) context.findDeserializer(type).createSpecific(context, type);
+                    }
+                }
             } else {
                 deserializer = (Deserializer<T>) context.findDeserializer(type).createSpecific(context, type);
             }
             if (!(deserializer instanceof UpdatingDeserializer<T>)) {
                 deserializer = context.findDeserializer(Argument.OBJECT_ARGUMENT)
-                    .createSpecific(context, (Argument) type);
+                    .createSpecific(context, (Argument) effectiveType);
             }
             if (!(deserializer instanceof UpdatingDeserializer<T> updatingDeserializer)) {
                 throw new UnsupportedOperationException("Updating existing value of type [" + type + "] is not supported");
@@ -520,6 +539,24 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
 
     private Deserializer<?> findDeserializer(Deserializer.DecoderContext context, Argument<?> type) throws IOException {
         return serdeCache.findDeserializer(context, type);
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> Serializer<? super T> findDeferredSerializer(Serializer.EncoderContext context, Argument<T> argument) throws IOException {
+        try {
+            return (Serializer<? super T>) serdeCache.findSerializer(registry, context, Objects.requireNonNull(specificType));
+        } catch (Exception e) {
+            return context.findSerializer(argument).createSpecific(context, argument);
+        }
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private Deserializer<?> findDeferredDeserializer(Deserializer.DecoderContext context, Argument<?> type) throws IOException {
+        try {
+            return serdeCache.findDeserializer(registry, context, Objects.requireNonNull(specificType));
+        } catch (Exception e) {
+            return context.findDeserializer(type).createSpecific(context, (Argument) type);
+        }
     }
 
     private boolean isSpecificType(Argument<?> type) {
