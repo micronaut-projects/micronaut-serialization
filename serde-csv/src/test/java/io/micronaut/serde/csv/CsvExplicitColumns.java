@@ -16,12 +16,10 @@
 package io.micronaut.serde.csv;
 
 import io.micronaut.serde.annotation.Serdeable;
-import io.micronaut.serde.csv.annotation.CsvFormat;
 
 /**
- * Test fixture declaring explicit CSV columns.
+ * Test fixture: columns derived from declaration order (x, y).
  */
 @Serdeable
-@CsvFormat(columns = {"x", "y"})
 public record CsvExplicitColumns(String x, String y) {
 }

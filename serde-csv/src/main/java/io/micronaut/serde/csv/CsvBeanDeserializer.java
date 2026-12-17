@@ -331,8 +331,8 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
             List<String> cols;
             List<String> pNames;
             if (bi == null) {
-                cols = new ArrayList<>(f.columns());
-                pNames = new ArrayList<>(f.propertyNames());
+                cols = List.of();
+                pNames = List.of();
             } else {
                 cols = CsvColumnResolution.resolveColumns(f, bi);
                 pNames = CsvColumnResolution.resolvePropNames(f, bi, cols);

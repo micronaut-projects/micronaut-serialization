@@ -354,7 +354,7 @@ public abstract class CsvObjectMapper implements ObjectMapper {
     public <T> void writeValues(OutputStream out, Charset charset,
                                 Argument<T> elementType, Iterable<? extends T> values) throws IOException {
         CsvFormatConfig format = CsvIntrospection.formatFor(elementType);
-        List<String> headerCols = !format.columns().isEmpty() ? format.columns() : format.propertyNames();
+        List<String> headerCols = format.columns();
         CsvHeader header = format.writeHeader() && !headerCols.isEmpty()
             ? new CsvHeader(headerCols, format.header())
             : null;
@@ -635,9 +635,11 @@ public abstract class CsvObjectMapper implements ObjectMapper {
             return;
         }
         CsvFormatConfig base = CsvIntrospection.formatFor(elementType.getType());
-        CsvFormatConfig config = base.columns().isEmpty()
-            ? base.withHeader(CsvFormat.Header.ABSENT).withColumns(true, header.columns())
-            : base.withHeader(CsvFormat.Header.ABSENT);
+        CsvFormatConfig config = base.withHeader(CsvFormat.Header.ABSENT);
+        if (base.columns().isEmpty()) {
+            // No derived columns (e.g. raw map): project onto the caller-supplied header columns.
+            config = config.withColumns(header.columns(), header.columns());
+        }
         decoder.configureFormat(config);
     }
 
@@ -780,7 +782,7 @@ public abstract class CsvObjectMapper implements ObjectMapper {
         ByteArrayOutputStream baos = buffer();
         try {
             CsvFormatConfig format = CsvIntrospection.formatFor(elementType);
-            List<String> headerCols = !format.columns().isEmpty() ? format.columns() : format.propertyNames();
+            List<String> headerCols = format.columns();
             CsvHeader csvHeader = format.writeHeader() && !headerCols.isEmpty()
                 ? new CsvHeader(headerCols, format.header())
                 : null;

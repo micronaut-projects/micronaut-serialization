@@ -40,8 +40,12 @@ final class CsvColumnResolution {
     static List<String> resolveColumns(CsvFormatConfig fmt, BeanIntrospection<?> introspection) {
         List<String> columns = fmt.columns();
         if (!columns.isEmpty()) {
+            // The resolved format already carries the CSV column names derived from
+            // {@link CsvProperty#name()} (plus any {@link CsvProperty#order()} sorting) in
+            // declaration order, so reuse them instead of raw bean property names.
             return columns;
         }
+        // Fallback: no resolved columns (e.g. the DEFAULT config); use bean property names.
         List<String> resolved = new ArrayList<>(introspection.getBeanProperties().size());
         for (BeanProperty<?, ?> p : introspection.getBeanProperties()) {
             if (!isIgnored(p)) {
@@ -52,7 +56,9 @@ final class CsvColumnResolution {
     }
 
     static List<String> resolvePropNames(CsvFormatConfig fmt, BeanIntrospection<?> introspection, List<String> columns) {
-        if (!columns.isEmpty()) {
+        // When the columns come from the resolved format, use its aligned bean property names.
+        // Otherwise fall back to bean property names.
+        if (!columns.isEmpty() && !fmt.columns().isEmpty()) {
             return fmt.propertyNames();
         }
         List<String> resolved = new ArrayList<>(introspection.getBeanProperties().size());

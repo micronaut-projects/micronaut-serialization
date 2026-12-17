@@ -107,6 +107,6 @@ class CsvRecordMappingsTest {
     }
 
     private static CsvFormatConfig config(List<String> columns, List<String> propertyNames) {
-        return CsvFormatConfig.DEFAULT.withColumns(false, columns, propertyNames);
+        return CsvFormatConfig.DEFAULT.withColumns(columns, propertyNames);
     }
 }

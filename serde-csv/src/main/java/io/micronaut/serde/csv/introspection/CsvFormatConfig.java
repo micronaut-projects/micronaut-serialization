@@ -24,10 +24,10 @@ import java.util.List;
  * Immutable, backend independent CSV format resolved from a bean's
  * {@link io.micronaut.core.beans.BeanIntrospection} metadata.
  *
- * @param configured      Whether the type carried an explicit {@link CsvFormat} annotation
- * @param header          The header mode
- * @param explicitColumns Whether the columns were explicitly configured through an annotation
- * @param columns         The ordered CSV column names
+ * @param configured Whether the type carried an explicit {@link CsvFormat} annotation
+ * @param header     The header mode
+ * @param columns    The ordered CSV column names (derived from {@link io.micronaut.serde.csv.annotation.CsvProperty}
+ *                   {@code name()} and declaration order)
  * @param propertyNames   The serialized bean property names aligned with {@code columns}
  * @param delimiter       The column delimiter
  * @param quote           The quote character
@@ -44,7 +44,6 @@ import java.util.List;
 public record CsvFormatConfig(
     boolean configured,
     CsvFormat.Header header,
-    boolean explicitColumns,
     List<String> columns,
     List<String> propertyNames,
     char delimiter,
@@ -65,7 +64,6 @@ public record CsvFormatConfig(
     public static final CsvFormatConfig DEFAULT = new CsvFormatConfig(
         false,
         CsvFormat.Header.INFER,
-        false,
         List.of(),
         List.of(),
         ',',
@@ -96,15 +94,11 @@ public record CsvFormatConfig(
      * @return The resolved format configuration
      */
     public static CsvFormatConfig of(AnnotationValue<CsvFormat> format, CsvFormatConfig base) {
-        String[] configuredColumns = format.stringValues("columns");
-        List<String> columns = configuredColumns.length > 0 ? List.of(configuredColumns) : base.columns();
-        List<String> propertyNames = configuredColumns.length > 0 ? columns : base.propertyNames();
         return new CsvFormatConfig(
             true,
             format.enumValue("header", CsvFormat.Header.class).orElse(CsvFormat.Header.INFER),
-            configuredColumns.length > 0,
-            columns,
-            propertyNames,
+            base.columns(),
+            base.propertyNames(),
             format.contains("delimiter") ? format.charValue("delimiter").orElse(base.delimiter()) : base.delimiter(),
             format.contains("quote") ? format.charValue("quote").orElse(base.quote()) : base.quote(),
             format.contains("escape") ? format.charValue("escape").orElse(base.escape()) : base.escape(),
@@ -133,33 +127,20 @@ public record CsvFormatConfig(
      * @return Whether a header row should be emitted when writing
      */
     public boolean writeHeader() {
-        return header == CsvFormat.Header.PRESENT || (explicitColumns && header != CsvFormat.Header.ABSENT);
-    }
-
-    /**
-     * Returns a copy of this config with the given resolved columns and explicit-columns flag.
-     *
-     * @param explicit Whether the columns were explicitly configured
-     * @param columns  The resolved columns
-     * @return The new config
-     */
-    public CsvFormatConfig withColumns(boolean explicit, List<String> columns) {
-        return withColumns(explicit, columns, columns);
+        return header == CsvFormat.Header.PRESENT;
     }
 
     /**
      * Returns a copy of this config with the given resolved columns and property names.
      *
-     * @param explicit      Whether the columns were explicitly configured
      * @param columns       The resolved CSV column names
      * @param propertyNames The serialized bean property names aligned with {@code columns}
      * @return The new config
      */
-    public CsvFormatConfig withColumns(boolean explicit, List<String> columns, List<String> propertyNames) {
+    public CsvFormatConfig withColumns(List<String> columns, List<String> propertyNames) {
         return new CsvFormatConfig(
             configured,
             header,
-            explicit,
             columns,
             propertyNames,
             delimiter,
@@ -185,7 +166,6 @@ public record CsvFormatConfig(
         return new CsvFormatConfig(
             configured,
             header,
-            explicitColumns,
             columns,
             propertyNames,
             delimiter,

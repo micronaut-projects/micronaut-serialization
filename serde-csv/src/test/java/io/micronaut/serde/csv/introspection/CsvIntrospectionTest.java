@@ -40,7 +40,6 @@ class CsvIntrospectionTest {
     void resolvesFormatAnnotation() {
         CsvFormatConfig config = CsvIntrospection.formatFor(CsvFormatted.class);
         assertTrue(config.configured());
-        assertFalse(config.explicitColumns());
         assertTrue(config.hasHeader());
         assertTrue(config.writeHeader());
         assertEquals(';', config.delimiter());
@@ -50,12 +49,11 @@ class CsvIntrospectionTest {
     }
 
     @Test
-    void resolvesExplicitColumns() {
+    void resolvesDerivedColumnsFromDeclarationOrder() {
         CsvFormatConfig config = CsvIntrospection.formatFor(CsvExplicitColumns.class);
-        assertTrue(config.configured());
-        assertTrue(config.explicitColumns());
-        assertTrue(config.writeHeader());
+        assertFalse(config.configured());
         assertEquals(List.of("x", "y"), config.columns());
+        assertEquals(List.of("x", "y"), config.propertyNames());
     }
 
     @Test

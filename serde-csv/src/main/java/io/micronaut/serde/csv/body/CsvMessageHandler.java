@@ -166,7 +166,7 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
 
     @Nullable
     private CsvHeader deriveHeaderFromType(Argument<?> type, Argument<?> elementType) {
-        // Try to get columns from @CsvFormat on the element type or on the Argument itself
+        // Derive columns from the element type's {@link CsvProperty} name/order introspection.
         CsvFormatConfig format = CsvIntrospection.formatFor(elementType);
         if (!format.columns().isEmpty()) {
             return new CsvHeader(format.columns(), format.header());
@@ -276,12 +276,10 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
             // property introspection. Never infer columns or element type from runtime elements.
             if (elementRawType != Object.class && !Map.class.isAssignableFrom(elementRawType) && isBeanType(elementRawType)) {
                 CsvFormatConfig format = CsvIntrospection.formatFor(elementRawType);
-                List<String> columns = !format.columns().isEmpty()
-                    ? format.columns()
-                    : format.propertyNames();
+                List<String> columns = format.columns();
                 if (columns.isEmpty()) {
                     throw new CodecException("Cannot write CSV list without column information on the element type "
-                        + elementRawType.getName() + ". Annotate with @CsvFormat(columns={...}).");
+                        + elementRawType.getName() + ". Annotate properties with @CsvProperty(name=..., order=...).");
                 }
                 CsvHeader header = new CsvHeader(columns, format.header());
                 @SuppressWarnings("unchecked")
@@ -290,7 +288,7 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
                 return;
             }
 
-            // Map elements: if @CsvFormat(columns=...) is present, use it. Otherwise, infer columns
+            // Map elements: if the element type declares CSV columns, use them. Otherwise, infer columns
             // from the first element's keys. For one-shot iterables (e.g. HTTP response bodies),
             // capture the first element and replay it so the first record is not lost.
             if (Map.class.isAssignableFrom(elementRawType)) {
@@ -338,7 +336,8 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
             }
 
             throw new CodecException("Cannot write CSV list without column information. "
-                + "Annotate the element type with @CsvFormat(columns={...}) or provide an explicit header.");
+                + "Annotate the element type's properties with @CsvProperty(name=..., order=...) "
+                + "or provide an explicit header.");
         } else {
             csvObjectMapper.writeValue(outputStream, type, object, charset);
         }

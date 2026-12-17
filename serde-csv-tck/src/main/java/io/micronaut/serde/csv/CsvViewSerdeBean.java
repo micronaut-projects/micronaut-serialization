@@ -20,12 +20,12 @@ import io.micronaut.core.annotation.Introspected;
 import io.micronaut.serde.csv.annotation.CsvFormat;
 
 /**
- * Test fixture: CSV-annotated bean with a view-sensitive property. The explicit columns make
- * the CSV serializer write a header, so view filtering is observable in both the header and rows.
+ * Test fixture: CSV-annotated bean with a view-sensitive property. The header mode is
+ * {@link CsvFormat.Header#PRESENT} so view filtering is observable in both the header and rows.
  * It is {@link Introspected} rather than {@code @Serdeable} so the runtime CSV bean serializer
  * (which honors views) is used instead of a generated specialized serde.
  */
 @Introspected
-@CsvFormat(columns = {"name", "secret"})
+@CsvFormat(header = CsvFormat.Header.PRESENT)
 public record CsvViewSerdeBean(String name, @JsonView(CsvViewBean.CsvViews.Internal.class) String secret) {
 }

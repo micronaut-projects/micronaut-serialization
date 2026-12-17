@@ -16,7 +16,6 @@
 package io.micronaut.serde.csv;
 
 import io.micronaut.core.annotation.Introspected;
-import io.micronaut.serde.csv.annotation.CsvFormat;
 import io.micronaut.serde.csv.annotation.CsvProperty;
 
 /**
@@ -24,7 +23,6 @@ import io.micronaut.serde.csv.annotation.CsvProperty;
  * Reading a row without the ignored column must leave the initialized value intact.
  */
 @Introspected
-@CsvFormat(columns = {"name", "id"})
 public class CsvIgnoredInitializedProperty {
 
     private String name;

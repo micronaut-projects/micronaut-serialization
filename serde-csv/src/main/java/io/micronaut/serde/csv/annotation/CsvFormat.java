@@ -70,14 +70,6 @@ public @interface CsvFormat {
     Header header() default Header.INFER;
 
     /**
-     * Explicit column names in the order they appear in the CSV. When set, header handling
-     * is derived from {@link #header()} and the property declaration order is ignored.
-     *
-     * @return The explicit column names
-     */
-    String[] columns() default {};
-
-    /**
      * Whether lines starting with {@code #} are treated as comments and skipped while reading.
      * Both backends support only {@code #} as the comment marker, so this is a boolean flag
      * rather than a configurable character, keeping behavior consistent across backends.

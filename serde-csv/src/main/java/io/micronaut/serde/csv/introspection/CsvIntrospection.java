@@ -116,11 +116,9 @@ public final class CsvIntrospection {
         }
         AnnotationMetadata metadata = introspection.getAnnotationMetadata();
         AnnotationValue<CsvFormat> format = metadata.findAnnotation(CsvFormat.class).orElse(null);
-        String[] configuredColumns = format == null ? new String[0] : format.stringValues("columns");
-        ResolvedColumns resolved = resolveColumns(introspection, metadata, configuredColumns);
-        boolean explicitColumns = configuredColumns.length > 0;
+        ResolvedColumns resolved = resolveColumns(introspection, metadata);
         CsvFormatConfig csvFormatConfig = CsvFormatConfig.DEFAULT
-            .withColumns(explicitColumns, resolved.columns(), resolved.propertyNames());
+            .withColumns(resolved.columns(), resolved.propertyNames());
         if (format == null) {
             return csvFormatConfig;
         }
@@ -128,26 +126,7 @@ public final class CsvIntrospection {
     }
 
     private static ResolvedColumns resolveColumns(BeanIntrospection<?> introspection,
-                                                  AnnotationMetadata metadata,
-                                                  String[] configuredColumns) {
-        if (configuredColumns.length > 0) {
-            Set<String> ignored = new HashSet<>();
-            for (BeanProperty<?, ?> property : introspection.getBeanProperties()) {
-                AnnotationValue<CsvProperty> csvProperty = property.getAnnotationMetadata()
-                    .findAnnotation(CsvProperty.class)
-                    .orElse(null);
-                if (csvProperty != null && csvProperty.booleanValue("ignore").orElse(false)) {
-                    ignored.add(property.getName());
-                }
-            }
-            List<String> columns = new ArrayList<>();
-            for (String column : configuredColumns) {
-                if (!ignored.contains(column)) {
-                    columns.add(column);
-                }
-            }
-            return new ResolvedColumns(columns, columns);
-        }
+                                                  AnnotationMetadata metadata) {
         List<Column> columns = new ArrayList<>();
         int index = 0;
         boolean hasExplicitOrder = false;

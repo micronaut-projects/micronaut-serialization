@@ -19,10 +19,10 @@ import io.micronaut.serde.annotation.Serdeable;
 import io.micronaut.serde.csv.annotation.CsvFormat;
 
 /**
- * Test fixture: explicit columns whose order differs from the physical file header.
- * Values must bind by physical header name, not by explicit column position.
+ * Test fixture: columns derived from declaration order (name, age) whose order differs from
+ * the physical file header. Values must bind by physical header name, not by position.
  */
 @Serdeable
-@CsvFormat(columns = {"name", "age"}, header = CsvFormat.Header.PRESENT)
+@CsvFormat(header = CsvFormat.Header.PRESENT)
 public record CsvExplicitColumns(String name, int age) {
 }
