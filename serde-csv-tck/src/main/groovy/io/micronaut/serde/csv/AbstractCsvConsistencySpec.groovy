@@ -354,6 +354,43 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         values == [value]
     }
 
+    void "CsvFormat with Header ABSENT and explicit columns does not write header (runtime @Introspected)"() {
+        given:
+        def value = new CsvAbsentWithColumnsRuntime("1", "Alice")
+
+        when:
+        def csv = mapper.writeToString(Argument.of(CsvAbsentWithColumnsRuntime), [value])
+        def line = mapper.writeAsLine(value)
+        def values = mapper.readAll(csv, CsvAbsentWithColumnsRuntime).toList()
+
+        then:
+        csv.trim() == "1,Alice"
+        !csv.contains("id")
+        !csv.contains("name")
+        line == ["1", "Alice"]
+        values == [value]
+    }
+
+    void "CsvFormat with Header ABSENT and explicit columns round-trips correctly"() {
+        given:
+        def value1 = new CsvAbsentWithColumnsRuntime("1", "Alice")
+        def value2 = new CsvAbsentWithColumnsRuntime("2", "Bob")
+
+        when:
+        def csv = mapper.writeToString(Argument.of(CsvAbsentWithColumnsRuntime), [value1, value2])
+        def values = mapper.readAll(csv, CsvAbsentWithColumnsRuntime).toList()
+
+        then:
+        csv.split("\\n").size() == 2
+        !csv.contains("id")
+        !csv.contains("name")
+        values.size() == 2
+        values[0].id == "1"
+        values[0].name == "Alice"
+        values[1].id == "2"
+        values[1].name == "Bob"
+    }
+
     void "CsvFormat with nullValue writes NULL for null fields"() {
         given:
         def value = new CsvWithNullAndTrim("Alice", null)
@@ -522,6 +559,82 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         values == [[name: "Alice", age: "30"]]
         csv.trim() == "Alice,30"
         line == ["Alice", "30"]
+    }
+
+    void "writeValueToTree works for CSV-formatted bean"() {
+        given:
+        def person = new CsvTreePerson("Alice", 30)
+
+        when:
+        def node = mapper.writeValueToTree(person)
+
+        then:
+        node.isObject()
+        node.get("name").value == "Alice"
+        node.get("age").value == 30
+    }
+
+    void "writeValueToTree works for bean with nested CSV-formatted property"() {
+        given:
+        def person = new CsvTreeNested("Alice", new CsvTreeAddress("NYC", "10001"))
+
+        when:
+        def node = mapper.writeValueToTree(person)
+
+        then:
+        node.isObject()
+        node.get("name").value == "Alice"
+        node.get("address").isObject()
+        node.get("address").get("city").value == "NYC"
+        node.get("address").get("zip").value == "10001"
+    }
+
+    void "reads raw map with explicit header projecting onto requested columns"() {
+        when:
+        def csv = "name,age,city\nAlice,30,London\nBob,25,Paris\n"
+        def header = CsvHeader.of("name", "age")
+        def values = mapper.readValues(new ByteArrayInputStream(csv.bytes), StandardCharsets.UTF_8, Argument.of(Map), header).toList()
+
+        then:
+        values.size() == 2
+        values[0] == [name: "Alice", age: "30"]
+        values[1] == [name: "Bob", age: "25"]
+    }
+
+    void "reads raw map with single requested column projects onto that column"() {
+        when:
+        def csv = "name,age,city\nAlice,30,London\nBob,25,Paris\n"
+        def header = CsvHeader.of("name")
+        def values = mapper.readValues(new ByteArrayInputStream(csv.bytes), StandardCharsets.UTF_8, Argument.of(Map), header).toList()
+
+        then:
+        values.size() == 2
+        values[0] == [name: "Alice"]
+        values[1] == [name: "Bob"]
+    }
+
+    void "readAll with explicit header projects raw map onto requested columns"() {
+        when:
+        def csv = "name,age,city\nAlice,30,London\nBob,25,Paris\n"
+        def header = CsvHeader.of("name", "age")
+        def values = mapper.readAll(csv, Map, header, CsvListOptions.DEFAULT).toList()
+
+        then:
+        values.size() == 2
+        values[0] == [name: "Alice", age: "30"]
+        values[1] == [name: "Bob", age: "25"]
+    }
+
+    void "readAll with explicit header projects typed map onto requested columns"() {
+        when:
+        def csv = "name,age,city\nAlice,30,London\nBob,25,Paris\n"
+        def header = CsvHeader.of("name", "age")
+        def values = mapper.readValues(new ByteArrayInputStream(csv.bytes), StandardCharsets.UTF_8, Argument.of(Map, String, String), header).toList()
+
+        then:
+        values.size() == 2
+        values[0] == [name: "Alice", age: "30"]
+        values[1] == [name: "Bob", age: "25"]
     }
 
     void "plain java bean round trips through the registry"() {
@@ -1465,6 +1578,56 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         def root = rootCause(e)
         root instanceof CsvException
         root.message.contains("extra")
+    }
+
+    void "Reader-backed streaming reads multiple rows"() {
+        when:
+        def csv = "name,age\nAlice,30\nBob,25\n"
+        def reader = new StringReader(csv)
+        def values = mapper.readValues(reader, Argument.of(Person)).toList()
+
+        then:
+        values.size() == 2
+        values[0].name == "Alice"
+        values[0].age == 30
+        values[1].name == "Bob"
+        values[1].age == 25
+    }
+
+    void "Reader-backed round-trip two headerless records with custom delimiter"() {
+        given:
+        def person1 = new CsvSemiColonHeaderless("1", "Alice")
+        def person2 = new CsvSemiColonHeaderless("2", "Bob")
+
+        when:
+        def baos = new ByteArrayOutputStream()
+        mapper.writeValues(baos, StandardCharsets.UTF_8, Argument.of(CsvSemiColonHeaderless), [person1, person2])
+        def bytes = baos.toByteArray()
+        def reader = new StringReader(new String(bytes, StandardCharsets.UTF_8))
+        def values = mapper.readValues(reader, Argument.of(CsvSemiColonHeaderless)).toList()
+
+        then:
+        values.size() == 2
+        values[0].id == "1"
+        values[0].name == "Alice"
+        values[1].id == "2"
+        values[1].name == "Bob"
+    }
+
+    void "reads short row with missing trailing columns as null"() {
+        given:
+        def csv = "id,name,extra\n1,Alice\n2,Bob,extra"
+
+        when:
+        def header = CsvHeader.of("id", "name")
+        def values = mapper.readValues(new ByteArrayInputStream(csv.bytes), StandardCharsets.UTF_8, Argument.of(CsvShortRow), header).toList()
+
+        then:
+        values.size() == 2
+        values[0].id == "1"
+        values[0].name == "Alice"
+        values[1].id == "2"
+        values[1].name == "Bob"
     }
 
     void "heterogeneous duplicate header columns rejected"() {
