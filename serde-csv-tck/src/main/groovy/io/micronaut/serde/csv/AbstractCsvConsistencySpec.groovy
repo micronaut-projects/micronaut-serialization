@@ -521,6 +521,20 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         tree.get("a_renamed") == null
     }
 
+    void "readValueFromTree round-trips a CSV-annotated bean with a nested object"() {
+        given:
+        def value = new CsvTreeBean("1", new Person("Alice", 30))
+
+        when:
+        def tree = mapper.writeValueToTree(Argument.of(CsvTreeBean), value)
+        def bean = mapper.readValueFromTree(tree, Argument.of(CsvTreeBean))
+
+        then:
+        bean.id == "1"
+        bean.person.name == "Alice"
+        bean.person.age == 30
+    }
+
     void "json renamed property round trips without csv annotations"() {
         given:
         def value = new CsvJsonPropertyRenamed("Alice", 30)

@@ -217,10 +217,18 @@ public abstract class CsvObjectMapper implements ObjectMapper {
     @Override
     public <T> @Nullable T readValueFromTree(JsonNode tree, Argument<T> type) throws IOException {
         JsonNodeDecoder decoder = JsonNodeDecoder.create(tree, streamLimits, coercionPolicy);
-        // Pass the buffered decoder directly to deserializeRow. The deserializers
-        // will call decodeObject() which properly enters the object structure
-        // and returns a JsonObjectNodeDecoder for reading keys.
-        return deserializeRow(decoder, type);
+        // Tree input uses JSON token structure (property keys), not CSV column structure, so
+        // resolve the registry deserializer instead of the CSV-aware row deserializer
+        // (createDeserializer would select CsvBeanDeserializer for CSV-annotated types). This
+        // keeps readValueFromTree symmetric with writeValueToTree, which uses the registry
+        // serializer for tree output. CSV-annotated beans therefore round-trip their JSON tree
+        // representation, including nested objects, using property keys rather than column names.
+        try (Deserializer.DecoderContext context = registry.newDecoderContext(
+                JsonViewUtil.extractView(serdeConfiguration, type, view))) {
+            Deserializer<? extends T> deserializer = context.findDeserializer(type)
+                .createSpecific(context, type);
+            return deserializer.deserializeNullable(decoder, context, type);
+        }
     }
 
     @Override
