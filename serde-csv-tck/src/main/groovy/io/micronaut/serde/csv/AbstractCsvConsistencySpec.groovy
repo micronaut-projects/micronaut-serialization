@@ -1053,6 +1053,8 @@ abstract class AbstractCsvConsistencySpec extends Specification {
                 }
             } catch (Throwable t) {
                 error.set(t)
+            } finally {
+                try { pipeIn.close() } catch (IOException ignored) {}
             }
         })
         consumerThread.start()
@@ -1070,8 +1072,9 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         }
         pipeOut.flush()
 
-        // Wait for consumer to call hasNext() once
-        assert firstHasNextCalled.await(5, TimeUnit.SECONDS) : "Timed out waiting for first hasNext"
+        // Wait for consumer to call hasNext() once - assert the boolean return value
+        def firstHasNextFired = firstHasNextCalled.await(5, TimeUnit.SECONDS)
+        assert firstHasNextFired : "Timed out waiting for first hasNext; hasNext() did not fire while pipe was open"
 
         then:
         error.get() == null
