@@ -23,6 +23,7 @@ import io.micronaut.serde.csv.CsvObjectMapper;
 import io.micronaut.serde.csv.decoder.CsvStreamDecoder;
 import io.micronaut.serde.csv.encoder.CsvEncoder;
 import io.micronaut.serde.csv.introspection.CsvFormatConfig;
+import jakarta.inject.Named;
 import jakarta.inject.Singleton;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
@@ -43,6 +44,7 @@ import java.util.List;
 @Singleton
 @Secondary
 @Internal
+@Named(CsvObjectMapper.CSV_MAPPER_NAME)
 public class ApacheCommonsCsvObjectMapper extends CsvObjectMapper {
 
     public ApacheCommonsCsvObjectMapper(SerdeRegistry registry,

@@ -84,8 +84,12 @@ import java.util.Objects;
  * @since 3.2.5
  */
 @SuppressWarnings("checkstyle:DesignForExtension")
-public abstract class CsvObjectMapper implements ObjectMapper {
 
+public abstract class CsvObjectMapper implements ObjectMapper {
+    /**
+     * The CSV object mapper bean qualifier.
+     */
+    public static final String CSV_MAPPER_NAME = "csv";
     /**
      * The default charset used when reading or writing CSV without an explicit charset.
      */
@@ -439,33 +443,32 @@ public abstract class CsvObjectMapper implements ObjectMapper {
                                          CsvListOptions options,
                                          EncoderSupplier encoderSupplier) throws IOException {
         CsvFormatConfig format = CsvIntrospection.formatFor(elementType);
-        try (Encoder encoder = encoderSupplier.get()) {
-            if (encoder instanceof CsvEncoder csvEncoder) {
-                csvEncoder.setLineEncoder(this::encodeCsvLine);
-                csvEncoder.configure(format);
-                // Configure column projection for heterogeneous lists. Only when there are
-                // columns to project onto; an empty column set disables projection (legacy
-                // append mode) so values are not silently dropped.
-                CsvColumnResolution.ResolvedColumns effective = effectiveColumns(elementType, header);
-                List<String> cols = effective.columns();
-                if (!cols.isEmpty()) {
-                    CsvColumnLayout layout = CsvColumnLayout.of(cols, effective.propertyNames(), options.unknownColumns());
-                    csvEncoder.configureColumns(layout);
+        try (CsvEncoder encoder = encoderSupplier.get()) {
+            List<String> cols;
+            encoder.setLineEncoder(this::encodeCsvLine);
+            encoder.configure(format);
+            // Configure column projection for heterogeneous lists. Only when there are
+            // columns to project onto; an empty column set disables projection (legacy
+            // append mode) so values are not silently dropped.
+            CsvColumnResolution.ResolvedColumns effective = effectiveColumns(elementType, header);
+            cols = effective.columns();
+            if (!cols.isEmpty()) {
+                CsvColumnLayout layout = CsvColumnLayout.of(cols, effective.propertyNames(), options.unknownColumns());
+                encoder.configureColumns(layout);
+            }
+            if (header != null) {
+                // An explicit header was provided. Write it when the mode is PRESENT, or
+                // when the mode is INFER and the underlying format requests a header.
+                boolean writeHeader = header.mode() == CsvFormat.Header.PRESENT
+                    || (header.mode() == CsvFormat.Header.INFER && format.writeHeader());
+                if (writeHeader) {
+                    encoder.writeHeader(cols);
                 }
-                if (header != null) {
-                    // An explicit header was provided. Write it when the mode is PRESENT, or
-                    // when the mode is INFER and the underlying format requests a header.
-                    boolean writeHeader = header.mode() == CsvFormat.Header.PRESENT
-                        || (header.mode() == CsvFormat.Header.INFER && format.writeHeader());
-                    if (writeHeader) {
-                        csvEncoder.writeHeader(cols);
-                    }
-                } else if (format.writeHeader()) {
-                    // No explicit header passed, but the format requests one:
-                    // use the effective columns (view-filtered) if configured, otherwise property names.
-                    if (!cols.isEmpty()) {
-                        csvEncoder.writeHeader(cols);
-                    }
+            } else if (format.writeHeader()) {
+                // No explicit header passed, but the format requests one:
+                // use the effective columns (view-filtered) if configured, otherwise property names.
+                if (!cols.isEmpty()) {
+                    encoder.writeHeader(cols);
                 }
             }
             try (Serializer.EncoderContext context = registry.newEncoderContext(JsonViewUtil.extractView(serdeConfiguration, elementType, view))) {
@@ -1463,6 +1466,6 @@ public abstract class CsvObjectMapper implements ObjectMapper {
 
     @FunctionalInterface
     private interface EncoderSupplier {
-        Encoder get() throws IOException;
+        CsvEncoder get() throws IOException;
     }
 }

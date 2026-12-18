@@ -23,6 +23,7 @@ import io.micronaut.serde.csv.CsvObjectMapper;
 import io.micronaut.serde.csv.decoder.CsvStreamDecoder;
 import io.micronaut.serde.csv.encoder.CsvEncoder;
 import io.micronaut.serde.csv.introspection.CsvFormatConfig;
+import jakarta.inject.Named;
 import jakarta.inject.Singleton;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.core.JsonToken;
@@ -45,8 +46,8 @@ import java.util.concurrent.ConcurrentHashMap;
 @Singleton
 @Secondary
 @Internal
+@Named(CsvObjectMapper.CSV_MAPPER_NAME)
 public class JacksonCsvObjectMapper extends CsvObjectMapper {
-
     /**
      * Reused buffer for inline line encoding to avoid a fresh {@link ByteArrayOutputStream}
      * allocation per inline cell.
