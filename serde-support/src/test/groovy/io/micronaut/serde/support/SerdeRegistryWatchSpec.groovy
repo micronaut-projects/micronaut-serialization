@@ -1,6 +1,7 @@
 package io.micronaut.serde.support
 
 import io.micronaut.context.ApplicationContext
+import io.micronaut.context.DefaultBeanContext
 import io.micronaut.context.RuntimeBeanDefinition
 import io.micronaut.context.reload.ClassChange
 import io.micronaut.context.reload.ClassChangeEvent
@@ -21,7 +22,11 @@ import io.micronaut.serde.support.watch.CloneHolder
 import io.micronaut.serde.support.watch.LazyCloneHolder
 import io.micronaut.serde.support.watch.MapperHolder
 import io.micronaut.serde.support.watch.MapperHoldingApplication
+import io.micronaut.serde.support.watch.WatchedCode
+import io.micronaut.serde.support.watch.WatchedLabelled
+import io.micronaut.serde.support.watch.WatchedLevel
 import io.micronaut.serde.support.watch.WatchedValue
+import io.micronaut.serde.exceptions.SerdeException
 import spock.lang.Specification
 
 import java.net.http.HttpClient
@@ -234,6 +239,69 @@ class SerdeRegistryWatchSpec extends Specification {
         context.close()
     }
 
+    void "a method body redefined in an enum serialized by the value of a method rebuilds the registry, so that a bean holding a mapper warmed before the edit reads back what the new body writes"() {
+        given:
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true, 'serde.watch.holder': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        Argument<WatchedCode> type = Argument.of(WatchedCode)
+        MapperHolder holder = context.getBean(MapperHolder)
+        JsonMapper warmed = holder.mapper
+
+        expect: 'the mapper is warmed: its deserializer of the enum read the values of the constants once'
+        new String(warmed.writeValueAsBytes(WatchedCode.ALPHA)) == '"v1-alpha"'
+        warmed.readValue('"v1-alpha"', type) == WatchedCode.ALPHA
+
+        when: 'the body of the value method is redefined in place, with the structure of the enum kept'
+        WatchedCode.redefine('v2-')
+        context.publishEvent(classChange([] as Set, [new ClassChange(WatchedCode.name, ClassChange.Kind.MODIFIED)], ReloadStrategy.RELOAD))
+        MapperHolder recreated = context.getBean(MapperHolder)
+
+        then: 'the holder was recreated on a new mapper, which reads back what the new body writes'
+        !recreated.is(holder)
+        new String(recreated.mapper.writeValueAsBytes(WatchedCode.BETA)) == '"v2-beta"'
+        recreated.mapper.readValue('"v2-beta"', type) == WatchedCode.BETA
+
+        when: 'the retired mapper reads what the new body writes'
+        warmed.readValue(new String(warmed.writeValueAsBytes(WatchedCode.BETA)), type)
+
+        then: 'it rejects it, as the holder would have without the rebuild: its deserializer kept the old values'
+        thrown(SerdeException)
+
+        cleanup:
+        WatchedCode.redefine('v1-')
+        context.close()
+    }
+
+    void "a method body redefined in an interface that gives an enum its value method rebuilds the registry"() {
+        given:
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true, 'serde.watch.holder': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        Argument<WatchedLevel> type = Argument.of(WatchedLevel)
+        MapperHolder holder = context.getBean(MapperHolder)
+
+        expect: 'the enum is serialized by the default method of the interface, and the mapper is warmed'
+        new String(holder.mapper.writeValueAsBytes(WatchedLevel.LOW)) == '"v1-low"'
+        holder.mapper.readValue('"v1-low"', type) == WatchedLevel.LOW
+
+        when: 'only the interface is redefined in place'
+        WatchedLabelled.redefine('v2-')
+        context.publishEvent(classChange([] as Set, [new ClassChange(WatchedLabelled.name, ClassChange.Kind.MODIFIED)], ReloadStrategy.RELOAD))
+        MapperHolder recreated = context.getBean(MapperHolder)
+
+        then: 'the enum is found through its hierarchy, and the new mapper reads back what the new body writes'
+        !recreated.is(holder)
+        new String(recreated.mapper.writeValueAsBytes(WatchedLevel.HIGH)) == '"v2-high"'
+        recreated.mapper.readValue('"v2-high"', type) == WatchedLevel.HIGH
+
+        cleanup:
+        WatchedLabelled.redefine('v1-')
+        context.close()
+    }
+
     void "a change of what the serdes are built from keeps a running server up, and the beans that hold a mapper through a provider that the server needs are kept"() {
         given: "an application serving JSON: the JSON codec holds the mapper through a provider, and the server received the codecs"
         ApplicationContext context = serving()
@@ -241,6 +309,7 @@ class SerdeRegistryWatchSpec extends Specification {
         SerdeRegistry registry = context.getBean(SerdeRegistry)
         JsonMediaTypeCodec codec = context.getBean(JsonMediaTypeCodec)
         def type = Argument.of(WatchedValue)
+        long refusals = ((DefaultBeanContext) context).refusedRecreations()
 
         expect:
         get(server) == '{"name":"a"}'
@@ -260,6 +329,9 @@ class SerdeRegistryWatchSpec extends Specification {
         and: "the codec stays, since recreating it would destroy the server, which stops the context"
         context.getBean(JsonMediaTypeCodec).is(codec)
 
+        and: "the context refused to recreate it and counted the refusal, from which a development runtime restarts the application"
+        ((DefaultBeanContext) context).refusedRecreations() == refusals + 1
+
         and: "the mapper resolved next is on the new registry"
         new String(context.getBean(ObjectMapper).writeValueAsBytes(type, new WatchedValue("a"))) == '"custom"'
 
@@ -278,6 +350,7 @@ class SerdeRegistryWatchSpec extends Specification {
             .start()
         MapperHoldingApplication application = context.getBean(MapperHoldingApplication)
         SerdeRegistry registry = context.getBean(SerdeRegistry)
+        long refusals = ((DefaultBeanContext) context).refusedRecreations()
 
         when:
         register(context)
@@ -286,6 +359,9 @@ class SerdeRegistryWatchSpec extends Specification {
         context.running
         context.getBean(MapperHoldingApplication).is(application)
         context.getBean(SerdeRegistry).is(registry)
+
+        and: "the context refused each recreation, one for the serializer and one for the deserializer registered, and counted them, from which a development runtime restarts the application"
+        ((DefaultBeanContext) context).refusedRecreations() == refusals + 2
 
         cleanup:
         context.close()
