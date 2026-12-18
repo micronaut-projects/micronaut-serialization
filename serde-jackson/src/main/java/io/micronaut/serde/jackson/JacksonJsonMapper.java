@@ -42,6 +42,7 @@ import io.micronaut.serde.config.CoercionPolicy;
 import io.micronaut.serde.config.DeserializationConfiguration;
 import io.micronaut.serde.config.SerdeConfiguration;
 import io.micronaut.serde.config.SerializationConfiguration;
+import io.micronaut.serde.support.util.BeanInitializations;
 import io.micronaut.serde.support.util.JsonViewUtil;
 import io.micronaut.serde.support.util.SpecificSerdeCache;
 import jakarta.inject.Inject;
@@ -159,6 +160,10 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
 
     @Override
     public JsonMapper createSpecific(Argument<?> type) {
+        @Nullable Class<?> viewClass = JsonViewUtil.extractView(serdeConfiguration, type, view);
+        if (BeanInitializations.isActive()) {
+            return new JacksonJsonMapper(registry, streamConfig, serdeConfiguration, jacksonConfiguration, factories, viewClass, type, null, null);
+        }
         JacksonJsonMapper mapper;
         try {
             mapper = new JacksonJsonMapper(
@@ -176,7 +181,6 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
             // In a case of unknown type return this non-specific mapper
             mapper = this;
         }
-        @Nullable Class<?> viewClass = JsonViewUtil.extractView(serdeConfiguration, type, view);
         if (viewClass != view) {
             return new JacksonJsonMapper(registry, streamConfig, serdeConfiguration, jacksonConfiguration, factories, viewClass, specificType, specificDeserializer, specificSerializer);
         }
@@ -225,27 +229,6 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         );
     }
 
-    private static JsonFactory buildJsonFactory(SerdeJacksonConfiguration jacksonConfiguration) {
-        JsonFactoryBuilder builder = JsonFactory.builder()
-            .recyclerPool(jacksonConfiguration.createRecyclerPool());
-        for (Map.Entry<TokenStreamFactory.Feature, Boolean> e : jacksonConfiguration.getJsonFactoryFeatures().entrySet()) {
-            builder = builder.configure(e.getKey(), e.getValue());
-        }
-        for (Map.Entry<JsonReadFeature, Boolean> e : jacksonConfiguration.getJsonReadFeatures().entrySet()) {
-            builder = builder.configure(e.getKey(), e.getValue());
-        }
-        for (Map.Entry<StreamReadFeature, Boolean> e : jacksonConfiguration.getStreamReadFeatures().entrySet()) {
-            builder = builder.configure(e.getKey(), e.getValue());
-        }
-        for (Map.Entry<JsonWriteFeature, Boolean> e : jacksonConfiguration.getJsonWriteFeatures().entrySet()) {
-            builder = builder.configure(e.getKey(), e.getValue());
-        }
-        for (Map.Entry<StreamWriteFeature, Boolean> e : jacksonConfiguration.getStreamWriteFeatures().entrySet()) {
-            builder = builder.configure(e.getKey(), e.getValue());
-        }
-        return builder.build();
-    }
-
     @SuppressWarnings({"unchecked", "rawtypes"})
     private void writeValue0(JsonGenerator gen, Object value) throws IOException {
         writeValue0(gen, value, (Class) value.getClass());
@@ -261,7 +244,9 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         try (var context = registry.newEncoderContext(JsonViewUtil.extractView(serdeConfiguration, argument, view))) {
             Serializer<? super T> serializer;
             if (isSpecificType(argument)) {
-                serializer = (Serializer<? super T>) Objects.requireNonNull(specificSerializer);
+                serializer = specificSerializer != null
+                    ? (Serializer<? super T>) specificSerializer
+                    : findDeferredSerializer(context, argument);
             } else {
                 serializer = (Serializer<? super T>) findSerializer(context, argument);
             }
@@ -280,7 +265,9 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         try (var context = registry.newDecoderContext(JsonViewUtil.extractView(serdeConfiguration, type, view))) {
             Deserializer deserializer;
             if (isSpecificType(type)) {
-                deserializer = Objects.requireNonNull(specificDeserializer);
+                deserializer = specificDeserializer != null
+                    ? specificDeserializer
+                    : findDeferredDeserializer(context, type);
             } else {
                 deserializer = findDeserializer(context, type);
             }
@@ -530,15 +517,26 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
     private <T> T updateValue(JsonParser parser, T value, Argument<T> type) throws IOException {
         // A context lives for one document: managed references and object identities do not leak between documents
         try (var context = registry.newDecoderContext(JsonViewUtil.extractView(serdeConfiguration, type, view))) {
+            boolean specific = isSpecificType(type);
+            Argument<?> effectiveType = specific ? Objects.requireNonNull(specificType) : type;
             Deserializer<T> deserializer;
-            if (isSpecificType(type)) {
-                deserializer = (Deserializer<T>) Objects.requireNonNull(specificDeserializer);
+            if (specific) {
+                if (specificDeserializer != null) {
+                    deserializer = (Deserializer<T>) specificDeserializer;
+                } else {
+                    try {
+                        deserializer = (Deserializer<T>) registry.findDeserializer(effectiveType).createSpecific(context, (Argument) effectiveType);
+                    } catch (Exception e) {
+                        effectiveType = type;
+                        deserializer = (Deserializer<T>) context.findDeserializer(type).createSpecific(context, type);
+                    }
+                }
             } else {
                 deserializer = (Deserializer<T>) context.findDeserializer(type).createSpecific(context, type);
             }
             if (!(deserializer instanceof UpdatingDeserializer<T>)) {
                 deserializer = context.findDeserializer(Argument.OBJECT_ARGUMENT)
-                    .createSpecific(context, (Argument) type);
+                    .createSpecific(context, (Argument) effectiveType);
             }
             if (!(deserializer instanceof UpdatingDeserializer<T> updatingDeserializer)) {
                 throw new UnsupportedOperationException("Updating existing value of type [" + type + "] is not supported");
@@ -567,6 +565,24 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         return serdeCache.findDeserializer(context, type);
     }
 
+    @SuppressWarnings("unchecked")
+    private <T> Serializer<? super T> findDeferredSerializer(Serializer.EncoderContext context, Argument<T> argument) throws IOException {
+        try {
+            return (Serializer<? super T>) serdeCache.findSerializer(registry, context, Objects.requireNonNull(specificType));
+        } catch (Exception e) {
+            return context.findSerializer(argument).createSpecific(context, argument);
+        }
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private Deserializer<?> findDeferredDeserializer(Deserializer.DecoderContext context, Argument<?> type) throws IOException {
+        try {
+            return serdeCache.findDeserializer(registry, context, Objects.requireNonNull(specificType));
+        } catch (Exception e) {
+            return context.findDeserializer(type).createSpecific(context, (Argument) type);
+        }
+    }
+
     private boolean isSpecificType(Argument<?> type) {
         return specificType != null && (type == specificType || type.equalsType(specificType));
     }
@@ -590,6 +606,27 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         static Factories of(SerdeJacksonConfiguration jacksonConfiguration) {
             JsonFactory json = buildJsonFactory(jacksonConfiguration);
             return new Factories(json, batchElementsFactory(json));
+        }
+
+        private static JsonFactory buildJsonFactory(SerdeJacksonConfiguration jacksonConfiguration) {
+            JsonFactoryBuilder builder = JsonFactory.builder()
+                .recyclerPool(jacksonConfiguration.createRecyclerPool());
+            for (Map.Entry<TokenStreamFactory.Feature, Boolean> e : jacksonConfiguration.getJsonFactoryFeatures().entrySet()) {
+                builder = builder.configure(e.getKey(), e.getValue());
+            }
+            for (Map.Entry<JsonReadFeature, Boolean> e : jacksonConfiguration.getJsonReadFeatures().entrySet()) {
+                builder = builder.configure(e.getKey(), e.getValue());
+            }
+            for (Map.Entry<StreamReadFeature, Boolean> e : jacksonConfiguration.getStreamReadFeatures().entrySet()) {
+                builder = builder.configure(e.getKey(), e.getValue());
+            }
+            for (Map.Entry<JsonWriteFeature, Boolean> e : jacksonConfiguration.getJsonWriteFeatures().entrySet()) {
+                builder = builder.configure(e.getKey(), e.getValue());
+            }
+            for (Map.Entry<StreamWriteFeature, Boolean> e : jacksonConfiguration.getStreamWriteFeatures().entrySet()) {
+                builder = builder.configure(e.getKey(), e.getValue());
+            }
+            return builder.build();
         }
 
         /**
@@ -696,12 +733,21 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
             if (keywordEnd < 0 && keywordLength == 0) {
                 return;
             }
-            TokenStreamLocation location = parser.currentTokenLocation();
-            long start = location.getByteOffset();
+            long start = tokenStart();
             if (keywordEnd >= 0 && start == keywordEnd) {
                 throw new JsonSyntaxException("After top-level scalars, there must be whitespace before the next node");
             }
             keywordEnd = keywordLength == 0 || start < 0 ? -1 : start + keywordLength;
+        }
+
+        /**
+         * @return The offset of the current token in the bytes, or in the characters of a parser that decodes the
+         * bytes to characters, e.g. without canonicalized property names: those are bytes in a keyword
+         */
+        private long tokenStart() {
+            TokenStreamLocation location = parser.currentTokenLocation();
+            long start = location.getByteOffset();
+            return start < 0 ? location.getCharOffset() : start;
         }
 
         @Override
