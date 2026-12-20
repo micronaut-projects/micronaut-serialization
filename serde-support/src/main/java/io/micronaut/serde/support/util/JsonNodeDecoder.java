@@ -184,7 +184,10 @@ public abstract sealed class JsonNodeDecoder extends LimitingStream implements D
             }
         } else if ((peeked.isNumber() || peeked.isBoolean()) && coercionPolicy.isAllowed(Coercion.SCALAR_AS_STRING)) {
             skipValue();
-            return peeked.coerceStringValue();
+            // a buffered decimal is the text of its token, as the token read as a string is
+            return peeked.isNumber() && peeked.getNumberValue() instanceof BufferedDecimal buffered
+                ? buffered.text()
+                : peeked.coerceStringValue();
         } else {
             throw createDeserializationException("Not a string", toArbitrary(peeked));
         }

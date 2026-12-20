@@ -326,6 +326,25 @@ class CoercionPolicySpec extends Specification {
         'LENIENT' | [:]                                                              | '9223372036854775808'     | 'error'
     }
 
+    def 'a month is not read from the floating-point token in #document, either order around the discriminator, with coercion mode #mode'() {
+        given:
+        def ctx = ApplicationContext.run(['micronaut.serde.deserialization.coercion-mode': mode])
+        def mapper = ctx.getBean(ObjectMapper)
+
+        when:
+        mapper.readValue(document, Base)
+
+        then:
+        thrown SerdeException
+
+        cleanup:
+        ctx.close()
+
+        where:
+        [mode, document] << [['STRICT', 'LENIENT'], ['{"month":9e0,"type":"sub"}', '{"type":"sub","month":9e0}',
+                                                     '{"month":9.0,"type":"sub"}', '{"type":"sub","month":9.0}']].combinations()
+    }
+
     @Unroll
     def 'a month is not read from the floating-point token #json with coercion mode #mode'() {
         given:
@@ -485,6 +504,7 @@ class CoercionPolicySpec extends Specification {
         BigDecimal amount
         @JsonFormat(shape = JsonFormat.Shape.NUMBER_INT)
         Duration millis
+        Month month
         Object any
         double ratio
         JsonNode tree

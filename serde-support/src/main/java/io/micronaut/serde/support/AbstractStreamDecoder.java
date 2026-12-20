@@ -138,23 +138,23 @@ public abstract class AbstractStreamDecoder extends LimitingStream implements De
         }
     }
 
-    private static JsonNode decodeObjectNode(AbstractStreamDecoder elementDecoder) throws IOException {
+    private static JsonNode decodeObjectNode(AbstractStreamDecoder elementDecoder, boolean exactDecimals) throws IOException {
         Map<String, JsonNode> result = new LinkedHashMap<>();
         while (true) {
             String key = elementDecoder.decodeKey();
             if (key == null) {
                 break;
             }
-            result.put(key, elementDecoder.decodeNode());
+            result.put(key, elementDecoder.decodeNode(exactDecimals));
         }
         elementDecoder.finishStructure();
         return JsonNode.createObjectNode(result);
     }
 
-    private static JsonNode decodeArrayNode(AbstractStreamDecoder elementDecoder) throws IOException {
+    private static JsonNode decodeArrayNode(AbstractStreamDecoder elementDecoder, boolean exactDecimals) throws IOException {
         List<JsonNode> result = new ArrayList<>();
         while (elementDecoder.hasNextArrayValue()) {
-            result.add(elementDecoder.decodeNode());
+            result.add(elementDecoder.decodeNode(exactDecimals));
         }
         elementDecoder.finishStructure();
         return JsonNode.createArrayNode(result);
@@ -549,6 +549,19 @@ public abstract class AbstractStreamDecoder extends LimitingStream implements De
         }
     }
 
+    /**
+     * Decode the current floating-point {@link TokenType#NUMBER} value as a numeric {@link JsonNode} to buffer, for a
+     * reader that may ask for it as an exact decimal. A decoder whose best number of a decimal is a {@code double} that
+     * cannot hold its digits gives a {@link io.micronaut.serde.support.util.BufferedDecimal} with them. The default implementation gives
+     * {@link #getBestNumberNode()}.
+     *
+     * @return The number value
+     * @throws java.io.IOException if an unrecoverable error occurs
+     */
+    protected JsonNode getBufferedDecimalNode() throws IOException {
+        return getBestNumberNode();
+    }
+
     private int decodeInteger(long min, long max, boolean stringsAsChars) throws IOException {
         TokenType currentToken = requireCurrentToken();
         preDecodeValue(currentToken);
@@ -886,23 +899,28 @@ public abstract class AbstractStreamDecoder extends LimitingStream implements De
 
     @Override
     public Decoder decodeBuffer() throws IOException {
-        JsonNode node = decodeNode();
+        // a buffered decimal keeps its digits, which the decoder of the buffer gives to a reader of exact decimals
+        JsonNode node = decodeNode(true);
         return JsonNodeDecoder.create(node, ourLimits(), coercionPolicy);
     }
 
     @Override
     public JsonNode decodeNode() throws IOException {
+        return decodeNode(false);
+    }
+
+    private JsonNode decodeNode(boolean exactDecimals) throws IOException {
         TokenType currentToken = requireCurrentToken();
         switch (currentToken) {
             case START_OBJECT:
-                return decodeObjectNode((AbstractStreamDecoder) decodeObject());
+                return decodeObjectNode((AbstractStreamDecoder) decodeObject(), exactDecimals);
             case START_ARRAY:
-                return decodeArrayNode((AbstractStreamDecoder) decodeArray());
+                return decodeArrayNode((AbstractStreamDecoder) decodeArray(), exactDecimals);
             case STRING, OTHER: // handle other as string
                 return JsonNode.createStringNode(decodeString());
             case NUMBER:
                 preDecodeValue(currentToken);
-                JsonNode bestNumberNode = getBestNumberNode();
+                JsonNode bestNumberNode = exactDecimals && isCurrentNumberFloat() ? getBufferedDecimalNode() : getBestNumberNode();
                 nextToken();
                 return bestNumberNode;
             case BOOLEAN:

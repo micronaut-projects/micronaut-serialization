@@ -34,10 +34,12 @@ public final class BufferedDecimal extends BigDecimal {
     private static final long serialVersionUID = 1L;
 
     private final double doubleValue;
+    private final String text;
 
-    private BufferedDecimal(String text, double doubleValue) {
-        super(text);
+    private BufferedDecimal(BigDecimal exact, double doubleValue, String text) {
+        super(exact.unscaledValue(), exact.scale());
         this.doubleValue = doubleValue;
+        this.text = text;
     }
 
     /**
@@ -51,10 +53,30 @@ public final class BufferedDecimal extends BigDecimal {
         // kept whatever the double, which a decimal even of few digits can differ from in its scale, such as 1.2300,
         // or in its value, past the range of a double or held only as a subnormal
         try {
-            return new BufferedDecimal(text, doubleValue);
+            return new BufferedDecimal(new BigDecimal(text), doubleValue, text);
         } catch (NumberFormatException _) {
             return doubleValue;
         }
+    }
+
+    /**
+     * The number to buffer for a floating-point token of a format that reads its decimals itself, whose text may not be
+     * written as a {@link BigDecimal} reads one.
+     *
+     * @param exact       The decimal the token is
+     * @param doubleValue The {@code double} the token parses to
+     * @param text        The text of the token
+     * @return The {@link BufferedDecimal}
+     */
+    public static BufferedDecimal of(BigDecimal exact, double doubleValue, String text) {
+        return new BufferedDecimal(exact, doubleValue, text);
+    }
+
+    /**
+     * @return The text of the token, which a string read of the number gives, as it gives it for the token itself
+     */
+    public String text() {
+        return text;
     }
 
     /**

@@ -10,6 +10,7 @@ import io.micronaut.serde.yaml.data.Book
 import io.micronaut.serde.yaml.data.MutableBook
 import io.micronaut.serde.yaml.data.Shape
 import io.micronaut.serde.yaml.data.Timing
+import io.micronaut.serde.yaml.data.TimedEvent
 import io.micronaut.serde.exceptions.SerdeException
 import io.micronaut.test.extensions.spock.annotation.MicronautTest
 import jakarta.inject.Inject
@@ -151,6 +152,14 @@ properties:
         expect: 'the decimal is read with its digits rather than as the double it parses to'
         mapper.readValue(mapper.writeValueAsBytes(value), Timing) == value
         mapper.readValue('seconds: 1700000000.123456789\nmillis: 123\n'.getBytes('UTF-8'), Timing) == value
+    }
+
+    def "a duration in seconds keeps its nanoseconds before and after the subtype discriminator: #yaml"() {
+        expect:
+        mapper.readValue(yaml.getBytes('UTF-8'), TimedEvent).after() == Duration.ofSeconds(1700000000, 123456789)
+
+        where:
+        yaml << ['type: started\nafter: 1700000000.123456789\n', 'after: 1700000000.123456789\ntype: started\n']
     }
 
     def "a single element sequence is a duration when single value arrays are unwrapped"() {
