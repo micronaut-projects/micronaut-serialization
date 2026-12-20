@@ -295,7 +295,7 @@ final class DevelopmentSerdeReloader {
         List<List<BeanRegistration<?>>> holdersByRegistry = search == null
             ? Collections.nCopies(registries.size(), List.of())
             : search.holdersOf(registries);
-        List<Object> order = search == null ? List.of() : search.recreationOrder(holdersByRegistry);
+        List<Object> order = search == null ? List.of() : search.recreationOrder(registries, holdersByRegistry);
         Set<Object> affected = recreateRegistries(context, registries, holdersByRegistry);
         if (affected != null) {
             recreateHolders(context, order, affected);
