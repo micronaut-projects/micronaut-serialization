@@ -44,6 +44,7 @@ import io.micronaut.serde.exceptions.SerdeException
 import io.micronaut.serde.support.watch.imports.WatchedImports
 import io.micronaut.serde.util.GeneratedSerdeEnumUtil
 import spock.lang.Specification
+import spock.util.environment.RestoreSystemProperties
 
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -434,6 +435,7 @@ class SerdeRegistryWatchSpec extends Specification {
         context.close()
     }
 
+    @RestoreSystemProperties
     void "a method body redefined in an enum that only the loader of the new generation sees rebuilds the registry"() {
         given:
         ApplicationContext context = ApplicationContext.builder()
@@ -457,7 +459,6 @@ class SerdeRegistryWatchSpec extends Specification {
         !context.getBean(SerdeRegistry).is(registry)
 
         cleanup:
-        System.clearProperty(CONTEXT_INTROSPECTIONS)
         thread.contextClassLoader = previous
         context.close()
     }

@@ -6,9 +6,9 @@ The serde registry, and the object mappers built from it, are rebuilt when:
 
 * a bean of type api:serde.Serializer[] or api:serde.Deserializer[] is added or removed, for example a custom serde registered at runtime or a class with a custom serde that is reloaded
 * a reload changes a serializable type in place, for example a changed introspection, or replaces the classloader of the application classes
-* the body of a `@JsonValue` method of an enum, or of an interface the enum implements, is redefined in place: the deserializer of the enum looks its constants up by the values they had when it was created. An enum read back by an explicit `@JsonCreator` is the exception: its deserializer calls the creator, and keeps no values
+* an enum serialized by a `@JsonValue` method or property, or an interface it implements, or a class nested in it such as a constant with a body, is redefined in place, whichever of its methods changed: the reload names the changed class, not the method, and the deserializer of the enum looks its constants up by the values they had when it was created. An enum read back by an explicit `@JsonCreator` is the exception: its deserializer calls the creator, and keeps no values
 
-Any other method body redefined in place changes nothing the registry was built from, so it triggers no rebuild: the next serialization calls the new code.
+A method body redefined in place in any other class changes nothing the registry was built from, so it triggers no rebuild: the next serialization calls the new code.
 
 A registry created during startup, before development mode starts watching the definitions, for example by an eager bean that registers a serde at runtime, is checked once the watching starts, and rebuilt if it misses a definition.
 
