@@ -24,17 +24,22 @@ import io.micronaut.serde.Serializer
 import io.micronaut.serde.support.deserializers.SerdeDeserializationPreInstantiateCallback
 import io.micronaut.serde.support.watch.CloneHolder
 import io.micronaut.serde.support.watch.ConsumerHolder
+import io.micronaut.serde.support.watch.CycleA
+import io.micronaut.serde.support.watch.CycleB
+import io.micronaut.serde.support.watch.CycleConsumer
 import io.micronaut.serde.support.watch.EachMapper
 import io.micronaut.serde.support.watch.EachMapperHolder
 import io.micronaut.serde.support.watch.LazyCloneHolder
 import io.micronaut.serde.support.watch.MapperHolder
 import io.micronaut.serde.support.watch.PrototypeCallbackFactory
 import io.micronaut.serde.support.watch.PrototypeOwner
+import io.micronaut.serde.support.watch.ProviderPrototypeOwner
 import io.micronaut.serde.support.watch.RuntimeRegistryHolder
 import io.micronaut.serde.support.watch.SupplierHolder
 import io.micronaut.serde.support.watch.WatchedGenre
 import io.micronaut.serde.support.watch.WatchedImportedGenre
 import io.micronaut.serde.support.watch.WatchedValue
+import io.micronaut.serde.support.watch.WrappedConsumer
 import io.micronaut.serde.support.watch.imports.WatchedImports
 import io.micronaut.serde.util.GeneratedSerdeEnumUtil
 import spock.lang.Specification
@@ -190,7 +195,7 @@ class SerdeRegistryWatchSpec extends Specification {
 
         expect: "both are found for the registry, and the supplier comes first even when the consumer is found first"
         search.holdersOf([context.getActiveBeanRegistrations(SerdeRegistry).first()]).first()*.bean().toSet() == [consumer, supplier].toSet()
-        search.recreationOrder([[consumerRegistration, supplierRegistration]]).collect { System.identityHashCode(it) } ==
+        search.recreationOrder(context.getActiveBeanRegistrations(SerdeRegistry).toList(), [[consumerRegistration, supplierRegistration]]).collect { System.identityHashCode(it) } ==
             [supplier, consumer].collect { System.identityHashCode(it) }
 
         when: 'a serializer that takes precedence over the generated one is registered'
@@ -201,6 +206,94 @@ class SerdeRegistryWatchSpec extends Specification {
         !recreated.is(consumer)
         recreated.supplier.is(context.getBean(SupplierHolder))
         json(recreated.supplier.clone, type) == '"custom"'
+
+        cleanup:
+        context.close()
+    }
+
+    void "a holder that keeps a bean it builds again from a provider is recreated after the holder that bean keeps, even when found first"() {
+        given: "the consumer keeps the wrapper, which receives the mapper and keeps the supplier, which holds the mapper through a provider"
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true, 'serde.watch.wrapped': true, 'serde.watch.ordered': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        Argument<WatchedValue> type = Argument.of(WatchedValue)
+        WrappedConsumer consumer = context.getBean(WrappedConsumer)
+        SupplierHolder supplier = consumer.wrapper.supplier
+        json(supplier.clone, type)
+        ProviderHolders search = providerHolders(context)
+        List<BeanRegistration<SerdeRegistry>> registries = context.getActiveBeanRegistrations(SerdeRegistry).toList()
+        BeanRegistration<?> consumerRegistration = context.findBeanRegistration(consumer).get()
+        BeanRegistration<?> supplierRegistration = context.findBeanRegistration(supplier).get()
+
+        expect: "both are found for the registry, and the supplier comes first even when the consumer is found first"
+        search.holdersOf(registries).first()*.bean().toSet().containsAll([consumer, supplier])
+        identities(search.recreationOrder(registries, [[consumerRegistration, supplierRegistration]])) == identities([supplier, consumer])
+
+        when: 'a serializer that takes precedence over the generated one is registered'
+        registerCustom(context, type)
+        WrappedConsumer recreated = context.getBean(WrappedConsumer)
+
+        then: "the wrapper the consumer built again keeps the supplier that is current, whose clone uses the new serializer"
+        !recreated.is(consumer)
+        recreated.wrapper.supplier.is(context.getBean(SupplierHolder))
+        json(recreated.wrapper.supplier.clone, type) == '"custom"'
+
+        cleanup:
+        context.close()
+    }
+
+    void "holders that hold each other through providers are recreated before a holder that keeps one of them, even when it is found first"() {
+        given: "A and B hold the mapper and each other through providers, and the consumer keeps the A it resolves from a provider"
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true, 'serde.watch.cycle': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        Argument<WatchedValue> type = Argument.of(WatchedValue)
+        CycleConsumer consumer = context.getBean(CycleConsumer)
+        CycleA a = consumer.a
+        CycleB b = a.other
+        json(a.mapper, type)
+        ProviderHolders search = providerHolders(context)
+        List<BeanRegistration<SerdeRegistry>> registries = context.getActiveBeanRegistrations(SerdeRegistry).toList()
+        List<BeanRegistration<?>> found = [consumer, a, b].collect { context.findBeanRegistration(it).get() }
+
+        expect: "all are found for the registry, and the consumer comes after the cycle even when it is found first"
+        search.holdersOf(registries).first()*.bean().toSet() == [consumer, a, b].toSet()
+        identities(search.recreationOrder(registries, [found])) == identities([a, b, consumer])
+
+        when: 'a serializer that takes precedence over the generated one is registered'
+        registerCustom(context, type)
+        CycleConsumer recreated = context.getBean(CycleConsumer)
+
+        then: "the consumer keeps the A that is current"
+        !recreated.is(consumer)
+        recreated.a.is(context.getBean(CycleA))
+        json(recreated.a.mapper, type) == '"custom"'
+
+        cleanup:
+        context.close()
+    }
+
+    void "a singleton that keeps a prototype it resolves from a provider, which holds a mapper through a provider, is recreated"() {
+        given:
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true, 'serde.watch.prototype': true, 'serde.watch.provider-prototype': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        Argument<WatchedValue> type = Argument.of(WatchedValue)
+        ProviderPrototypeOwner owner = context.getBean(ProviderPrototypeOwner)
+
+        expect:
+        json(owner.holder.clone, type) == '{"name":"a"}'
+
+        when: 'a serializer that takes precedence over the generated one is registered after the owner kept its prototype'
+        registerCustom(context, type)
+        ProviderPrototypeOwner recreated = context.getBean(ProviderPrototypeOwner)
+
+        then: "the owner was recreated with a new prototype, whose clone uses the new serializer"
+        !recreated.is(owner)
+        json(recreated.holder.clone, type) == '"custom"'
 
         cleanup:
         context.close()
@@ -279,6 +372,10 @@ class SerdeRegistryWatchSpec extends Specification {
 
         cleanup:
         context.close()
+    }
+
+    private static List<Integer> identities(List<?> beans) {
+        return beans.collect { System.identityHashCode(it) }
     }
 
     private static ProviderHolders providerHolders(ApplicationContext context) {

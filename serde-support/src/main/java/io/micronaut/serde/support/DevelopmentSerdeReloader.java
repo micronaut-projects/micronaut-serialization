@@ -223,7 +223,7 @@ final class DevelopmentSerdeReloader {
         ProviderHolders search = providerHolders(context);
         // found before anything is destroyed, while the graph still records what each of them received
         List<List<BeanRegistration<?>>> holdersByRegistry = search == null ? List.of() : search.holdersOf(registries);
-        List<Object> order = search == null ? List.of() : search.recreationOrder(holdersByRegistry);
+        List<Object> order = search == null ? List.of() : search.recreationOrder(registries, holdersByRegistry);
         // only the holders of a registry that was replaced: the others hold what is still current
         Set<Object> affected = Collections.newSetFromMap(new IdentityHashMap<>());
         for (int i = 0; i < registries.size(); i++) {

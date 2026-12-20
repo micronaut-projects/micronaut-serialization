@@ -21,8 +21,10 @@ import io.micronaut.context.BeanRegistration;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.inject.BeanDefinition;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -71,7 +73,7 @@ final class ProviderHolders {
     /**
      * The singletons that hold, through a provider, the bean of a registration or a bean that recreating it destroys,
      * and are not destroyed with it. A singleton that owns an instance of another scope, such as a prototype it
-     * received, holds what that instance holds. A holder found is destroyed with its own dependents when it is
+     * received, itself or from a provider, holds what that instance holds. A holder found is destroyed with its own dependents when it is
      * recreated, and those may be held through a provider in turn, so the search goes on until it finds no new holder.
      *
      * @param recreated The registration of the bean about to be recreated
@@ -96,14 +98,17 @@ final class ProviderHolders {
     }
 
     /**
-     * Orders holders so that each is recreated after the holders whose recreation destroys something it holds through a
-     * provider: a holder recreated first could otherwise resolve, and keep, a bean a later recreation retires. Holders
-     * that hold each other keep the order they are given in.
+     * Orders holders so that each is recreated after the holders whose recreation destroys something it resolves through
+     * a provider: a holder recreated first could otherwise resolve, and keep, a bean a later recreation retires. What a
+     * holder resolves includes what the beans it builds again as it is created resolve: an instance of another scope,
+     * or a singleton the recreations destroy, which is created again when the holder asks for it. Holders that wait for
+     * each other are recreated together, in the order they are given in, before the holders that wait for any of them.
      *
+     * @param recreated The registrations of the beans recreated before the holders
      * @param found The holders of each recreated bean, as {@link #holdersOf(List)} found them
      * @return The beans of the holders, each once, in the order to recreate them
      */
-    List<Object> recreationOrder(List<List<BeanRegistration<?>>> found) {
+    List<Object> recreationOrder(List<? extends BeanRegistration<?>> recreated, List<List<BeanRegistration<?>>> found) {
         List<BeanRegistration<?>> holders = new ArrayList<>();
         for (List<BeanRegistration<?>> each : found) {
             for (BeanRegistration<?> holder : each) {
@@ -112,41 +117,102 @@ final class ProviderHolders {
                 }
             }
         }
-        List<Set<BeanDependency>> heldEdges = new ArrayList<>(holders.size());
+        Edges destroyed = new Edges();
+        recreated.forEach(destroyed::destroy);
+        holders.forEach(destroyed::destroy);
+        int count = holders.size();
+        List<Set<BeanDependency>> heldEdges = new ArrayList<>(count);
+        List<Set<BeanDependency>> resolvedEdges = new ArrayList<>(count);
         for (BeanRegistration<?> holder : holders) {
             Edges edges = new Edges();
             edges.destroy(holder);
             heldEdges.add(edges.held);
+            resolvedEdges.add(resolvedBy(holder, destroyed));
         }
-        List<BeanRegistration<?>> remaining = new ArrayList<>(holders);
-        List<Object> ordered = new ArrayList<>(holders.size());
+        boolean[][] waits = new boolean[count][count];
+        for (int i = 0; i < count; i++) {
+            for (int j = 0; j < count; j++) {
+                waits[i][j] = i != j && intersects(resolvedEdges.get(i), heldEdges.get(j));
+            }
+        }
+        List<Integer> remaining = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            remaining.add(i);
+        }
+        List<Object> ordered = new ArrayList<>(count);
         while (!remaining.isEmpty()) {
-            BeanRegistration<?> next = firstReady(holders, heldEdges, remaining);
-            remaining.remove(next);
-            ordered.add(next.bean());
+            List<Integer> next = firstReady(waits, remaining);
+            remaining.removeAll(next);
+            next.forEach(i -> ordered.add(holders.get(i).bean()));
         }
         return ordered;
     }
 
-    private BeanRegistration<?> firstReady(List<BeanRegistration<?>> holders, List<Set<BeanDependency>> heldEdges, List<BeanRegistration<?>> remaining) {
-        for (BeanRegistration<?> candidate : remaining) {
-            if (!waitsForAnother(candidate, holders, heldEdges, remaining)) {
-                return candidate;
+    /**
+     * The first of the remaining holders that waits, directly or not, only for holders that wait for it in turn, with
+     * those, in the order they remain in: none of them waits for a holder outside them. A holder that waits for none is
+     * returned alone.
+     */
+    private static List<Integer> firstReady(boolean[][] waits, List<Integer> remaining) {
+        for (int candidate : remaining) {
+            Set<Integer> awaited = awaited(waits, remaining, candidate);
+            if (waitedForInTurn(waits, remaining, candidate, awaited)) {
+                List<Integer> group = new ArrayList<>();
+                for (int each : remaining) {
+                    if (each == candidate || awaited.contains(each)) {
+                        group.add(each);
+                    }
+                }
+                return group;
             }
         }
-        // the remaining holders hold each other: the order they were found in
-        return remaining.get(0);
+        // not reached: the holders that wait only for each other, of which there are always some, form such a group
+        return List.of(remaining.get(0));
     }
 
-    private boolean waitsForAnother(BeanRegistration<?> candidate, List<BeanRegistration<?>> holders, List<Set<BeanDependency>> heldEdges, List<BeanRegistration<?>> remaining) {
-        Collection<BeanDependency> received = graph.dependenciesOf(candidate);
-        for (int i = 0; i < holders.size(); i++) {
-            BeanRegistration<?> other = holders.get(i);
-            if (other != candidate && contains(remaining, other) && intersects(received, heldEdges.get(i))) {
-                return true;
+    private static boolean waitedForInTurn(boolean[][] waits, List<Integer> remaining, int candidate, Set<Integer> awaited) {
+        for (int other : awaited) {
+            if (other != candidate && !awaited(waits, remaining, other).contains(candidate)) {
+                return false;
             }
         }
-        return false;
+        return true;
+    }
+
+    private static Set<Integer> awaited(boolean[][] waits, List<Integer> remaining, int holder) {
+        Set<Integer> awaited = new HashSet<>();
+        Deque<Integer> pending = new ArrayDeque<>();
+        pending.add(holder);
+        while (!pending.isEmpty()) {
+            int current = pending.remove();
+            for (int other : remaining) {
+                if (waits[current][other] && awaited.add(other)) {
+                    pending.add(other);
+                }
+            }
+        }
+        return awaited;
+    }
+
+    /**
+     * The edges through which a holder, and the beans it builds again as it is created, receive their dependencies:
+     * a dependency that is not a singleton, or one that the recreations destroy, is built again when it is asked for,
+     * and resolves its own.
+     */
+    private Set<BeanDependency> resolvedBy(BeanRegistration<?> holder, Edges destroyed) {
+        Set<BeanDependency> resolved = new HashSet<>();
+        Deque<BeanDependency> pending = new ArrayDeque<>(graph.dependenciesOf(holder));
+        while (!pending.isEmpty()) {
+            BeanDependency dependency = pending.remove();
+            if (resolved.add(dependency)) {
+                BeanDefinition<?> built = dependency.dependency();
+                Collection<BeanDependency> received = graph.dependenciesOf(built);
+                if (!built.isSingleton() || intersects(received, destroyed.destroying)) {
+                    pending.addAll(received);
+                }
+            }
+        }
+        return resolved;
     }
 
     private static boolean intersects(Collection<BeanDependency> received, Set<BeanDependency> edges) {
@@ -209,11 +275,10 @@ final class ProviderHolders {
             if (!held.add(dependency) || dependency.dependent().isSingleton()) {
                 return;
             }
-            // an instance of another scope, such as a prototype, belongs to the beans that received it
+            // an instance of another scope, such as a prototype, belongs to the beans that received it, itself or from a
+            // provider whose instance they may keep
             for (BeanDependency owner : graph.dependentsOf(dependency.dependent())) {
-                if (!owner.lazy()) {
-                    hold(owner);
-                }
+                hold(owner);
             }
         }
     }
