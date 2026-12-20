@@ -12,6 +12,8 @@ A method body redefined in place in any other class changes nothing the registry
 
 A registry created during startup, before development mode starts watching the definitions, for example by an eager bean that registers a serde at runtime, is checked once the watching starts, and rebuilt if it misses a definition.
 
+A registry is also checked as soon as it is created: one that a definition registered while it was being built makes stale, such as a primary pre-instantiate callback registered while the registry resolves another, is built again from the current definitions before any mapper receives it.
+
 When a reload redefines an enum, or its introspection, in place, the serialized names that the generated enum deserializers look its values up by are read again from the enum's current metadata.
 
 A change applied by restarting the application needs no rebuild: the new application context creates a new registry.
