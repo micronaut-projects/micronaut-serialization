@@ -27,6 +27,7 @@ import io.micronaut.context.event.BeanCreatedEventListener;
 import io.micronaut.context.exceptions.ConfigurationException;
 import io.micronaut.context.exceptions.DisabledBeanException;
 import io.micronaut.context.exceptions.NoSuchBeanException;
+import io.micronaut.context.exceptions.NonUniqueBeanException;
 import io.micronaut.core.annotation.AnnotationMetadata;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.annotation.Order;
@@ -237,6 +238,9 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
             // a nullable definition leaves a registration without a bean, which getBean does not declare, and an optional
             // lookup leaves no callback for it
             return registration.getBean() == null ? null : registration; // NOSONAR java:S2583
+        } catch (NonUniqueBeanException e) {
+            // a subtype of NoSuchBeanException: two callbacks of equal precedence fail the lookup, as an optional one does
+            throw e;
         } catch (NoSuchBeanException | DisabledBeanException _) {
             return null;
         }
