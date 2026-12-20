@@ -174,22 +174,40 @@ final class ProviderHolders {
         }
         remaining.addAll(members);
         List<Set<BeanDependency>> received = new ArrayList<>(remaining.size());
+        List<Set<BeanDependency>> receivedEagerly = new ArrayList<>(remaining.size());
         for (BeanRegistration<?> registration : remaining) {
-            received.add(receivedBy(registration));
+            Set<BeanDependency> all = receivedBy(registration);
+            Set<BeanDependency> eager = new HashSet<>();
+            for (BeanDependency edge : all) {
+                if (!edge.lazy()) {
+                    eager.add(edge);
+                }
+            }
+            received.add(all);
+            receivedEagerly.add(eager);
         }
         List<BeanRegistration<?>> retired = new ArrayList<>(remaining.size());
         while (!remaining.isEmpty()) {
-            int next = 0;
-            for (int i = 0; i < remaining.size(); i++) {
-                if (!receivedByAnother(i, remaining, received)) {
-                    next = i;
-                    break;
-                }
+            // a bean received through a provider only orders the beans that nothing received itself: a dependent that
+            // received a bean itself is always destroyed before it, as its pre-destroy may use it
+            int next = firstNotReceived(remaining, received);
+            if (next < 0) {
+                next = Math.max(firstNotReceived(remaining, receivedEagerly), 0);
             }
             retired.add(remaining.remove(next));
             received.remove(next);
+            receivedEagerly.remove(next);
         }
         return retired;
+    }
+
+    private int firstNotReceived(List<BeanRegistration<?>> remaining, List<Set<BeanDependency>> received) {
+        for (int i = 0; i < remaining.size(); i++) {
+            if (!receivedByAnother(i, remaining, received)) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     /**
