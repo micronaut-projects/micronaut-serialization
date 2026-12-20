@@ -248,14 +248,15 @@ class SerdeRegistryWatchSpec extends Specification {
         context.close()
     }
 
-    void "a registry keeps the definition of the callback it resolved when a primary callback is registered while it resolves it"() {
+    void "a registry that a primary callback registered while it resolves the first makes stale is built again with the primary only in development mode (#devMode)"() {
         given:
         ApplicationContext context = ApplicationContext.builder()
-            .properties('micronaut.dev.enabled': true)
+            .properties('micronaut.dev.enabled': devMode)
             .beanDependencyTrackingEnabled(true)
             .start()
-        SerdeDeserializationPreInstantiateCallback second = { introspection, args -> } as SerdeDeserializationPreInstantiateCallback
-        SerdeDeserializationPreInstantiateCallback first = { introspection, args -> } as SerdeDeserializationPreInstantiateCallback
+        List<String> called = []
+        SerdeDeserializationPreInstantiateCallback second = { introspection, args -> called << 'second' } as SerdeDeserializationPreInstantiateCallback
+        SerdeDeserializationPreInstantiateCallback first = { introspection, args -> called << 'first' } as SerdeDeserializationPreInstantiateCallback
         context.registerBeanDefinition(RuntimeBeanDefinition.builder(SerdeDeserializationPreInstantiateCallback, (Supplier<SerdeDeserializationPreInstantiateCallback>) {
             // the primary callback is registered once the first is resolved, before the registry asks for its definition
             context.registerBeanDefinition(RuntimeBeanDefinition.builder(SerdeDeserializationPreInstantiateCallback, (Supplier<SerdeDeserializationPreInstantiateCallback>) { second })
@@ -264,15 +265,20 @@ class SerdeRegistryWatchSpec extends Specification {
             first
         }).build())
 
-        when:
-        DefaultSerdeRegistry withFirst = context.getBean(DefaultSerdeRegistry)
+        when: 'the registry is created, and then a mapper, which reads a value through it'
+        DefaultSerdeRegistry registry = context.getBean(DefaultSerdeRegistry)
+        context.getBean(ObjectMapper).readValue('{"name":"a"}', WatchedValue)
 
-        then: 'the registry gave its deserializers the first callback, so it is no longer built from the current definitions'
-        !withFirst.isBuiltFromCurrentDefinitions()
+        then: 'in development mode the registry the context holds is built from the current definitions, with the primary'
         context.getBean(SerdeDeserializationPreInstantiateCallback).is(second)
+        registry.isBuiltFromCurrentDefinitions() == devMode
+        called == [devMode ? 'second' : 'first']
 
         cleanup:
         context.close()
+
+        where:
+        devMode << [true, false]
     }
 
     void "two pre-instantiate callbacks of equal precedence fail the registry, in development mode or not (#devMode)"() {
