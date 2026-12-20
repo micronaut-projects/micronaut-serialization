@@ -11,6 +11,11 @@ import io.micronaut.test.extensions.spock.annotation.MicronautTest
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import spock.lang.Specification
+import tools.jackson.core.StreamReadConstraints
+import tools.jackson.core.TokenStreamFactory
+import tools.jackson.core.io.IOContext
+import tools.jackson.core.io.InputDecorator
+import tools.jackson.core.json.JsonFactory
 import tools.jackson.core.json.JsonReadFeature
 
 import java.nio.charset.StandardCharsets
@@ -112,7 +117,8 @@ class JacksonBatchReaderSpec extends Specification {
 
     void "a skipped value is not bound"() {
         given:
-            byte[] bytes = utf8('[{"name":"a"},{"name":"b"}]')
+            // the first element does not bind to an Item: skipping it must not read it as one
+            byte[] bytes = utf8('[[1],{"name":"b"}]')
             def reader = mapper.createBatchReader(bytes, 1, bytes.length - 2, true, true, Argument.of(Item))
 
         when:
@@ -185,7 +191,11 @@ class JacksonBatchReaderSpec extends Specification {
     void "a keyword in a JSON stream must be followed by whitespace"() {
         given:
             byte[] bytes = utf8('true"false"')
-            def reader = mapper.createBatchReader(bytes, 0, bytes.length, false, false, Argument.of(Object))
+            def configuration = new SerdeJacksonConfiguration()
+            // without canonicalized property names, a parser decodes the bytes to characters and has no byte offsets
+            configuration.jsonFactoryFeatures = [(TokenStreamFactory.Feature.CANONICALIZE_PROPERTY_NAMES): canonicalize]
+            def reader = mapper.cloneWithConfiguration(configuration)
+                .createBatchReader(bytes, 0, bytes.length, false, false, Argument.of(Object))
 
         when:
             def first = reader.next()
@@ -197,6 +207,9 @@ class JacksonBatchReaderSpec extends Specification {
 
         cleanup:
             reader.close()
+
+        where:
+            canonicalize << [true, false]
     }
 
     void "each value is read with a decoder of its own, so that a value a deserializer leaves unread does not move the next one"() {
@@ -227,6 +240,148 @@ class JacksonBatchReaderSpec extends Specification {
         then:
             !lenient.supportsBatchReading()
             thrown(UnsupportedOperationException)
+    }
+
+    void "bytes before an enclosed array that are not JSON are a syntax error"() {
+        given:
+            byte[] bytes = utf8('x1,2x')
+
+        when:
+            mapper.createBatchReader(bytes, 1, 3, true, true, Argument.of(Integer))
+
+        then:
+            thrown(JsonSyntaxException)
+    }
+
+    void "the elements of an enclosed batch must be in an array"() {
+        given:
+            byte[] bytes = utf8('{1}')
+
+        when:
+            mapper.createBatchReader(bytes, 1, 1, true, true, Argument.of(Integer))
+
+        then:
+            def e = thrown(IOException)
+            e.message == 'Expected START_ARRAY token'
+    }
+
+    void "malformed JSON before a value of a JSON stream is a syntax error"() {
+        given:
+            byte[] bytes = utf8('}')
+            def reader = mapper.createBatchReader(bytes, 0, bytes.length, false, false, Argument.of(Object))
+
+        when:
+            reader.hasNext()
+
+        then:
+            thrown(JsonSyntaxException)
+
+        cleanup:
+            reader.close()
+    }
+
+    void "keywords separated by whitespace are values of a JSON stream"() {
+        given:
+            byte[] bytes = utf8('false true null 1')
+            def reader = mapper.createBatchReader(bytes, 0, bytes.length, false, false, Argument.of(Object))
+            def values = []
+
+        when:
+            while (reader.hasNext()) {
+                values << reader.next()
+            }
+
+        then:
+            values == [false, true, null, 1]
+
+        cleanup:
+            reader.close()
+    }
+
+    void "skipping past the end of a batch does nothing"() {
+        given:
+            byte[] bytes = utf8('[]')
+            def reader = mapper.createBatchReader(bytes, 1, 0, true, true, Argument.of(Item))
+
+        when:
+            reader.skip()
+
+        then:
+            !reader.hasNext()
+
+        cleanup:
+            reader.close()
+    }
+
+    void "a batch of array elements is read with the factory of single values when its settings allow it"() {
+        given:
+            def factories = Class.forName('io.micronaut.serde.jackson.JacksonJsonMapper$Factories')
+
+        expect:
+            factories.batchElementsFactory(JsonFactory.builder().build()) != null
+            factories.batchElementsFactory(factory) == null
+
+        where:
+            factory << [
+                new JsonFactory() {},
+                JsonFactory.builder().streamReadConstraints(StreamReadConstraints.builder().maxTokenCount(10).build()).build(),
+                JsonFactory.builder().streamReadConstraints(StreamReadConstraints.builder().maxDocumentLength(10).build()).build(),
+                JsonFactory.builder().streamReadConstraints(StreamReadConstraints.builder().maxNestingDepth(Integer.MAX_VALUE).build()).build(),
+                JsonFactory.builder().inputDecorator(new InputDecorator() {
+                    @Override
+                    InputStream decorate(IOContext ctxt, InputStream input) { input }
+
+                    @Override
+                    InputStream decorate(IOContext ctxt, byte[] src, int offset, int length) { new ByteArrayInputStream(src, offset, length) }
+
+                    @Override
+                    Reader decorate(IOContext ctxt, Reader r) { r }
+                }).build(),
+            ]
+    }
+
+    void "the elements of an array that are not enclosed are streamed between brackets one byte at a time"() {
+        given:
+            InputStream input = arrayElements(utf8('x12x'), 1, 2)
+            def read = []
+
+        expect:
+            input.available() == 4
+            input.read(new byte[1], 0, 0) == 0
+
+        when:
+            int b
+            while ((b = input.read()) != -1) {
+                read << (char) b
+            }
+
+        then:
+            read.join() == '[12]'
+            input.available() == 0
+            input.read() == -1
+    }
+
+    void "the elements of an array that are not enclosed are streamed between brackets in parts"() {
+        given:
+            InputStream input = arrayElements(utf8('x12x'), 1, 2)
+            byte[] buffer = new byte[2]
+            def read = new StringBuilder()
+
+        when:
+            int n
+            while ((n = input.read(buffer, 0, buffer.length)) != -1) {
+                read.append(new String(buffer, 0, n, StandardCharsets.UTF_8))
+            }
+
+        then:
+            read.toString() == '[12]'
+    }
+
+    private static InputStream arrayElements(byte[] bytes, int offset, int length) {
+        def constructor = Class.forName('io.micronaut.serde.jackson.JacksonJsonMapper$ArrayElementsInputStream')
+            .getDeclaredConstructor(byte[], int, int)
+        constructor.accessible = true
+        (InputStream) constructor.newInstance(bytes, offset, length)
     }
 
     private static List<String> readAll(JsonValueBatchReader<Item> reader) {

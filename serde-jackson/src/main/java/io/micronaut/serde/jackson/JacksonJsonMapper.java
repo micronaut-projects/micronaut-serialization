@@ -42,6 +42,7 @@ import io.micronaut.serde.config.CoercionPolicy;
 import io.micronaut.serde.config.DeserializationConfiguration;
 import io.micronaut.serde.config.SerdeConfiguration;
 import io.micronaut.serde.config.SerializationConfiguration;
+import io.micronaut.serde.support.util.BeanInitializations;
 import io.micronaut.serde.support.util.JsonViewUtil;
 import io.micronaut.serde.support.util.SpecificSerdeCache;
 import jakarta.inject.Inject;
@@ -74,6 +75,9 @@ import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
@@ -87,21 +91,8 @@ import java.util.function.Consumer;
 @BootstrapContextCompatible
 public final class JacksonJsonMapper implements JacksonObjectMapper {
 
-    /**
-     * Upper bound for {@link #outputSizeHint}, matching {@code ByteArrayBuilder}'s
-     * maximum block size.
-     */
-    private static final int MAX_OUTPUT_SIZE_HINT = 1 << 17;
-
     private static final String VALUE_TO_UPDATE_NULL_MSG = "Value to update cannot be null";
     private static final String TYPE_NULL_MSG = "Type cannot be null";
-
-    /**
-     * Adaptive first-block size for {@link #writeValueAsBytes}. Plain int with benign
-     * races: it is only a lower-bound request to the per-thread {@link BufferRecycler},
-     * which itself retains the largest buffer released to it.
-     */
-    private int outputSizeHint;
 
     private final SerdeRegistry registry;
     private final JsonStreamConfig streamConfig;
@@ -169,6 +160,10 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
 
     @Override
     public JsonMapper createSpecific(Argument<?> type) {
+        @Nullable Class<?> viewClass = JsonViewUtil.extractView(serdeConfiguration, type, view);
+        if (BeanInitializations.isActive()) {
+            return new JacksonJsonMapper(registry, streamConfig, serdeConfiguration, jacksonConfiguration, factories, viewClass, type, null, null);
+        }
         JacksonJsonMapper mapper;
         try {
             mapper = new JacksonJsonMapper(
@@ -186,7 +181,6 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
             // In a case of unknown type return this non-specific mapper
             mapper = this;
         }
-        @Nullable Class<?> viewClass = JsonViewUtil.extractView(serdeConfiguration, type, view);
         if (viewClass != view) {
             return new JacksonJsonMapper(registry, streamConfig, serdeConfiguration, jacksonConfiguration, factories, viewClass, specificType, specificDeserializer, specificSerializer);
         }
@@ -235,27 +229,6 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         );
     }
 
-    private static JsonFactory buildJsonFactory(SerdeJacksonConfiguration jacksonConfiguration) {
-        JsonFactoryBuilder builder = JsonFactory.builder()
-            .recyclerPool(jacksonConfiguration.createRecyclerPool());
-        for (Map.Entry<TokenStreamFactory.Feature, Boolean> e : jacksonConfiguration.getJsonFactoryFeatures().entrySet()) {
-            builder = builder.configure(e.getKey(), e.getValue());
-        }
-        for (Map.Entry<JsonReadFeature, Boolean> e : jacksonConfiguration.getJsonReadFeatures().entrySet()) {
-            builder = builder.configure(e.getKey(), e.getValue());
-        }
-        for (Map.Entry<StreamReadFeature, Boolean> e : jacksonConfiguration.getStreamReadFeatures().entrySet()) {
-            builder = builder.configure(e.getKey(), e.getValue());
-        }
-        for (Map.Entry<JsonWriteFeature, Boolean> e : jacksonConfiguration.getJsonWriteFeatures().entrySet()) {
-            builder = builder.configure(e.getKey(), e.getValue());
-        }
-        for (Map.Entry<StreamWriteFeature, Boolean> e : jacksonConfiguration.getStreamWriteFeatures().entrySet()) {
-            builder = builder.configure(e.getKey(), e.getValue());
-        }
-        return builder.build();
-    }
-
     @SuppressWarnings({"unchecked", "rawtypes"})
     private void writeValue0(JsonGenerator gen, Object value) throws IOException {
         writeValue0(gen, value, (Class) value.getClass());
@@ -271,7 +244,9 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         try (var context = registry.newEncoderContext(JsonViewUtil.extractView(serdeConfiguration, argument, view))) {
             Serializer<? super T> serializer;
             if (isSpecificType(argument)) {
-                serializer = (Serializer<? super T>) Objects.requireNonNull(specificSerializer);
+                serializer = specificSerializer != null
+                    ? (Serializer<? super T>) specificSerializer
+                    : findDeferredSerializer(context, argument);
             } else {
                 serializer = (Serializer<? super T>) findSerializer(context, argument);
             }
@@ -290,7 +265,9 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         try (var context = registry.newDecoderContext(JsonViewUtil.extractView(serdeConfiguration, type, view))) {
             Deserializer deserializer;
             if (isSpecificType(type)) {
-                deserializer = Objects.requireNonNull(specificDeserializer);
+                deserializer = specificDeserializer != null
+                    ? specificDeserializer
+                    : findDeferredDeserializer(context, type);
             } else {
                 deserializer = findDeserializer(context, type);
             }
@@ -414,54 +391,28 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
 
     @Override
     public byte[] writeValueAsBytes(@Nullable Object object) throws IOException {
-        BufferRecycler bufferRecycler = jsonFactory._getBufferRecycler();
-        byte[] firstBlock = bufferRecycler.allocByteBuffer(BufferRecycler.BYTE_WRITE_CONCAT_BUFFER, outputSizeHint);
-        try {
-            ByteArrayBuilder bb = ByteArrayBuilder.fromInitial(firstBlock, 0);
-            try (JsonGenerator generator = createGenerator(bb)) {
-                if (object == null) {
-                    generator.writeNull();
-                } else {
-                    writeValue0(generator, object);
-                }
+        ChunkedByteArrayOutputStream out = new ChunkedByteArrayOutputStream();
+        try (JsonGenerator generator = createGenerator(out)) {
+            if (object == null) {
+                generator.writeNull();
+            } else {
+                writeValue0(generator, object);
             }
-            return toByteArrayUpdatingSizeHint(bb, firstBlock);
-        } finally {
-            bufferRecycler.releaseByteBuffer(BufferRecycler.BYTE_WRITE_CONCAT_BUFFER, firstBlock);
-            bufferRecycler.releaseToPool();
         }
+        return out.toByteArray();
     }
 
     @Override
     public <T> byte[] writeValueAsBytes(Argument<T> type, @Nullable T object) throws IOException {
-        BufferRecycler bufferRecycler = jsonFactory._getBufferRecycler();
-        byte[] firstBlock = bufferRecycler.allocByteBuffer(BufferRecycler.BYTE_WRITE_CONCAT_BUFFER, outputSizeHint);
-        try {
-            ByteArrayBuilder bb = ByteArrayBuilder.fromInitial(firstBlock, 0);
-            try (JsonGenerator generator = createGenerator(bb)) {
-                if (object == null) {
-                    generator.writeNull();
-                } else {
-                    writeValue(generator, object, type);
-                }
+        ChunkedByteArrayOutputStream out = new ChunkedByteArrayOutputStream();
+        try (JsonGenerator generator = createGenerator(out)) {
+            if (object == null) {
+                generator.writeNull();
+            } else {
+                writeValue(generator, object, type);
             }
-            return toByteArrayUpdatingSizeHint(bb, firstBlock);
-        } finally {
-            bufferRecycler.releaseByteBuffer(BufferRecycler.BYTE_WRITE_CONCAT_BUFFER, firstBlock);
-            bufferRecycler.releaseToPool();
         }
-    }
-
-    private byte[] toByteArrayUpdatingSizeHint(ByteArrayBuilder bb, byte[] firstBlock) {
-        byte[] result = bb.toByteArray();
-        if (result.length > firstBlock.length) {
-            // The output overflowed into extra segments; ask the recycler for a larger
-            // first block next time so a steady-state payload is built without growth
-            // allocations. The recycler keeps the largest released buffer per thread,
-            // so this unsynchronized hint only has to trigger the initial growth.
-            outputSizeHint = Math.min(result.length + (result.length >> 1), MAX_OUTPUT_SIZE_HINT);
-        }
-        return result;
+        return out.toByteArray();
     }
 
     @Override
@@ -566,15 +517,26 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
     private <T> T updateValue(JsonParser parser, T value, Argument<T> type) throws IOException {
         // A context lives for one document: managed references and object identities do not leak between documents
         try (var context = registry.newDecoderContext(JsonViewUtil.extractView(serdeConfiguration, type, view))) {
+            boolean specific = isSpecificType(type);
+            Argument<?> effectiveType = specific ? Objects.requireNonNull(specificType) : type;
             Deserializer<T> deserializer;
-            if (isSpecificType(type)) {
-                deserializer = (Deserializer<T>) Objects.requireNonNull(specificDeserializer);
+            if (specific) {
+                if (specificDeserializer != null) {
+                    deserializer = (Deserializer<T>) specificDeserializer;
+                } else {
+                    try {
+                        deserializer = (Deserializer<T>) registry.findDeserializer(effectiveType).createSpecific(context, (Argument) effectiveType);
+                    } catch (Exception e) {
+                        effectiveType = type;
+                        deserializer = (Deserializer<T>) context.findDeserializer(type).createSpecific(context, type);
+                    }
+                }
             } else {
                 deserializer = (Deserializer<T>) context.findDeserializer(type).createSpecific(context, type);
             }
             if (!(deserializer instanceof UpdatingDeserializer<T>)) {
                 deserializer = context.findDeserializer(Argument.OBJECT_ARGUMENT)
-                    .createSpecific(context, (Argument) type);
+                    .createSpecific(context, (Argument) effectiveType);
             }
             if (!(deserializer instanceof UpdatingDeserializer<T> updatingDeserializer)) {
                 throw new UnsupportedOperationException("Updating existing value of type [" + type + "] is not supported");
@@ -603,8 +565,26 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         return serdeCache.findDeserializer(context, type);
     }
 
+    @SuppressWarnings("unchecked")
+    private <T> Serializer<? super T> findDeferredSerializer(Serializer.EncoderContext context, Argument<T> argument) throws IOException {
+        try {
+            return (Serializer<? super T>) serdeCache.findSerializer(registry, context, Objects.requireNonNull(specificType));
+        } catch (Exception e) {
+            return context.findSerializer(argument).createSpecific(context, argument);
+        }
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private Deserializer<?> findDeferredDeserializer(Deserializer.DecoderContext context, Argument<?> type) throws IOException {
+        try {
+            return serdeCache.findDeserializer(registry, context, Objects.requireNonNull(specificType));
+        } catch (Exception e) {
+            return context.findDeserializer(type).createSpecific(context, (Argument) type);
+        }
+    }
+
     private boolean isSpecificType(Argument<?> type) {
-        return type == specificType || type.equalsType(specificType);
+        return specificType != null && (type == specificType || type.equalsType(specificType));
     }
 
     private JsonGenerator createGenerator(OutputStream outputStream) {
@@ -626,6 +606,27 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         static Factories of(SerdeJacksonConfiguration jacksonConfiguration) {
             JsonFactory json = buildJsonFactory(jacksonConfiguration);
             return new Factories(json, batchElementsFactory(json));
+        }
+
+        private static JsonFactory buildJsonFactory(SerdeJacksonConfiguration jacksonConfiguration) {
+            JsonFactoryBuilder builder = JsonFactory.builder()
+                .recyclerPool(jacksonConfiguration.createRecyclerPool());
+            for (Map.Entry<TokenStreamFactory.Feature, Boolean> e : jacksonConfiguration.getJsonFactoryFeatures().entrySet()) {
+                builder = builder.configure(e.getKey(), e.getValue());
+            }
+            for (Map.Entry<JsonReadFeature, Boolean> e : jacksonConfiguration.getJsonReadFeatures().entrySet()) {
+                builder = builder.configure(e.getKey(), e.getValue());
+            }
+            for (Map.Entry<StreamReadFeature, Boolean> e : jacksonConfiguration.getStreamReadFeatures().entrySet()) {
+                builder = builder.configure(e.getKey(), e.getValue());
+            }
+            for (Map.Entry<JsonWriteFeature, Boolean> e : jacksonConfiguration.getJsonWriteFeatures().entrySet()) {
+                builder = builder.configure(e.getKey(), e.getValue());
+            }
+            for (Map.Entry<StreamWriteFeature, Boolean> e : jacksonConfiguration.getStreamWriteFeatures().entrySet()) {
+                builder = builder.configure(e.getKey(), e.getValue());
+            }
+            return builder.build();
         }
 
         /**
@@ -732,12 +733,21 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
             if (keywordEnd < 0 && keywordLength == 0) {
                 return;
             }
-            TokenStreamLocation location = parser.currentTokenLocation();
-            long start = location.getByteOffset();
+            long start = tokenStart();
             if (keywordEnd >= 0 && start == keywordEnd) {
                 throw new JsonSyntaxException("After top-level scalars, there must be whitespace before the next node");
             }
             keywordEnd = keywordLength == 0 || start < 0 ? -1 : start + keywordLength;
+        }
+
+        /**
+         * @return The offset of the current token in the bytes, or in the characters of a parser that decodes the
+         * bytes to characters, e.g. without canonicalized property names: those are bytes in a keyword
+         */
+        private long tokenStart() {
+            TokenStreamLocation location = parser.currentTokenLocation();
+            long start = location.getByteOffset();
+            return start < 0 ? location.getCharOffset() : start;
         }
 
         @Override
@@ -850,6 +860,66 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         @Override
         public int available() {
             return (started ? 0 : 1) + end - position + (ended ? 0 : 1);
+        }
+    }
+
+    /**
+     * Captures a single {@link #write(byte[], int, int)} flush (the common case when Jackson's
+     * internal generator buffer holds the entire JSON document) in one copy without acquiring a
+     * second {@link BufferRecycler}, and collects additional flushes as fixed chunks that are
+     * assembled once in {@link #toByteArray()} without repeated buffer-growth copies.
+     */
+    private static final class ChunkedByteArrayOutputStream extends OutputStream {
+        private static final byte[] EMPTY = new byte[0];
+
+        private byte @Nullable [] firstChunk;
+        @Nullable
+        private List<byte[]> moreChunks;
+        private int totalLength;
+
+        @Override
+        public void write(int b) {
+            appendChunk(new byte[] {(byte) b});
+        }
+
+        @Override
+        public void write(byte[] b, int off, int len) {
+            if (len > 0) {
+                appendChunk(Arrays.copyOfRange(b, off, off + len));
+            }
+        }
+
+        private void appendChunk(byte[] chunk) {
+            totalLength = Math.addExact(totalLength, chunk.length);
+            if (firstChunk == null) {
+                firstChunk = chunk;
+                return;
+            }
+            List<byte[]> chunks = moreChunks;
+            if (chunks == null) {
+                chunks = new ArrayList<>(4);
+                moreChunks = chunks;
+            }
+            chunks.add(chunk);
+        }
+
+        byte[] toByteArray() {
+            byte[] first = firstChunk;
+            if (first == null) {
+                return EMPTY;
+            }
+            List<byte[]> chunks = moreChunks;
+            if (chunks == null) {
+                return first;
+            }
+            byte[] result = new byte[totalLength];
+            int offset = first.length;
+            System.arraycopy(first, 0, result, 0, offset);
+            for (byte[] chunk : chunks) {
+                System.arraycopy(chunk, 0, result, offset, chunk.length);
+                offset += chunk.length;
+            }
+            return result;
         }
     }
 
