@@ -227,29 +227,55 @@ final class DevelopmentSerdeReloader {
         LOG.debug("Rebuilding the serde registry: {}", reason);
         ProviderHolders search = providerHolders(context);
         // found before anything is destroyed, while the graph still records what each of them received
-        List<List<BeanRegistration<?>>> holdersByRegistry = search == null ? List.of() : search.holdersOf(registries);
+        List<List<BeanRegistration<?>>> holdersByRegistry = search == null
+            ? Collections.nCopies(registries.size(), List.of())
+            : search.holdersOf(registries);
         List<Object> order = search == null ? List.of() : search.recreationOrder(holdersByRegistry);
-        // only the holders of a registry that was replaced: the others hold what is still current
+        Set<Object> affected = recreateRegistries(context, registries, holdersByRegistry);
+        if (affected != null) {
+            recreateHolders(context, order, affected);
+        }
+    }
+
+    /**
+     * Recreates the registries.
+     *
+     * @param context The context
+     * @param registries The registries
+     * @param holdersByRegistry The holders of each registry, through a provider
+     * @return The holders of the registries that were replaced, as the others hold what is still current, or
+     * {@code null} when the context refused a recreation, as it would have stopped the running application
+     */
+    private @Nullable Set<Object> recreateRegistries(WatchableBeanContext context,
+                                                     List<BeanRegistration<SerdeRegistry>> registries,
+                                                     List<List<BeanRegistration<?>>> holdersByRegistry) {
         Set<Object> affected = Collections.newSetFromMap(new IdentityHashMap<>());
         for (int i = 0; i < registries.size(); i++) {
             BeanRegistration<SerdeRegistry> registry = registries.get(i);
             switch (recreate(context, registry.bean())) {
-                case RECREATED -> {
-                    if (!holdersByRegistry.isEmpty()) {
-                        holdersByRegistry.get(i).forEach(holder -> affected.add(holder.bean()));
-                    }
-                }
+                case RECREATED -> holdersByRegistry.get(i).forEach(holder -> affected.add(holder.bean()));
                 case REFUSED -> {
                     // the context kept it, since it would have stopped the running application, and counted the
                     // refusal, from which a development runtime restarts the application
                     LOG.debug("Serde registry {} not rebuilt: recreating it would stop the running application", registry.getBeanDefinition());
-                    return;
+                    return null;
                 }
                 // KEPT: no dependency graph, or a registry registered at runtime: kept, and read again after a restart,
                 // and the beans holding it through a provider keep what they resolved from it
                 default -> LOG.debug("Serde registry {} not rebuilt: the context cannot recreate it and its dependents", registry.getBeanDefinition());
             }
         }
+        return affected;
+    }
+
+    /**
+     * Recreates the holders of the replaced registries, in their recreation order.
+     *
+     * @param context The context
+     * @param order The holders of every registry, in the order to recreate them
+     * @param affected The holders of the registries that were replaced
+     */
+    private void recreateHolders(WatchableBeanContext context, List<Object> order, Set<Object> affected) {
         for (Object holder : order) {
             if (!affected.contains(holder)) {
                 continue;
