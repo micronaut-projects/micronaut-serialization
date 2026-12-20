@@ -265,22 +265,34 @@ final class DevelopmentSerdeReloader {
             }
         }
         if (members.size() == 1 || search == null) {
-            for (BeanRegistration<?> holder : members) {
-                if (context.recreate(holder.bean())) {
-                    LOG.debug("Recreated {}, which holds a serde registry or a mapper through a provider", holder.bean());
-                }
-            }
+            recreateOneByOne(context, members);
             return;
         }
         List<BeanRegistration<?>> retired = search.retiredWith(members);
         BeanRegistration<?> kept = recreatedByTheContextOnly(retired, members);
         if (kept != null) {
             LOG.debug("Recreating one by one holders that wait for each other, since {} is recreated by the context only: one may keep another retired until the application restarts", kept.getBeanDefinition());
-            for (BeanRegistration<?> holder : members) {
-                context.recreate(holder.bean());
-            }
+            recreateOneByOne(context, members);
             return;
         }
+        recreateTogether(retired, members);
+    }
+
+    private static void recreateOneByOne(WatchableBeanContext context, List<BeanRegistration<?>> holders) {
+        for (BeanRegistration<?> holder : holders) {
+            if (context.recreate(holder.bean())) {
+                LOG.debug("Recreated {}, which holds a serde registry or a mapper through a provider", holder.bean());
+            }
+        }
+    }
+
+    /**
+     * Destroys the holders of a group and the beans that received them, then creates the holders again.
+     *
+     * @param retired The registrations to destroy, in the order to destroy them
+     * @param members The holders, in the order to create them again
+     */
+    private void recreateTogether(List<BeanRegistration<?>> retired, List<BeanRegistration<?>> members) {
         for (BeanRegistration<?> registration : retired) {
             if (beanContext.findBeanRegistration(registration.bean()).isPresent()) {
                 beanContext.destroyBean(registration);
