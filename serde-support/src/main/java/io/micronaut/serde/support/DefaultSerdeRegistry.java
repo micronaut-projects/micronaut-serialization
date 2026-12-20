@@ -93,6 +93,11 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
      * deserializers invoke it, so generated deserializers stand down while one is registered.
      */
     private final boolean preInstantiateCallbackPresent;
+    /**
+     * The definition of the callback given to the runtime object deserializers, kept only for the development
+     * mode check of {@link #isBuiltFromCurrentDefinitions()}.
+     */
+    private final @Nullable BeanDefinition<SerdeDeserializationPreInstantiateCallback> preInstantiateCallbackDefinition;
     private final List<BeanDefinition<Serde>> internalSerdes = new ArrayList<>(100);
 
     // if there is a single Serde that is part of the serializerMap *and* deserializerMap, this can
@@ -154,7 +159,10 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
             serdeConfiguration,
             serializationConfiguration,
             beanContext);
-        SerdeDeserializationPreInstantiateCallback preInstantiateCallback = beanContext.findBean(SerdeDeserializationPreInstantiateCallback.class).orElse(null);
+        this.preInstantiateCallbackDefinition = beanContext.findBeanDefinition(SerdeDeserializationPreInstantiateCallback.class).orElse(null);
+        SerdeDeserializationPreInstantiateCallback preInstantiateCallback = preInstantiateCallbackDefinition == null
+            ? null
+            : beanContext.getBean(preInstantiateCallbackDefinition);
         this.preInstantiateCallbackPresent = preInstantiateCallback != null;
         this.objectDeserializer = new ObjectDeserializer(introspections,
             deserializationConfiguration,
@@ -168,32 +176,58 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
         if (beanContext == null) {
             return;
         }
-        for (BeanDefinition<Serializer> serializer : beanContext.getBeanDefinitions(Serializer.class)) {
-            if (serializer.getDeclaringType().orElse(null) == LegacyBeansFactory.class) {
+        addContextDefinitions(beanContext, Serializer.class, serializers);
+        addContextDefinitions(beanContext, Deserializer.class, deserializers);
+    }
+
+    private static <S> void addContextDefinitions(BeanContext beanContext, Class<S> serdeType, List<BeanDefinition<S>> target) {
+        for (BeanDefinition<S> definition : beanContext.getBeanDefinitions(serdeType)) {
+            if (definition.getDeclaringType().orElse(null) == LegacyBeansFactory.class) {
                 continue;
             }
-            final List<Argument<?>> typeArguments = serializer.getTypeArguments(Serializer.class);
+            final List<Argument<?>> typeArguments = definition.getTypeArguments(serdeType);
             if (CollectionUtils.isEmpty(typeArguments)) {
-                throw new ConfigurationException("Serializer without generic types defined: " + serializer.getBeanType());
+                throw new ConfigurationException(serdeType.getSimpleName() + " without generic types defined: " + definition.getBeanType());
             }
             final Argument<?> argument = typeArguments.iterator().next();
             if (!argument.equalsType(Argument.OBJECT_ARGUMENT)) {
-                serializers.add(serializer);
+                target.add(definition);
             }
         }
-        for (BeanDefinition<Deserializer> deserializer : beanContext.getBeanDefinitions(Deserializer.class)) {
-            if (deserializer.getDeclaringType().orElse(null) == LegacyBeansFactory.class) {
-                continue;
-            }
-            final List<Argument<?>> typeArguments = deserializer.getTypeArguments(Deserializer.class);
-            if (CollectionUtils.isEmpty(typeArguments)) {
-                throw new ConfigurationException("Deserializer without generic types defined: " + deserializer.getBeanType());
-            }
-            final Argument<?> argument = typeArguments.iterator().next();
-            if (!argument.equalsType(Argument.OBJECT_ARGUMENT)) {
-                deserializers.add(deserializer);
+    }
+
+    /**
+     * Whether the serializer, deserializer and pre-instantiate callback definitions of the context are still those
+     * this registry was built from. Development mode asks once, after it starts watching the definitions, so that a
+     * registry created before then, which a definition registered in between would have missed, is rebuilt. Nothing
+     * else calls it, and nothing is kept for it: it reads the definitions again.
+     *
+     * @return Whether the registry is built from the current definitions
+     */
+    boolean isBuiltFromCurrentDefinitions() {
+        List<BeanDefinition<Serializer>> currentSerializers = new ArrayList<>();
+        List<BeanDefinition<Deserializer>> currentDeserializers = new ArrayList<>();
+        addContextDefinitions(beanContext, Serializer.class, currentSerializers);
+        addContextDefinitions(beanContext, Deserializer.class, currentDeserializers);
+        return holdsExactly(serializers, currentSerializers)
+            && holdsExactly(deserializers, currentDeserializers)
+            && holdsCurrentPreInstantiateCallback();
+    }
+
+    private boolean holdsCurrentPreInstantiateCallback() {
+        BeanDefinition<SerdeDeserializationPreInstantiateCallback> current = beanContext
+            .findBeanDefinition(SerdeDeserializationPreInstantiateCallback.class).orElse(null);
+        return Objects.equals(preInstantiateCallbackDefinition, current);
+    }
+
+    private static <S> boolean holdsExactly(List<BeanDefinition<S>> held, List<BeanDefinition<S>> current) {
+        int fromContext = 0;
+        for (BeanDefinition<S> definition : held) {
+            if (!(definition instanceof InternalSerdeBeanDefinition<?>)) {
+                fromContext++;
             }
         }
+        return fromContext == current.size() && held.containsAll(current);
     }
 
     @Override
