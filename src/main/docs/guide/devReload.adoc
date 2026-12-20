@@ -1,0 +1,20 @@
+When an application runs in development mode, with the Micronaut development runtime or with `micronaut.dev.enabled` set to `true`, Micronaut Serialization follows changes to what its serializers and deserializers are built from without a restart. Outside development mode nothing of this exists: the serde registry reads the serializer and deserializer definitions once, and nothing on the serialization path checks for changes.
+
+== What triggers a rebuild
+
+The serde registry, and the object mappers built from it, are rebuilt when:
+
+* a bean of type api:serde.Serializer[] or api:serde.Deserializer[] is added or removed, for example a custom serde registered at runtime or a class with a custom serde that is reloaded
+* a reload changes a serializable type in place, for example a changed introspection, or replaces the classloader of the application classes
+
+A change applied by restarting the application needs no rebuild: the new application context creates a new registry.
+
+== When a mapper sees the change
+
+The registry and the mappers are recreated as beans. A mapper looked up from the context, or injected into a bean created after the change, is built on the new registry and uses the new serdes.
+
+A bean that received the registry or a mapper through injection is destroyed with it and created again on the next lookup, so that it receives the new mapper. A mapper that application code derived itself, for example with `cloneWithConfiguration`, follows only when the bean that holds it is created again.
+
+== Dependency tracking
+
+Recreating the registry relies on the dependency graph that a development context records, which tells which beans received the registry or a mapper. When dependency tracking is disabled, for example with `beanDependencyTrackingEnabled(false)` on the context builder, nothing is recreated: the registry and the mappers are kept, rather than replaced under beans that would keep the old ones, and the change is seen after the application is restarted.
