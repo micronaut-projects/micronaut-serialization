@@ -553,44 +553,62 @@ public abstract sealed class JsonNodeDecoder extends LimitingStream implements D
         }
         // a container is copied only once a child changes, with the children before it as they are
         if (node.isArray()) {
-            List<JsonNode> values = null;
-            int index = 0;
-            for (JsonNode value : node.values()) {
-                JsonNode plain = withoutBufferedDecimals(value);
-                if (values == null && plain != value) {
-                    values = new ArrayList<>(node.size());
-                    Iterator<JsonNode> before = node.values().iterator();
-                    for (int i = 0; i < index; i++) {
-                        values.add(before.next());
-                    }
-                }
-                if (values != null) {
-                    values.add(plain);
-                }
-                index++;
-            }
-            return values == null ? node : JsonNode.createArrayNode(values);
+            return arrayWithoutBufferedDecimals(node);
         }
         if (node.isObject()) {
-            Map<String, JsonNode> entries = null;
-            for (Map.Entry<String, JsonNode> entry : node.entries()) {
-                JsonNode plain = withoutBufferedDecimals(entry.getValue());
-                if (entries == null && plain != entry.getValue()) {
-                    entries = CollectionUtils.newLinkedHashMap(node.size());
-                    for (Map.Entry<String, JsonNode> earlier : node.entries()) {
-                        if (earlier.getKey().equals(entry.getKey())) {
-                            break;
-                        }
-                        entries.put(earlier.getKey(), earlier.getValue());
-                    }
-                }
-                if (entries != null) {
-                    entries.put(entry.getKey(), plain);
-                }
-            }
-            return entries == null ? node : JsonNode.createObjectNode(entries);
+            return objectWithoutBufferedDecimals(node);
         }
         return node;
+    }
+
+    private static JsonNode arrayWithoutBufferedDecimals(JsonNode node) {
+        List<JsonNode> values = null;
+        int index = 0;
+        for (JsonNode value : node.values()) {
+            JsonNode plain = withoutBufferedDecimals(value);
+            if (values == null && plain != value) {
+                values = copyOfFirst(node, index);
+            }
+            if (values != null) {
+                values.add(plain);
+            }
+            index++;
+        }
+        return values == null ? node : JsonNode.createArrayNode(values);
+    }
+
+    private static List<JsonNode> copyOfFirst(JsonNode array, int count) {
+        List<JsonNode> values = new ArrayList<>(array.size());
+        Iterator<JsonNode> before = array.values().iterator();
+        for (int i = 0; i < count; i++) {
+            values.add(before.next());
+        }
+        return values;
+    }
+
+    private static JsonNode objectWithoutBufferedDecimals(JsonNode node) {
+        Map<String, JsonNode> entries = null;
+        for (Map.Entry<String, JsonNode> entry : node.entries()) {
+            JsonNode plain = withoutBufferedDecimals(entry.getValue());
+            if (entries == null && plain != entry.getValue()) {
+                entries = copyBefore(node, entry.getKey());
+            }
+            if (entries != null) {
+                entries.put(entry.getKey(), plain);
+            }
+        }
+        return entries == null ? node : JsonNode.createObjectNode(entries);
+    }
+
+    private static Map<String, JsonNode> copyBefore(JsonNode object, String key) {
+        Map<String, JsonNode> entries = CollectionUtils.newLinkedHashMap(object.size());
+        for (Map.Entry<String, JsonNode> earlier : object.entries()) {
+            if (earlier.getKey().equals(key)) {
+                break;
+            }
+            entries.put(earlier.getKey(), earlier.getValue());
+        }
+        return entries;
     }
 
     @Nullable
