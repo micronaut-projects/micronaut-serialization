@@ -107,6 +107,19 @@ public abstract sealed class DefaultFormattedTemporalSerde<T extends TemporalAcc
         };
     }
 
+    /**
+     * The unit of a decimal that is read with a format. A numeric or array shape reads a decimal number of seconds, as
+     * Jackson 3.3 does, while any other shape falls back to the configured time shape, which the serializer writes in
+     * the unit of an integer, so it is read back in that unit.
+     */
+    private static SerdeConfiguration.NumericTimeUnit deserializationDecimalUnit(FormatConfiguration.Shape shape,
+                                                                                 SerdeConfiguration.NumericTimeUnit integerUnit) {
+        return switch (shape) {
+            case STRING, NUMBER, NUMBER_FLOAT, NUMBER_INT, ARRAY -> SECONDS;
+            default -> integerUnit;
+        };
+    }
+
     private static SerdeConfiguration.NumericTimeUnit serializationNumericUnit(SerdeConfiguration.NumericTimeUnit numericUnit,
                                                                                Set<SerializationConfiguration.Feature> features) {
         if (features.contains(SerializationConfiguration.Feature.WRITE_DATE_TIMESTAMPS_AS_NANOSECONDS)) {
@@ -210,12 +223,13 @@ public abstract sealed class DefaultFormattedTemporalSerde<T extends TemporalAcc
         // as Jackson 3.3 does, a decimal is a number of seconds, and an integer a number of seconds when timestamps
         // are read in nanoseconds and of milliseconds when they are not
         boolean nanoseconds = TemporalTimestamps.readNanoseconds(type, format, decoderContext.getFeatures());
+        SerdeConfiguration.NumericTimeUnit integerUnit = nanoseconds ? SECONDS : MILLISECONDS;
         return decoderContext.getSerdeConfiguration()
             .map(configuration -> createSpecificForDeserialization(
                 stringFormatter(configuration, format, Set.of()),
                 deserializationTimeShape(configuration, format.shape()),
-                SECONDS,
-                nanoseconds ? SECONDS : MILLISECONDS,
+                deserializationDecimalUnit(format.shape(), integerUnit),
+                integerUnit,
                 format,
                 decoderContext.getFeatures()
             ))

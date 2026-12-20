@@ -18,6 +18,7 @@ import tools.jackson.core.json.JsonFactoryBuilder
 
 import java.time.Duration
 import java.time.Month
+import java.time.temporal.ChronoUnit
 
 class CoercionPolicySpec extends Specification {
 
@@ -311,11 +312,89 @@ class CoercionPolicySpec extends Specification {
         'STRICT'  | ['micronaut.serde.deserialization.accept-scalar-as-string': true] | '"123"'                   | 'error'
         'STRICT'  | ['micronaut.serde.deserialization.accept-scalar-as-string': true] | '123.456'                 | Duration.ofMillis(123456)
         'LENIENT' | [:]                                                              | '1700000000.123456789'    | Duration.ofSeconds(1700000000, 123456789)
+        'STRICT'  | [:]                                                              | '1700000000.123456789'    | Duration.ofSeconds(1700000000, 123456789)
+        'STRICT'  | [:]                                                              | '1e-9'                    | Duration.ofNanos(1)
+        'LENIENT' | [:]                                                              | '1e-9'                    | Duration.ofNanos(1)
+        'LENIENT' | [:]                                                              | '"1E+3"'                  | Duration.ofSeconds(1000)
+        'LENIENT' | [:]                                                              | '"1e99999999999"'         | 'error'
+        'LENIENT' | [:]                                                              | '"1e-2147483647"'         | Duration.ZERO
+        'LENIENT' | [:]                                                              | '"-1e-10"'                | Duration.ZERO
+        'LENIENT' | [:]                                                              | '"1.5e-9"'                | Duration.ofNanos(1)
+        'STRICT'  | [:]                                                              | '9223372036854775807'     | Duration.ofSeconds(Long.MAX_VALUE)
+        'STRICT'  | [:]                                                              | '9223372036854775808'     | 'error'
+        'LENIENT' | [:]                                                              | '9223372036854775808'     | 'error'
+    }
+
+    @Unroll
+    def 'a month is not read from the floating-point token #json with coercion mode #mode'() {
+        given:
+        def ctx = ApplicationContext.run(['micronaut.serde.deserialization.coercion-mode': mode])
+        def mapper = ctx.getBean(ObjectMapper)
+
+        when:
+        mapper.readValue('{"month":' + json + '}', MonthHolder)
+
+        then:
+        thrown SerdeException
+
+        cleanup:
+        ctx.close()
+
+        where:
+        mode      | json
+        'STRICT'  | '9.0'
+        'LENIENT' | '9.0'
+        'STRICT'  | '9.5'
+        'LENIENT' | '9.5'
+    }
+
+    @Unroll
+    def 'a duration of #duration round trips with coercion mode #mode'() {
+        given:
+        def ctx = ApplicationContext.run(['micronaut.serde.deserialization.coercion-mode': mode])
+        def mapper = ctx.getBean(ObjectMapper)
+
+        when:
+        def seconds = new DurationHolder(duration: duration)
+        def millis = new MillisDurationHolder(duration: duration.truncatedTo(ChronoUnit.MILLIS))
+
+        then:
+        mapper.readValue(mapper.writeValueAsString(seconds), DurationHolder).duration == seconds.duration
+        mapper.readValue(mapper.writeValueAsString(millis), MillisDurationHolder).duration == millis.duration
+
+        cleanup:
+        ctx.close()
+
+        where:
+        [mode, duration] << [['STRICT', 'LENIENT'], [Duration.ofNanos(1), Duration.ofSeconds(1700000000, 123456789),
+                                                     Duration.ofMillis(Long.MAX_VALUE), Duration.ofMillis(Long.MIN_VALUE)]].combinations()
+    }
+
+    @Unroll
+    def 'a decimal duration in a subtype keeps its precision with coercion mode #mode'() {
+        given:
+        def ctx = ApplicationContext.run(['micronaut.serde.deserialization.coercion-mode': mode])
+        def mapper = ctx.getBean(ObjectMapper)
+
+        expect: 'the discriminator comes first, so the properties are decoded through the subtype decoder'
+        mapper.readValue('{"type":"sub","duration":1700000000.123456789}', Base).duration == Duration.ofSeconds(1700000000, 123456789)
+
+        cleanup:
+        ctx.close()
+
+        where:
+        mode << ['STRICT', 'LENIENT']
     }
 
     @Serdeable
     static class DurationHolder {
         @JsonFormat(shape = JsonFormat.Shape.NUMBER)
+        Duration duration
+    }
+
+    @Serdeable
+    static class MillisDurationHolder {
+        @JsonFormat(shape = JsonFormat.Shape.NUMBER_INT)
         Duration duration
     }
 
@@ -338,6 +417,8 @@ class CoercionPolicySpec extends Specification {
     static abstract class Base {
         Integer number
         String text
+        @JsonFormat(shape = JsonFormat.Shape.NUMBER)
+        Duration duration
     }
 
     @Serdeable

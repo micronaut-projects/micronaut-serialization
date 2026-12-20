@@ -31,8 +31,6 @@ import io.micronaut.serde.support.util.SerdeFeatures;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
-import java.math.BigDecimal;
-import java.math.BigInteger;
 import java.time.DateTimeException;
 import java.time.Month;
 import java.time.format.DateTimeFormatter;
@@ -43,6 +41,8 @@ import java.time.format.DateTimeFormatter;
 @Internal
 final class MonthSerde implements FormattedSerde<Month>, SerdeRegistrar<Month> {
     private static final Argument<Month> ARGUMENT = Argument.of(Month.class);
+    // nine digits always fit in an int, and no month needs more
+    private static final int MAX_MONTH_DIGITS = 9;
 
     @Nullable
     private final DateTimeFormatter formatter;
@@ -184,25 +184,14 @@ final class MonthSerde implements FormattedSerde<Month>, SerdeRegistrar<Month> {
     }
 
     private static Month month(Decoder decoder, Number number) throws IOException {
-        int value;
-        try {
-            BigDecimal decimal = switch (number) {
-                case BigDecimal exact -> exact;
-                case BigInteger integer -> new BigDecimal(integer);
-                case Double ignored -> BigDecimal.valueOf(number.doubleValue());
-                case Float ignored -> BigDecimal.valueOf(number.doubleValue());
-                case Integer whole -> BigDecimal.valueOf(whole);
-                case Long whole -> BigDecimal.valueOf(whole);
-                case Short whole -> BigDecimal.valueOf(whole);
-                case Byte whole -> BigDecimal.valueOf(whole);
-                // another decoder's own number, such as a BSON Decimal128, by its text
-                default -> new BigDecimal(number.toString());
-            };
-            value = decimal.intValueExact();
-        } catch (ArithmeticException | NumberFormatException e) {
-            throw decoder.createDeserializationException("Invalid Month value", number);
+        // a number is a month by its text, as it is when the decoder gives the text: a floating-point token such as
+        // 9.0 is not a whole number even when its value is, while another decoder's own number, such as a BSON
+        // Decimal128, is one when its text is
+        String text = number.toString();
+        if (IsoTemporalFormat.isPlainInteger(text, MAX_MONTH_DIGITS)) {
+            return month(decoder, Integer.parseInt(text));
         }
-        return month(decoder, value);
+        throw decoder.createDeserializationException("Invalid Month value", number);
     }
 
     private Month month(Decoder decoder, String value) throws IOException {

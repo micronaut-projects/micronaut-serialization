@@ -64,14 +64,15 @@ final class TemporalArrayShapeSupport {
 
     /**
      * The nanoseconds of a fraction of a second that is read. As Jackson does, a fraction read in milliseconds that
-     * is 1000 or more is nanoseconds.
+     * is 1000 or more is nanoseconds. A negative fraction is not scaled, so it is rejected as a negative number of
+     * nanoseconds rather than overflowing into a valid one.
      *
      * @param fraction  The fraction that is read
      * @param readNanos Whether the fraction is read in nanoseconds
      * @return The nanoseconds
      */
     static int fractionNanos(int fraction, boolean readNanos) {
-        return readNanos || fraction >= 1_000 ? fraction : fraction * 1_000_000;
+        return readNanos || fraction >= 1_000 || fraction < 0 ? fraction : fraction * 1_000_000;
     }
 
     static void serializeLocalTime(Encoder encoder,

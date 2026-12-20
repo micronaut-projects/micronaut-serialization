@@ -53,6 +53,22 @@ class TemporalShapeTest {
         assertEquals(value, roundTrip(value));
     }
 
+    @Test
+    void zeroRoundTrips() throws Exception {
+        // a zero under NUMBER_INT is the value the serde wrote, not a scalar default to omit
+        var value = new Shapes(Duration.ZERO, Duration.ZERO, Instant.EPOCH);
+
+        assertEquals(value, roundTrip(value));
+    }
+
+    @Test
+    void decimalSecondsWithAnExponentRoundTrip() throws Exception {
+        // encodeBigDecimal writes BigDecimal.toString(), which gives one nanosecond as 1E-9
+        var value = new Shapes(Duration.ofMillis(1), Duration.ofNanos(1), Instant.ofEpochMilli(1));
+
+        assertEquals(value, roundTrip(value));
+    }
+
     private static Shapes roundTrip(Shapes value) throws Exception {
         byte[] payload = mapper.writeValueAsBytes(Argument.of(Shapes.class), value);
         return mapper.readValue(payload, Argument.of(Shapes.class));

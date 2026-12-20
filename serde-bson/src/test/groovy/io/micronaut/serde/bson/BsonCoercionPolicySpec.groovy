@@ -87,6 +87,35 @@ class BsonCoercionPolicySpec extends Specification {
         '{"duration": {"$numberDecimal": "0E+400"}, "month": 9}'                              | Duration.ZERO                         | Month.SEPTEMBER
     }
 
+    @Unroll
+    def 'a bson decimal #decimal read as a number is #description'() {
+        given: 'scalars are not read as strings, so the month is read from the Decimal128 itself'
+        def ctx = ApplicationContext.run([
+            'micronaut.serde.deserialization.accept-string-as-number': false,
+            'micronaut.serde.deserialization.accept-scalar-as-string': false
+        ])
+        def mapper = ctx.getBean(BsonBinaryMapper)
+        def read = {
+            try {
+                return mapper.readValue(bson('{"month": {"$numberDecimal": "' + decimal + '"}}'), Temporal).month
+            } catch (SerdeException ignored) {
+                return 'error'
+            }
+        }
+
+        expect:
+        read() == month
+
+        cleanup:
+        ctx.close()
+
+        where:
+        decimal | month           | description
+        '9'     | Month.SEPTEMBER | 'a month'
+        '9.5'   | 'error'         | 'not a month, having a fraction'
+        '9.0'   | 'error'         | 'not a month, not being written as a whole number'
+    }
+
     def 'a bson decimal with a fraction is not a month, and one out of range is not a duration'() {
         given:
         def ctx = ApplicationContext.run(['micronaut.serde.deserialization.accept-string-as-number': false])

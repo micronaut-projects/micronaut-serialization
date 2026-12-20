@@ -27,6 +27,7 @@ import io.micronaut.serde.config.CoercionPolicy;
 import io.micronaut.serde.config.SerdeConfiguration;
 import io.micronaut.serde.exceptions.SerdeException;
 import io.micronaut.serde.support.SerdeRegistrar;
+import io.micronaut.serde.support.util.ExactDecimalDecoder;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
@@ -123,14 +124,15 @@ final class DurationSerde implements FormattedSerde<Duration>, SerdeRegistrar<Du
         if (stringAsNumber && policy.isAllowed(CoercionPolicy.Coercion.SCALAR_AS_STRING)) {
             return fromText(decoder, decoder.decodeString(), true);
         }
-        // a decimal token arrives as the decoder's own number, a double for most, so its precision is the decoder's
-        Object value = decoder.decodeArbitrary();
+        // a decimal token arrives with its own digits from a decoder that can give them, and otherwise as the decoder's
+        // own number, a double for most
+        Object value = ExactDecimalDecoder.decodeArbitraryExactDecimal(decoder);
         return switch (value) {
             case Integer number -> fromInteger(number);
             case Long number -> fromInteger(number);
             case Short number -> fromInteger(number);
             case Byte number -> fromInteger(number);
-            case BigInteger number -> fromInteger(number.longValueExact());
+            case BigInteger number -> fromInteger(decoder, number);
             case BigDecimal number -> fromSeconds(decoder, number);
             case Double number -> fromSeconds(decoder, BigDecimal.valueOf(number));
             case Float number -> fromSeconds(decoder, BigDecimal.valueOf(number.doubleValue()));
@@ -142,18 +144,51 @@ final class DurationSerde implements FormattedSerde<Duration>, SerdeRegistrar<Du
     }
 
     private Duration fromText(Decoder decoder, String text, boolean numbers) throws IOException {
-        if (IsoTemporalFormat.isPlainInteger(text, IsoTemporalFormat.MAX_LONG_DIGITS)) {
-            if (numbers) {
-                return fromInteger(Long.parseLong(text));
-            }
-        } else if (NumericSupportTemporalSerde.isPlainDecimal(text)) {
-            if (numbers) {
-                return fromSeconds(decoder, new BigDecimal(text));
-            }
-        } else {
+        // an integer of any length is an integer, so one past the long fast path is not read as a decimal of seconds
+        boolean integer = IsoTemporalFormat.isPlainInteger(text, Integer.MAX_VALUE);
+        if (!integer && !isDecimal(text)) {
             return parse(decoder, text);
         }
-        throw decoder.createDeserializationException("Cannot coerce a string to a number", text);
+        if (!numbers) {
+            throw decoder.createDeserializationException("Cannot coerce a string to a number", text);
+        }
+        if (!integer) {
+            return fromNumberText(decoder, text);
+        }
+        if (text.length() <= IsoTemporalFormat.MAX_LONG_DIGITS) {
+            return fromInteger(Long.parseLong(text));
+        }
+        return fromInteger(decoder, new BigInteger(text));
+    }
+
+    /**
+     * @param text The text
+     * @return Whether the text is a decimal number, as {@link NumericSupportTemporalSerde#isPlainDecimal} says,
+     * optionally followed by an exponent, as {@link BigDecimal#toString()} writes one
+     */
+    static boolean isDecimal(String text) {
+        int exponent = Math.max(text.indexOf('e'), text.indexOf('E'));
+        if (exponent < 0) {
+            return NumericSupportTemporalSerde.isPlainDecimal(text);
+        }
+        if (!NumericSupportTemporalSerde.isPlainDecimal(text.substring(0, exponent))) {
+            return false;
+        }
+        int len = text.length();
+        int i = exponent + 1;
+        if (i < len && (text.charAt(i) == '+' || text.charAt(i) == '-')) {
+            i++;
+        }
+        if (i == len) {
+            return false;
+        }
+        for (; i < len; i++) {
+            char c = text.charAt(i);
+            if (c < '0' || c > '9') {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -161,13 +196,25 @@ final class DurationSerde implements FormattedSerde<Duration>, SerdeRegistrar<Du
      * is.
      */
     private static Duration fromNumberText(Decoder decoder, Number number) throws IOException {
+        return fromNumberText(decoder, number.toString());
+    }
+
+    private static Duration fromNumberText(Decoder decoder, String text) throws IOException {
         BigDecimal seconds;
         try {
-            seconds = new BigDecimal(number.toString());
+            seconds = new BigDecimal(text);
         } catch (NumberFormatException e) {
-            throw decoder.createDeserializationException("Invalid Duration value", number);
+            // such as an exponent out of the range of an int
+            throw decoder.createDeserializationException("Invalid Duration value", text);
         }
         return fromSeconds(decoder, seconds);
+    }
+
+    private Duration fromInteger(Decoder decoder, BigInteger value) throws IOException {
+        if (value.bitLength() >= Long.SIZE) {
+            throw decoder.createDeserializationException("Duration value out of range", value);
+        }
+        return fromInteger(value.longValue());
     }
 
     private Duration fromInteger(long value) {
@@ -181,6 +228,11 @@ final class DurationSerde implements FormattedSerde<Duration>, SerdeRegistrar<Du
         // a long has at most 19 digits, so a value with more before the point is out of range, and is not scaled first
         if ((long) value.precision() - value.scale() > 19) {
             throw decoder.createDeserializationException("Duration value out of range", value);
+        }
+        // a value with no digit before the ninth decimal place is less than a nanosecond and truncates to zero, and is
+        // not scaled first either: an exponent such as 1e-2147483647 would make the scaling divide by a huge power of ten
+        if ((long) value.precision() - value.scale() <= -9) {
+            return Duration.ZERO;
         }
         try {
             BigDecimal seconds = value.setScale(9, RoundingMode.DOWN);

@@ -32,6 +32,7 @@ import io.micronaut.serde.exceptions.NullValueSerdeException;
 import io.micronaut.serde.exceptions.SerdeException;
 import io.micronaut.serde.exceptions.path.ReferencePath;
 import io.micronaut.serde.support.deserializers.collect.StringListDecoder;
+import io.micronaut.serde.support.util.ExactDecimalDecoder;
 import io.micronaut.serde.support.util.JsonNodeDecoder;
 import io.micronaut.serde.util.BinaryCodecUtil;
 import org.jspecify.annotations.Nullable;
@@ -58,7 +59,7 @@ import java.util.Objects;
  * @author Denis Stepanov
  */
 @Internal
-public final class JacksonDecoder extends LimitingStream implements KeysAwareDecoder, StringListDecoder {
+public final class JacksonDecoder extends LimitingStream implements KeysAwareDecoder, StringListDecoder, ExactDecimalDecoder {
     /**
      * Default value for {@link JsonParser#nextIntValue(int)}. If this value is encountered, we
      * enter the slow parse path.
@@ -1578,6 +1579,15 @@ public final class JacksonDecoder extends LimitingStream implements KeysAwareDec
         }
         elementDecoder.finishStructure();
         return JsonNode.createArrayNode(result);
+    }
+
+    @Override
+    public @Nullable Object decodeArbitraryExactDecimal() throws IOException {
+        if (peekToken() == JsonToken.VALUE_NUMBER_FLOAT) {
+            nextToken();
+            return parser.isNaN() ? parser.getNumberValue() : parser.getDecimalValue();
+        }
+        return decodeArbitrary();
     }
 
     @Nullable

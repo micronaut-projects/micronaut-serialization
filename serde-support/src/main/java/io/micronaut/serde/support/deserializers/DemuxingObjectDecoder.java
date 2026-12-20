@@ -24,6 +24,7 @@ import io.micronaut.serde.DelegatingDecoder;
 import io.micronaut.serde.Keys;
 import io.micronaut.serde.KeysAwareDecoder;
 import io.micronaut.serde.LimitingStream;
+import io.micronaut.serde.support.util.ExactDecimalDecoder;
 import io.micronaut.serde.support.util.JsonNodeDecoder;
 import org.jspecify.annotations.Nullable;
 
@@ -44,7 +45,7 @@ import java.util.List;
  * @since 2.2.7
  */
 @Internal
-final class DemuxingObjectDecoder extends DelegatingDecoder implements KeysAwareDecoder {
+final class DemuxingObjectDecoder extends DelegatingDecoder implements KeysAwareDecoder, ExactDecimalDecoder {
     private final DemuxerState state;
     private final boolean consumeValues;
     private int nextKeyIndex;
@@ -136,6 +137,11 @@ final class DemuxingObjectDecoder extends DelegatingDecoder implements KeysAware
     protected Decoder delegate() throws IOException {
         DemuxerState.Entry entry = entryForValue();
         return entry.peekOrConsume(consumeValues);
+    }
+
+    @Override
+    public @Nullable Object decodeArbitraryExactDecimal() throws IOException {
+        return ExactDecimalDecoder.decodeArbitraryExactDecimal(delegate());
     }
 
     @Override
