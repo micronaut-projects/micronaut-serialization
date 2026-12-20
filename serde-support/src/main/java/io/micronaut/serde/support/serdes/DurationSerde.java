@@ -39,6 +39,9 @@ import java.time.format.DateTimeParseException;
 
 @Internal
 final class DurationSerde implements FormattedSerde<Duration>, SerdeRegistrar<Duration> {
+    private static final String INVALID_DURATION = "Invalid Duration value";
+    private static final String OUT_OF_RANGE = "Duration value out of range";
+
     private final boolean writeAsString;
     /**
      * {@code null} for a number of nanoseconds, without a numeric shape; otherwise, as Jackson 3.3 does with the
@@ -139,7 +142,7 @@ final class DurationSerde implements FormattedSerde<Duration>, SerdeRegistrar<Du
             case String text -> fromText(decoder, text, stringAsNumber);
             // another decoder's own number, such as a BSON Decimal128, by its text
             case Number number -> fromNumberText(decoder, number);
-            case null, default -> throw decoder.createDeserializationException("Invalid Duration value", value);
+            case null, default -> throw decoder.createDeserializationException(INVALID_DURATION, value);
         };
     }
 
@@ -205,14 +208,14 @@ final class DurationSerde implements FormattedSerde<Duration>, SerdeRegistrar<Du
             seconds = new BigDecimal(text);
         } catch (NumberFormatException e) {
             // such as an exponent out of the range of an int
-            throw decoder.createDeserializationException("Invalid Duration value", text);
+            throw decoder.createDeserializationException(INVALID_DURATION, text);
         }
         return fromSeconds(decoder, seconds);
     }
 
     private Duration fromInteger(Decoder decoder, BigInteger value) throws IOException {
         if (value.bitLength() >= Long.SIZE) {
-            throw decoder.createDeserializationException("Duration value out of range", value);
+            throw decoder.createDeserializationException(OUT_OF_RANGE, value);
         }
         return fromInteger(value.longValue());
     }
@@ -227,7 +230,7 @@ final class DurationSerde implements FormattedSerde<Duration>, SerdeRegistrar<Du
         }
         // a long has at most 19 digits, so a value with more before the point is out of range, and is not scaled first
         if ((long) value.precision() - value.scale() > 19) {
-            throw decoder.createDeserializationException("Duration value out of range", value);
+            throw decoder.createDeserializationException(OUT_OF_RANGE, value);
         }
         // a value with no digit before the ninth decimal place is less than a nanosecond and truncates to zero, and is
         // not scaled first either: an exponent such as 1e-2147483647 would make the scaling divide by a huge power of ten
@@ -239,7 +242,7 @@ final class DurationSerde implements FormattedSerde<Duration>, SerdeRegistrar<Du
             return Duration.ofSeconds(seconds.toBigInteger().longValueExact(),
                 seconds.remainder(BigDecimal.ONE).unscaledValue().intValueExact());
         } catch (ArithmeticException e) {
-            throw decoder.createDeserializationException("Duration value out of range", value);
+            throw decoder.createDeserializationException(OUT_OF_RANGE, value);
         }
     }
 
@@ -247,7 +250,7 @@ final class DurationSerde implements FormattedSerde<Duration>, SerdeRegistrar<Du
         try {
             return Duration.parse(text);
         } catch (DateTimeParseException e) {
-            throw decoder.createDeserializationException("Invalid Duration value", text);
+            throw decoder.createDeserializationException(INVALID_DURATION, text);
         }
     }
 

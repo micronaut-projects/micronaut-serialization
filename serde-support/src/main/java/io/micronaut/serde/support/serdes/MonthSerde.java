@@ -41,6 +41,7 @@ import java.time.format.DateTimeFormatter;
 @Internal
 final class MonthSerde implements FormattedSerde<Month>, SerdeRegistrar<Month> {
     private static final Argument<Month> ARGUMENT = Argument.of(Month.class);
+    private static final String INVALID_MONTH = "Invalid Month value";
     // nine digits always fit in an int, and no month needs more
     private static final int MAX_MONTH_DIGITS = 9;
 
@@ -164,7 +165,7 @@ final class MonthSerde implements FormattedSerde<Month>, SerdeRegistrar<Month> {
             try {
                 return Month.from(formatter.parse(value));
             } catch (DateTimeException e) {
-                throw decoder.createDeserializationException("Invalid Month value", value);
+                throw decoder.createDeserializationException(INVALID_MONTH, value);
             }
         }
         // As in Jackson 3.3, a month without a pattern is read from its number or its name, whatever the shape.
@@ -180,7 +181,7 @@ final class MonthSerde implements FormattedSerde<Month>, SerdeRegistrar<Month> {
         if (value instanceof Number number) {
             return month(decoder, number);
         }
-        throw decoder.createDeserializationException("Invalid Month value", value);
+        throw decoder.createDeserializationException(INVALID_MONTH, value);
     }
 
     private static Month month(Decoder decoder, Number number) throws IOException {
@@ -191,7 +192,7 @@ final class MonthSerde implements FormattedSerde<Month>, SerdeRegistrar<Month> {
         if (IsoTemporalFormat.isPlainInteger(text, MAX_MONTH_DIGITS)) {
             return month(decoder, Integer.parseInt(text));
         }
-        throw decoder.createDeserializationException("Invalid Month value", number);
+        throw decoder.createDeserializationException(INVALID_MONTH, number);
     }
 
     private Month month(Decoder decoder, String value) throws IOException {
@@ -206,7 +207,7 @@ final class MonthSerde implements FormattedSerde<Month>, SerdeRegistrar<Month> {
                 return month;
             }
         }
-        throw decoder.createDeserializationException("Invalid Month value", value);
+        throw decoder.createDeserializationException(INVALID_MONTH, value);
     }
 
     private static Month month(Decoder decoder, int value) throws IOException {
