@@ -27,7 +27,9 @@ import io.micronaut.context.reload.ClassChange;
 import io.micronaut.context.reload.ClassChangeEvent;
 import io.micronaut.context.reload.ReloadStrategy;
 import io.micronaut.core.annotation.Internal;
+import io.micronaut.core.annotation.Creator;
 import io.micronaut.core.beans.BeanIntrospection;
+import io.micronaut.core.beans.BeanIntrospectionReference;
 import io.micronaut.core.beans.BeanIntrospector;
 import io.micronaut.core.beans.BeanMethod;
 import io.micronaut.core.beans.BeanProperty;
@@ -38,6 +40,7 @@ import io.micronaut.serde.SerdeRegistry;
 import io.micronaut.serde.Serializer;
 import io.micronaut.serde.config.annotation.SerdeConfig;
 import io.micronaut.serde.support.deserializers.SerdeDeserializationPreInstantiateCallback;
+import io.micronaut.serde.util.GeneratedSerdeEnumUtil;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -96,6 +99,7 @@ import java.util.Set;
 final class DevelopmentSerdeReloader {
 
     private static final Logger LOG = LoggerFactory.getLogger(DevelopmentSerdeReloader.class);
+    private static final String INTROSPECTION_SUFFIX = "$Introspection";
 
     private final BeanContext beanContext;
 
@@ -105,7 +109,8 @@ final class DevelopmentSerdeReloader {
     DevelopmentSerdeReloader(BeanContext beanContext) {
         this.beanContext = beanContext;
         if (beanContext instanceof WatchableBeanContext watchable) {
-            // the first batch is what the registry was, or will be, built from: only what changes after it matters
+            // the first batch is what the registry will be built from, or was, which the reconciliation below checks:
+            // only what changes after it matters
             watchable.definitions(Serializer.class).watch(change -> {
                 if (!change.initial()) {
                     rebuild("serializer definitions changed");
@@ -123,11 +128,62 @@ final class DevelopmentSerdeReloader {
                 }
             });
             watchable.classChanges().watch(change -> {
+                if (change.strategy() != ReloadStrategy.RESTART) {
+                    invalidateEnumLookups(change);
+                }
                 if (affectsSerdes(change)) {
                     rebuild("serializable classes changed");
                 }
             });
+            reconcile();
         }
+    }
+
+    /**
+     * Rebuilds a registry created before the definitions were watched, such as one an eager bean resolved, if a
+     * definition registered in between, which the first batch of a watch carries rather than a change, is not one it
+     * was built from.
+     */
+    private void reconcile() {
+        for (BeanRegistration<SerdeRegistry> registration : beanContext.getActiveBeanRegistrations(SerdeRegistry.class)) {
+            if (registration.bean() instanceof DefaultSerdeRegistry registry && !registry.isBuiltFromCurrentDefinitions()) {
+                rebuild("a serde registry was built before definitions it misses");
+                return;
+            }
+        }
+    }
+
+    /**
+     * Forgets the serialized names that generated enum deserializers look values up by, for each enum that a reload
+     * redefines in place, itself or its introspection: the class stays the same, so the lookup kept on it would
+     * still hold the names it had before.
+     *
+     * @param change The class change
+     */
+    private static void invalidateEnumLookups(ClassChangeEvent change) {
+        Set<String> changed = new HashSet<>();
+        for (ClassChange classChange : change.changes()) {
+            changed.add(classChange.className());
+        }
+        // the loader of the new generation sees the application's introspections, which the shared introspector, read
+        // through the reloading thread's loader, may not
+        BeanIntrospector introspector = BeanIntrospector.forClassLoader(change.newLoader());
+        for (BeanIntrospection<Object> introspection : introspector.findIntrospections(
+            reference -> isChanged(reference, changed) && reference.isPresent())) {
+            if (introspection instanceof EnumBeanIntrospection<?>) {
+                GeneratedSerdeEnumUtil.invalidate(introspection.getBeanType());
+            }
+        }
+    }
+
+    /**
+     * @param reference A reference to an introspection
+     * @param changed The names of the changed classes
+     * @return Whether the introspection, a generated class that is its own reference, wherever an import or a mixin
+     * put it and however it named it, changed, or the type it is of did
+     */
+    private static boolean isChanged(BeanIntrospectionReference<?> reference, Set<String> changed) {
+        return changed.contains(reference.getClass().getName()) || changed.contains(reference.getName());
     }
 
     /**
@@ -152,7 +208,7 @@ final class DevelopmentSerdeReloader {
         Set<String> changedTypes = new HashSet<>();
         for (ClassChange classChange : change.changes()) {
             String className = classChange.className();
-            if (className.endsWith("$Introspection")) {
+            if (className.endsWith(INTROSPECTION_SUFFIX)) {
                 return true;
             }
             changedTypes.add(className);
@@ -161,25 +217,31 @@ final class DevelopmentSerdeReloader {
                 changedTypes.add(className.substring(0, i));
             }
         }
-        return !changedTypes.isEmpty() && cachesEnumValues(changedTypes);
+        return !changedTypes.isEmpty() && cachesEnumValues(changedTypes, change.newLoader());
     }
 
     /**
      * Whether a changed class is, or is in the hierarchy of, an enum whose deserializer caches the values of its
      * constants: one serialized by the value of a {@code @JsonValue} method or property, which the runtime enum serde
-     * reads once per deserializer. The value method may be a default method of an interface the enum implements, so
-     * the hierarchy is matched, as the context matches it for a bean definition. Only enum introspections are
-     * loaded, which the generated references are themselves.
+     * reads once per deserializer, unless an explicit creator reads it back, which the serde prefers. The value method
+     * may be a default method of an interface the enum implements, so the hierarchy is matched, as the context matches
+     * it for a bean definition. Only enum introspections are loaded, which the generated references are themselves,
+     * through the loader of the new generation, which sees the application's enums where the reloading thread's
+     * loader may not.
      *
      * @param typeNames The names of the changed classes and of the classes enclosing them
+     * @param loader The loader of the new generation
      * @return Whether a deserializer created before the change may hold values the new bodies no longer return
      */
-    private static boolean cachesEnumValues(Set<String> typeNames) {
-        Collection<BeanIntrospection<Object>> introspections = BeanIntrospector.SHARED.findIntrospections(
-            reference -> reference instanceof EnumBeanIntrospection<?> || typeNames.contains(reference.getName())
+    private static boolean cachesEnumValues(Set<String> typeNames, ClassLoader loader) {
+        Collection<BeanIntrospection<Object>> introspections = BeanIntrospector.forClassLoader(loader).findIntrospections(
+            reference -> (reference instanceof EnumBeanIntrospection<?> || typeNames.contains(reference.getName())) && reference.isPresent()
         );
         for (BeanIntrospection<?> introspection : introspections) {
-            if (introspection instanceof EnumBeanIntrospection<?> && hasValueMember(introspection) && inHierarchy(introspection.getBeanType(), typeNames)) {
+            if (introspection instanceof EnumBeanIntrospection<?>
+                && !readByCreator(introspection)
+                && hasValueMember(introspection)
+                && inHierarchy(introspection.getBeanType(), typeNames)) {
                 return true;
             }
         }
@@ -193,6 +255,15 @@ final class DevelopmentSerdeReloader {
             }
         }
         return false;
+    }
+
+    /**
+     * @param introspection The introspection of an enum
+     * @return Whether an explicit creator reads the enum back, which the runtime enum serde prefers to the value
+     * member, building no lookup of the values
+     */
+    private static boolean readByCreator(BeanIntrospection<?> introspection) {
+        return introspection.getConstructor().isAnnotationPresent(Creator.class);
     }
 
     private static boolean hasValueMember(BeanIntrospection<?> introspection) {
