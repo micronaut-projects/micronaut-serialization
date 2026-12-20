@@ -16,6 +16,7 @@
 package io.micronaut.serde.support;
 
 import io.micronaut.context.BeanContext;
+import io.micronaut.context.BeanRegistration;
 import io.micronaut.context.BeanResolutionContext;
 import io.micronaut.context.DefaultBeanResolutionContext;
 import io.micronaut.context.Qualifier;
@@ -24,6 +25,8 @@ import io.micronaut.context.annotation.DependsOn;
 import io.micronaut.context.annotation.Secondary;
 import io.micronaut.context.event.BeanCreatedEventListener;
 import io.micronaut.context.exceptions.ConfigurationException;
+import io.micronaut.context.exceptions.DisabledBeanException;
+import io.micronaut.context.exceptions.NoSuchBeanException;
 import io.micronaut.core.annotation.AnnotationMetadata;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.annotation.Order;
@@ -159,8 +162,9 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
             serdeConfiguration,
             serializationConfiguration,
             beanContext);
-        SerdeDeserializationPreInstantiateCallback preInstantiateCallback = beanContext.findBean(SerdeDeserializationPreInstantiateCallback.class).orElse(null);
-        this.preInstantiateCallbackDefinition = preInstantiateCallback == null ? null : preInstantiateCallbackDefinition(beanContext);
+        BeanRegistration<SerdeDeserializationPreInstantiateCallback> callbackRegistration = preInstantiateCallbackRegistration(beanContext);
+        SerdeDeserializationPreInstantiateCallback preInstantiateCallback = callbackRegistration == null ? null : callbackRegistration.getBean();
+        this.preInstantiateCallbackDefinition = callbackRegistration == null ? null : callbackRegistration.getBeanDefinition();
         this.preInstantiateCallbackPresent = preInstantiateCallback != null;
         this.objectDeserializer = new ObjectDeserializer(introspections,
             deserializationConfiguration,
@@ -213,23 +217,25 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
     }
 
     private boolean holdsCurrentPreInstantiateCallback() {
-        BeanDefinition<SerdeDeserializationPreInstantiateCallback> current = beanContext.findBean(SerdeDeserializationPreInstantiateCallback.class).isPresent()
-            ? preInstantiateCallbackDefinition(beanContext)
-            : null;
+        BeanRegistration<SerdeDeserializationPreInstantiateCallback> registration = preInstantiateCallbackRegistration(beanContext);
+        BeanDefinition<SerdeDeserializationPreInstantiateCallback> current = registration == null ? null : registration.getBeanDefinition();
         return Objects.equals(preInstantiateCallbackDefinition, current);
     }
 
     /**
-     * The definition of the callback that the context resolved, looked up only once it resolved one, so that the lookup
-     * of the callback itself stays optional: a factory that disables its bean leaves no callback, and no definition.
+     * The callback the context resolves, with the definition it resolved it from, both from the one resolution, so that
+     * a callback registered in between cannot pair one callback with the definition of another. Like an optional
+     * lookup of the callback, it leaves none when there is none or when its factory disables it.
      *
      * @param beanContext The bean context
-     * @return The definition, or {@code null} if the context cannot name a single one
+     * @return The registration of the callback, or {@code null} if there is none
      */
-    private static @Nullable BeanDefinition<SerdeDeserializationPreInstantiateCallback> preInstantiateCallbackDefinition(BeanContext beanContext) {
+    private static @Nullable BeanRegistration<SerdeDeserializationPreInstantiateCallback> preInstantiateCallbackRegistration(BeanContext beanContext) {
         try {
-            return beanContext.findBeanDefinition(SerdeDeserializationPreInstantiateCallback.class).orElse(null);
-        } catch (RuntimeException _) {
+            BeanRegistration<SerdeDeserializationPreInstantiateCallback> registration =
+                beanContext.getBeanRegistration(SerdeDeserializationPreInstantiateCallback.class, null);
+            return registration.getBean() == null ? null : registration;
+        } catch (NoSuchBeanException | DisabledBeanException _) {
             return null;
         }
     }
