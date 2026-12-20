@@ -268,7 +268,7 @@ final class DevelopmentSerdeReloader {
             recreateOneByOne(context, members);
             return;
         }
-        List<BeanRegistration<?>> retired = search.retiredWith(members);
+        List<BeanRegistration<?>> retired = search.retiredWith(members, beanContext.getActiveBeanRegistrations(Object.class));
         BeanRegistration<?> kept = recreatedByTheContextOnly(retired, members);
         if (kept != null) {
             LOG.debug("Recreating one by one holders that wait for each other, since {} is recreated by the context only: one may keep another retired until the application restarts", kept.getBeanDefinition());

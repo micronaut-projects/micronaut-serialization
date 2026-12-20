@@ -4,6 +4,7 @@ import io.micronaut.context.ApplicationContext
 import io.micronaut.context.BeanRegistration
 import io.micronaut.context.ConfigurableBeanContext
 import io.micronaut.context.RuntimeBeanDefinition
+import io.micronaut.context.WatchableBeanContext
 import io.micronaut.context.exceptions.BeanInstantiationException
 import io.micronaut.context.exceptions.NonUniqueBeanException
 import io.micronaut.context.reload.ClassChange
@@ -27,6 +28,8 @@ import io.micronaut.serde.support.watch.ConsumerHolder
 import io.micronaut.serde.support.watch.CycleA
 import io.micronaut.serde.support.watch.CycleB
 import io.micronaut.serde.support.watch.CycleConsumer
+import io.micronaut.serde.support.watch.CycleDependent
+import io.micronaut.serde.support.watch.CycleDependentOwner
 import io.micronaut.serde.support.watch.EachMapper
 import io.micronaut.serde.support.watch.EachMapperHolder
 import io.micronaut.serde.support.watch.LazyCloneHolder
@@ -273,6 +276,63 @@ class SerdeRegistryWatchSpec extends Specification {
         recreated.a.other.is(context.getBean(CycleB))
         !recreated.a.other.is(b)
         json(recreated.a.mapper, type) == '"custom"'
+
+        cleanup:
+        context.close()
+    }
+
+    void "retiring a cycle destroys an owner of a prototype that received a retired singleton before that singleton, even when the singleton is listed first"() {
+        given: "the dependent receives A, and the owner owns a prototype that receives the dependent"
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true, 'serde.watch.cycle': true, 'serde.watch.cycle-retire': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        CycleConsumer consumer = context.getBean(CycleConsumer)
+        CycleA a = consumer.a
+        CycleB b = a.other
+        CycleDependentOwner owner = context.getBean(CycleDependentOwner)
+        CycleDependent dependent = owner.user.dependent
+        ProviderHolders search = providerHolders(context)
+        List<BeanRegistration<?>> members = [a, b].collect { context.findBeanRegistration(it).get() }
+        BeanRegistration<?> dependentRegistration = context.findBeanRegistration(dependent).get()
+        BeanRegistration<?> ownerRegistration = context.findBeanRegistration(owner).get()
+        List<BeanRegistration<?>> active = [dependentRegistration, ownerRegistration] +
+            context.getActiveBeanRegistrations(Object).findAll { !it.is(dependentRegistration) && !it.is(ownerRegistration) }
+
+        when:
+        List<Integer> retired = identities(search.retiredWith(members, active)*.bean())
+
+        then: "the owner, whose prototype may use the dependent as it is destroyed, comes before the dependent, and both before A"
+        retired.indexOf(System.identityHashCode(owner)) >= 0
+        retired.indexOf(System.identityHashCode(owner)) < retired.indexOf(System.identityHashCode(dependent))
+        retired.indexOf(System.identityHashCode(dependent)) < retired.indexOf(System.identityHashCode(a))
+
+        cleanup:
+        context.close()
+    }
+
+    void "retiring a cycle destroys the dependent active now, which was created again after the search was made"() {
+        given:
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true, 'serde.watch.cycle': true, 'serde.watch.cycle-retire': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        CycleConsumer consumer = context.getBean(CycleConsumer)
+        CycleA a = consumer.a
+        CycleB b = a.other
+        CycleDependent dependent = context.getBean(CycleDependent)
+        ProviderHolders search = providerHolders(context)
+        List<BeanRegistration<?>> members = [a, b].collect { context.findBeanRegistration(it).get() }
+
+        when: 'the dependent is created again after the search took the singletons, as a recreation before the group may do'
+        ((WatchableBeanContext) context).recreate(dependent)
+        CycleDependent current = context.getBean(CycleDependent)
+        List<Integer> retired = identities(search.retiredWith(members, context.getActiveBeanRegistrations(Object))*.bean())
+
+        then: "the dependent retired is the one active now, which received A"
+        !current.is(dependent)
+        retired.contains(System.identityHashCode(current))
+        !retired.contains(System.identityHashCode(dependent))
 
         cleanup:
         context.close()
