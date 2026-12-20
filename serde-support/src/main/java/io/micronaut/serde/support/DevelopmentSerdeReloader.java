@@ -111,31 +111,29 @@ final class DevelopmentSerdeReloader {
         if (beanContext instanceof WatchableBeanContext watchable) {
             // the first batch is what the registry will be built from, or was, which the reconciliation below checks:
             // only what changes after it matters
-            watchable.definitions(Serializer.class).watch(change -> {
-                if (!change.initial()) {
-                    rebuild("serializer definitions changed");
-                }
-            });
-            watchable.definitions(Deserializer.class).watch(change -> {
-                if (!change.initial()) {
-                    rebuild("deserializer definitions changed");
-                }
-            });
+            watchDefinitions(watchable, Serializer.class, "serializer definitions changed");
+            watchDefinitions(watchable, Deserializer.class, "deserializer definitions changed");
             // the registry decides at creation whether generated deserializers stand down for the callback
-            watchable.definitions(SerdeDeserializationPreInstantiateCallback.class).watch(change -> {
-                if (!change.initial()) {
-                    rebuild("deserialization pre-instantiate callback changed");
-                }
-            });
-            watchable.classChanges().watch(change -> {
-                if (change.strategy() != ReloadStrategy.RESTART) {
-                    invalidateEnumLookups(change);
-                }
-                if (affectsSerdes(change)) {
-                    rebuild("serializable classes changed");
-                }
-            });
+            watchDefinitions(watchable, SerdeDeserializationPreInstantiateCallback.class, "deserialization pre-instantiate callback changed");
+            watchable.classChanges().watch(this::onClassChange);
             reconcile();
+        }
+    }
+
+    private void watchDefinitions(WatchableBeanContext watchable, Class<?> type, String reason) {
+        watchable.definitions(type).watch(change -> {
+            if (!change.initial()) {
+                rebuild(reason);
+            }
+        });
+    }
+
+    private void onClassChange(ClassChangeEvent change) {
+        if (change.strategy() != ReloadStrategy.RESTART) {
+            invalidateEnumLookups(change);
+        }
+        if (affectsSerdes(change)) {
+            rebuild("serializable classes changed");
         }
     }
 
@@ -161,15 +159,11 @@ final class DevelopmentSerdeReloader {
      * @param change The class change
      */
     private static void invalidateEnumLookups(ClassChangeEvent change) {
-        Set<String> changed = new HashSet<>();
-        for (ClassChange classChange : change.changes()) {
-            changed.add(classChange.className());
-        }
         // the loader of the new generation sees the application's introspections, which the shared introspector, read
         // through the reloading thread's loader, may not
         BeanIntrospector introspector = BeanIntrospector.forClassLoader(change.newLoader());
         for (BeanIntrospection<Object> introspection : introspector.findIntrospections(
-            reference -> isChanged(reference, changed) && reference.isPresent())) {
+            reference -> isChanged(reference, change) && reference.isPresent())) {
             if (introspection instanceof EnumBeanIntrospection<?>) {
                 GeneratedSerdeEnumUtil.invalidate(introspection.getBeanType());
             }
@@ -178,12 +172,12 @@ final class DevelopmentSerdeReloader {
 
     /**
      * @param reference A reference to an introspection
-     * @param changed The names of the changed classes
+     * @param change The class change
      * @return Whether the introspection, a generated class that is its own reference, wherever an import or a mixin
      * put it and however it named it, changed, or the type it is of did
      */
-    private static boolean isChanged(BeanIntrospectionReference<?> reference, Set<String> changed) {
-        return changed.contains(reference.getClass().getName()) || changed.contains(reference.getName());
+    private static boolean isChanged(BeanIntrospectionReference<?> reference, ClassChangeEvent change) {
+        return change.affects(reference.getClass().getName()) || change.affects(reference.getName());
     }
 
     /**
