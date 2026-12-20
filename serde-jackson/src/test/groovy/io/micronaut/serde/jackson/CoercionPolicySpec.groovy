@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonFormat
 import com.fasterxml.jackson.annotation.JsonSubTypes
 import com.fasterxml.jackson.annotation.JsonTypeInfo
 import io.micronaut.context.ApplicationContext
+import io.micronaut.json.tree.JsonNode
 import io.micronaut.serde.Decoder
 import io.micronaut.serde.LimitingStream
 import io.micronaut.serde.ObjectMapper
@@ -371,19 +372,46 @@ class CoercionPolicySpec extends Specification {
     }
 
     @Unroll
-    def 'a decimal duration in a subtype keeps its precision with coercion mode #mode'() {
+    def 'a decimal duration in a subtype keeps its precision from #json with coercion mode #mode'() {
         given:
         def ctx = ApplicationContext.run(['micronaut.serde.deserialization.coercion-mode': mode])
         def mapper = ctx.getBean(ObjectMapper)
 
-        expect: 'the discriminator comes first, so the properties are decoded through the subtype decoder'
-        mapper.readValue('{"type":"sub","duration":1700000000.123456789}', Base).duration == Duration.ofSeconds(1700000000, 123456789)
+        expect: 'decoded through the subtype decoder, or buffered until the discriminator is read'
+        mapper.readValue(json, Base).duration == Duration.ofSeconds(1700000000, 123456789)
 
         cleanup:
         ctx.close()
 
         where:
-        mode << ['STRICT', 'LENIENT']
+        [mode, json] << [['STRICT', 'LENIENT'], ['{"type":"sub","duration":1700000000.123456789}',
+                                                 '{"duration":1700000000.123456789,"type":"sub"}']].combinations()
+    }
+
+    def 'a decimal buffered before the discriminator keeps its digits for a BigDecimal and is the double it was for any other reader'() {
+        given:
+        def ctx = ApplicationContext.run()
+        def mapper = ctx.getBean(ObjectMapper)
+
+        when:
+        Base buffered = mapper.readValue('{"amount":1700000000.123456789,"any":1700000000.123456789,"ratio":1700000000.123456789,"tree":{"v":[1700000000.123456789]},"type":"sub"}', Base)
+        Base streamed = mapper.readValue('{"type":"sub","amount":1700000000.123456789,"any":1700000000.123456789,"ratio":1700000000.123456789,"tree":{"v":[1700000000.123456789]}}', Base)
+
+        then:
+        buffered.amount == new BigDecimal('1700000000.123456789')
+        buffered.amount.class == BigDecimal
+        buffered.any == streamed.any
+        buffered.any.class == streamed.any.class
+        buffered.ratio == streamed.ratio
+        buffered.tree == streamed.tree
+        buffered.tree.get("v").get(0).numberValue.class == streamed.tree.get("v").get(0).numberValue.class
+
+        and: 'a decimal past the range of a double keeps its digits too'
+        mapper.readValue('{"amount":1e-324,"type":"sub"}', Base).amount == new BigDecimal('1e-324')
+        mapper.readValue('{"amount":1e309,"type":"sub"}', Base).amount == new BigDecimal('1e309')
+
+        cleanup:
+        ctx.close()
     }
 
     @Serdeable
@@ -419,6 +447,10 @@ class CoercionPolicySpec extends Specification {
         String text
         @JsonFormat(shape = JsonFormat.Shape.NUMBER)
         Duration duration
+        BigDecimal amount
+        Object any
+        double ratio
+        JsonNode tree
     }
 
     @Serdeable

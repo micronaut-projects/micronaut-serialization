@@ -41,7 +41,7 @@ import java.util.Map;
  * uses the {@link io.micronaut.json.tree.JsonNode} abstraction.
  */
 @Internal
-public abstract sealed class JsonNodeDecoder extends LimitingStream implements Decoder permits JsonArrayNodeDecoder, JsonNodeDecoder.Buffered, JsonObjectNodeDecoder {
+public abstract sealed class JsonNodeDecoder extends LimitingStream implements Decoder, ExactDecimalDecoder permits JsonArrayNodeDecoder, JsonNodeDecoder.Buffered, JsonObjectNodeDecoder {
     private static final String NUMBER_TOKEN = "NUMBER";
 
     final CoercionPolicy coercionPolicy;
@@ -461,7 +461,8 @@ public abstract sealed class JsonNodeDecoder extends LimitingStream implements D
         JsonNode peeked = peekValue();
         if (peeked.isNumber()) {
             skipValue();
-            return peeked.getBigDecimalValue();
+            BigDecimal value = peeked.getBigDecimalValue();
+            return value instanceof BufferedDecimal buffered ? buffered.toExact() : value;
         } else if (peeked.isNull()) {
             throw unexpectedNullToken(NUMBER_TOKEN);
         } else if (peeked.isArray()) {
@@ -507,13 +508,63 @@ public abstract sealed class JsonNodeDecoder extends LimitingStream implements D
 
     @Override
     public @Nullable Object decodeArbitrary() throws IOException {
-        return toArbitrary(decodeNode());
+        return toArbitrary(decodeNodeExact());
+    }
+
+    @Override
+    public @Nullable Object decodeArbitraryExactDecimal() throws IOException {
+        JsonNode node = decodeNodeExact();
+        if (node.isNumber() && node.getNumberValue() instanceof BufferedDecimal buffered) {
+            return buffered.toExact();
+        }
+        return toArbitrary(node);
     }
 
     @Override
     public JsonNode decodeNode() throws IOException {
+        // a tree is read with the numbers it has unbuffered: a buffered decimal is the double it parses to
+        return withoutBufferedDecimals(decodeNodeExact());
+    }
+
+    /**
+     * Decodes the next value as {@link #decodeNode()} does, except that a decimal buffered with more digits than a
+     * {@code double} holds stays a {@link BufferedDecimal}, so that a decoder created from the node can still give an
+     * exact decimal. Only a copy of a buffered value that is decoded again wants it.
+     *
+     * @return The node
+     * @throws IOException If an unrecoverable error occurs
+     */
+    public JsonNode decodeNodeExact() throws IOException {
         JsonNode node = peekValue();
         skipValue();
+        return node;
+    }
+
+    private static JsonNode withoutBufferedDecimals(JsonNode node) {
+        if (node.isNumber()) {
+            return node.getNumberValue() instanceof BufferedDecimal buffered
+                ? JsonNode.createNumberNode(buffered.doubleValue())
+                : node;
+        }
+        boolean changed = false;
+        if (node.isArray()) {
+            List<JsonNode> values = new ArrayList<>(node.size());
+            for (JsonNode value : node.values()) {
+                JsonNode plain = withoutBufferedDecimals(value);
+                changed |= plain != value;
+                values.add(plain);
+            }
+            return changed ? JsonNode.createArrayNode(values) : node;
+        }
+        if (node.isObject()) {
+            Map<String, JsonNode> entries = CollectionUtils.newLinkedHashMap(node.size());
+            for (Map.Entry<String, JsonNode> entry : node.entries()) {
+                JsonNode plain = withoutBufferedDecimals(entry.getValue());
+                changed |= plain != entry.getValue();
+                entries.put(entry.getKey(), plain);
+            }
+            return changed ? JsonNode.createObjectNode(entries) : node;
+        }
         return node;
     }
 
@@ -522,7 +573,8 @@ public abstract sealed class JsonNodeDecoder extends LimitingStream implements D
         if (node.isNull()) {
             return null;
         } else if (node.isNumber()) {
-            return node.getNumberValue();
+            Number number = node.getNumberValue();
+            return number instanceof BufferedDecimal buffered ? buffered.toBufferedNumber() : number;
         } else if (node.isBoolean()) {
             return node.getBooleanValue();
         } else if (node.isString()) {

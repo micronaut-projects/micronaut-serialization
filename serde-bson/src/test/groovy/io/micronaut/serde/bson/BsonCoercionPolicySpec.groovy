@@ -137,6 +137,35 @@ class BsonCoercionPolicySpec extends Specification {
         ctx.close()
     }
 
+    @Unroll
+    def 'a bson #json read into a millisecond duration is #duration whether strings are read as numbers or not (#stringAsNumber)'() {
+        given:
+        def ctx = ApplicationContext.run(['micronaut.serde.deserialization.accept-string-as-number': stringAsNumber])
+        def mapper = ctx.getBean(BsonBinaryMapper)
+
+        expect: 'the type of the token, not its text, decides the unit: a decimal is in seconds and an integer in milliseconds'
+        mapper.readValue(bson(json), MillisTemporal).duration == duration
+
+        cleanup:
+        ctx.close()
+
+        where:
+        [stringAsNumber, json, duration] << [true, false].collectMany { policy ->
+            [
+                [policy, '{"duration": {"$numberDecimal": "1"}}', Duration.ofSeconds(1)],
+                [policy, '{"duration": {"$numberDecimal": "1.5"}}', Duration.ofMillis(1500)],
+                [policy, '{"duration": {"$numberLong": "1"}}', Duration.ofMillis(1)],
+                [policy, '{"duration": 1}', Duration.ofMillis(1)]
+            ]
+        }
+    }
+
+    @Serdeable
+    static class MillisTemporal {
+        @JsonFormat(shape = JsonFormat.Shape.NUMBER_INT)
+        Duration duration
+    }
+
     @Serdeable
     static class Temporal {
         @JsonFormat(shape = JsonFormat.Shape.NUMBER)

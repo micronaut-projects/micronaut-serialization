@@ -189,6 +189,17 @@ final class DemuxingObjectDecoder extends DelegatingDecoder implements KeysAware
         return state.delegate.createDeserializationException(message, invalidValue);
     }
 
+    /**
+     * The policy of the decoder being demuxed, which every buffered entry has too. Asking for it does not provide the
+     * decoder of the current entry, which would consume the entry before its value is read.
+     *
+     * @return The coercion policy
+     */
+    @Override
+    public CoercionPolicy getCoercionPolicy() {
+        return state.delegate.getCoercionPolicy();
+    }
+
     private static class DemuxerState {
         private final Decoder delegate;
         private final List<Entry> buffer = new ArrayList<>();
@@ -274,7 +285,8 @@ final class DemuxingObjectDecoder extends DelegatingDecoder implements KeysAware
                     return decoder;
                 } else {
                     // if we don't consume it, we need to duplicate the data using a JsonNode.
-                    JsonNode node = decoder.decodeNode();
+                    // a buffered entry is copied with the digits of its decimals, which a plain tree reader does not see
+                    JsonNode node = decoder instanceof JsonNodeDecoder buffered ? buffered.decodeNodeExact() : decoder.decodeNode();
                     CoercionPolicy coercionPolicy = decoder.getCoercionPolicy();
                     buffer = JsonNodeDecoder.create(node, LimitingStream.DEFAULT_LIMITS, coercionPolicy);
                     return JsonNodeDecoder.create(node, LimitingStream.DEFAULT_LIMITS, coercionPolicy);

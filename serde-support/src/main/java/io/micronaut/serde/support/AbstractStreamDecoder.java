@@ -25,6 +25,7 @@ import io.micronaut.serde.config.CoercionPolicy.Coercion;
 import io.micronaut.serde.config.CoercionPolicy.Shape;
 import io.micronaut.serde.config.CoercionPolicy.Target;
 import io.micronaut.serde.exceptions.NullValueSerdeException;
+import io.micronaut.serde.support.util.ExactDecimalDecoder;
 import io.micronaut.serde.support.util.JsonNodeDecoder;
 import io.micronaut.serde.util.BinaryCodecUtil;
 import org.jspecify.annotations.Nullable;
@@ -43,7 +44,7 @@ import java.util.function.Function;
  * Abstract base class for stream-based {@link io.micronaut.serde.Decoder}s.
  */
 @Internal
-public abstract class AbstractStreamDecoder extends LimitingStream implements Decoder {
+public abstract class AbstractStreamDecoder extends LimitingStream implements Decoder, ExactDecimalDecoder {
 
     private static final String UNEXPECTED_TOKEN = "Unexpected token ";
 
@@ -912,6 +913,29 @@ public abstract class AbstractStreamDecoder extends LimitingStream implements De
             default:
                 throw createDeserializationException(UNEXPECTED_TOKEN + currentToken + ", expected value", null);
         }
+    }
+
+    /**
+     * Decodes the next value as {@link #decodeArbitrary()} does, except that a number keeps the type of its token: an
+     * integer token is an integer, whatever the number the decoder materialises for it, and a floating-point token is
+     * the decoder's own number, which keeps its digits where the format does.
+     *
+     * @return The value
+     * @throws IOException If an unrecoverable error occurs
+     */
+    @Override
+    public @Nullable Object decodeArbitraryExactDecimal() throws IOException {
+        TokenType currentToken = requireCurrentToken();
+        if (currentToken != TokenType.NUMBER) {
+            return decodeArbitrary();
+        }
+        preDecodeValue(currentToken);
+        Number number = getBestNumber();
+        if (!isCurrentNumberFloat() && number instanceof BigDecimal decimal) {
+            number = decimal.toBigInteger();
+        }
+        nextToken();
+        return number;
     }
 
     @Nullable

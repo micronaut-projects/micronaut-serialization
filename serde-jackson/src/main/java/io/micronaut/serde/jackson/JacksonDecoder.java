@@ -32,6 +32,7 @@ import io.micronaut.serde.exceptions.NullValueSerdeException;
 import io.micronaut.serde.exceptions.SerdeException;
 import io.micronaut.serde.exceptions.path.ReferencePath;
 import io.micronaut.serde.support.deserializers.collect.StringListDecoder;
+import io.micronaut.serde.support.util.BufferedDecimal;
 import io.micronaut.serde.support.util.ExactDecimalDecoder;
 import io.micronaut.serde.support.util.JsonNodeDecoder;
 import io.micronaut.serde.util.BinaryCodecUtil;
@@ -1511,20 +1512,29 @@ public final class JacksonDecoder extends LimitingStream implements KeysAwareDec
 
     @Override
     public Decoder decodeBuffer() throws IOException {
-        JsonNode node = decodeNode();
+        // a buffered decimal keeps the digits a double cannot hold, for a reader of an exact decimal
+        JsonNode node = decodeNode(true);
         return JsonNodeDecoder.create(node, ourLimits(), coercionPolicy);
     }
 
     @Override
     public JsonNode decodeNode() throws IOException {
+        return decodeNode(false);
+    }
+
+    private JsonNode decodeNode(boolean exactDecimals) throws IOException {
         JsonToken t = peekToken();
         return switch (t) {
-            case START_OBJECT -> decodeObjectNode(decodeObject());
-            case START_ARRAY -> decodeArrayNode(decodeArray());
+            case START_OBJECT -> decodeObjectNode(decodeObject(), exactDecimals);
+            case START_ARRAY -> decodeArrayNode(decodeArray(), exactDecimals);
             case VALUE_STRING -> JsonNode.createStringNode(decodeString());
-            case VALUE_NUMBER_INT, VALUE_NUMBER_FLOAT -> {
+            case VALUE_NUMBER_INT -> {
                 nextToken();
                 yield getBestNumberNode();
+            }
+            case VALUE_NUMBER_FLOAT -> {
+                nextToken();
+                yield exactDecimals ? getBufferedDecimalNode() : getBestNumberNode();
             }
             case VALUE_TRUE, VALUE_FALSE -> JsonNode.createBooleanNode(decodeBoolean());
             case VALUE_NULL -> {
@@ -1537,6 +1547,14 @@ public final class JacksonDecoder extends LimitingStream implements KeysAwareDec
             default ->
                 throw createDeserializationException("Unexpected token " + t + ", expected value", null);
         };
+    }
+
+    private JsonNode getBufferedDecimalNode() throws IOException {
+        if (parser.getNumberType() != JsonParser.NumberType.DOUBLE) {
+            return getBestNumberNode();
+        }
+        Number number = BufferedDecimal.of(parser.getText(), parser.getDoubleValue());
+        return number instanceof BigDecimal decimal ? JsonNode.createNumberNode(decimal) : JsonNode.createNumberNode(number.doubleValue());
     }
 
     private JsonNode getBestNumberNode() throws IOException {
@@ -1559,23 +1577,23 @@ public final class JacksonDecoder extends LimitingStream implements KeysAwareDec
         }
     }
 
-    private static JsonNode decodeObjectNode(JacksonDecoder elementDecoder) throws IOException {
+    private static JsonNode decodeObjectNode(JacksonDecoder elementDecoder, boolean exactDecimals) throws IOException {
         Map<String, JsonNode> result = new LinkedHashMap<>();
         while (true) {
             String key = elementDecoder.decodeKey();
             if (key == null) {
                 break;
             }
-            result.put(key, elementDecoder.decodeNode());
+            result.put(key, elementDecoder.decodeNode(exactDecimals));
         }
         elementDecoder.finishStructure();
         return JsonNode.createObjectNode(result);
     }
 
-    private static JsonNode decodeArrayNode(JacksonDecoder elementDecoder) throws IOException {
+    private static JsonNode decodeArrayNode(JacksonDecoder elementDecoder, boolean exactDecimals) throws IOException {
         List<JsonNode> result = new ArrayList<>();
         while (elementDecoder.hasNextArrayValue()) {
-            result.add(elementDecoder.decodeNode());
+            result.add(elementDecoder.decodeNode(exactDecimals));
         }
         elementDecoder.finishStructure();
         return JsonNode.createArrayNode(result);

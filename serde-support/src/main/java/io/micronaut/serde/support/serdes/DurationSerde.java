@@ -118,17 +118,13 @@ final class DurationSerde implements FormattedSerde<Duration>, SerdeRegistrar<Du
         if (timestampNanoseconds == null) {
             return Duration.ofNanos(decoder.decodeLong());
         }
-        // Every decoder gives the text of a number as a string, unless its coercion policy forbids it. When the policy
-        // also lets a string be read as a number, the text is all that is needed. Otherwise the number or string token
-        // is read as it is, and a number in a string, which Jackson rejects, is read only if the policy lets a string be
+        // The token is read as it is, so that its type, rather than its text, decides the unit: an integer is in
+        // milliseconds and a decimal, a BSON Decimal128 among them, in seconds. A decimal token arrives with its own
+        // digits from a decoder that can give them, buffered or not, and otherwise as the decoder's own number, a
+        // double for most. A number in a string, which Jackson rejects, is read only if the policy lets a string be
         // read as a number.
         CoercionPolicy policy = decoder.getCoercionPolicy();
         boolean stringAsNumber = policy.isAllowed(CoercionPolicy.Coercion.STRING_AS_NUMBER);
-        if (stringAsNumber && policy.isAllowed(CoercionPolicy.Coercion.SCALAR_AS_STRING)) {
-            return fromText(decoder, decoder.decodeString(), true);
-        }
-        // a decimal token arrives with its own digits from a decoder that can give them, and otherwise as the decoder's
-        // own number, a double for most
         Object value = ExactDecimalDecoder.decodeArbitraryExactDecimal(decoder);
         return switch (value) {
             case Integer number -> fromInteger(number);
