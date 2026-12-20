@@ -1,12 +1,15 @@
 package io.micronaut.serde.support
 
 import io.micronaut.context.ApplicationContext
+import io.micronaut.context.BeanRegistration
+import io.micronaut.context.ConfigurableBeanContext
 import io.micronaut.context.RuntimeBeanDefinition
 import io.micronaut.context.reload.ClassChange
 import io.micronaut.context.reload.ClassChangeEvent
 import io.micronaut.context.reload.ReloadStrategy
 import io.micronaut.core.type.Argument
 import io.micronaut.inject.qualifiers.PrimaryQualifier
+import io.micronaut.inject.qualifiers.Qualifiers
 import io.micronaut.json.JsonMapper
 import io.micronaut.serde.Decoder
 import io.micronaut.serde.Deserializer
@@ -16,8 +19,14 @@ import io.micronaut.serde.Serde
 import io.micronaut.serde.SerdeRegistry
 import io.micronaut.serde.Serializer
 import io.micronaut.serde.support.watch.CloneHolder
+import io.micronaut.serde.support.watch.ConsumerHolder
+import io.micronaut.serde.support.watch.EachMapper
+import io.micronaut.serde.support.watch.EachMapperHolder
 import io.micronaut.serde.support.watch.LazyCloneHolder
 import io.micronaut.serde.support.watch.MapperHolder
+import io.micronaut.serde.support.watch.PrototypeOwner
+import io.micronaut.serde.support.watch.RuntimeRegistryHolder
+import io.micronaut.serde.support.watch.SupplierHolder
 import io.micronaut.serde.support.watch.WatchedValue
 import spock.lang.Specification
 
@@ -154,6 +163,125 @@ class SerdeRegistryWatchSpec extends Specification {
 
         cleanup:
         context.close()
+    }
+
+    void "a holder that holds another holder through a provider is recreated after it, so that it keeps the new one"() {
+        given: "the consumer keeps the supplier it resolved as it was created, and both hold the mapper through a provider"
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true, 'serde.watch.ordered': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        Argument<WatchedValue> type = Argument.of(WatchedValue)
+        ConsumerHolder consumer = context.getBean(ConsumerHolder)
+        SupplierHolder supplier = consumer.supplier
+        json(supplier.clone, type)
+        ProviderHolders search = providerHolders(context)
+        BeanRegistration<?> consumerRegistration = context.findBeanRegistration(consumer).get()
+        BeanRegistration<?> supplierRegistration = context.findBeanRegistration(supplier).get()
+
+        expect: "both are found for the registry, and the supplier comes first even when the consumer is found first"
+        search.holdersOf([context.getActiveBeanRegistrations(SerdeRegistry).first()]).first()*.bean().toSet() == [consumer, supplier].toSet()
+        search.recreationOrder([[consumerRegistration, supplierRegistration]]).collect { System.identityHashCode(it) } ==
+            [supplier, consumer].collect { System.identityHashCode(it) }
+
+        when: 'a serializer that takes precedence over the generated one is registered'
+        registerCustom(context, type)
+        ConsumerHolder recreated = context.getBean(ConsumerHolder)
+
+        then: "the consumer keeps the supplier that is current, whose clone uses the new serializer"
+        !recreated.is(consumer)
+        recreated.supplier.is(context.getBean(SupplierHolder))
+        json(recreated.supplier.clone, type) == '"custom"'
+
+        cleanup:
+        context.close()
+    }
+
+    void "a holder of an EachBean mapper through a qualified provider is recreated with the mapper"() {
+        given:
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true, 'serde.watch.each-holder': true, 'serde.watch.each.a.enabled': true, 'serde.watch.each.b.enabled': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        Argument<WatchedValue> type = Argument.of(WatchedValue)
+        EachMapperHolder holder = context.getBean(EachMapperHolder)
+
+        expect:
+        holder.mapper.is(context.getBean(EachMapper, Qualifiers.byName('a')))
+        json(holder.mapper.clone, type) == '{"name":"a"}'
+
+        when: 'a serializer that takes precedence over the generated one is registered'
+        registerCustom(context, type)
+        EachMapperHolder recreated = context.getBean(EachMapperHolder)
+
+        then: "the holder was recreated, and resolves the member created on the new mapper"
+        !recreated.is(holder)
+        recreated.mapper.is(context.getBean(EachMapper, Qualifiers.byName('a')))
+        json(recreated.mapper.clone, type) == '"custom"'
+
+        cleanup:
+        context.close()
+    }
+
+    void "a singleton that owns a prototype holding a mapper through a provider is recreated"() {
+        given:
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true, 'serde.watch.prototype': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        Argument<WatchedValue> type = Argument.of(WatchedValue)
+        PrototypeOwner owner = context.getBean(PrototypeOwner)
+
+        expect:
+        json(owner.holder.clone, type) == '{"name":"a"}'
+
+        when: 'a serializer that takes precedence over the generated one is registered'
+        registerCustom(context, type)
+        PrototypeOwner recreated = context.getBean(PrototypeOwner)
+
+        then: "the owner was recreated with a new prototype, whose clone uses the new serializer"
+        !recreated.is(owner)
+        json(recreated.holder.clone, type) == '"custom"'
+
+        cleanup:
+        context.close()
+    }
+
+    void "a holder of a registry that the context cannot recreate is left as it is"() {
+        given: "a registry registered at runtime, which the context does not recreate, held through a provider"
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true, 'serde.watch.runtime-registry': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        SerdeRegistry runtime = [:] as SerdeRegistry
+        context.registerSingleton(SerdeRegistry, runtime, Qualifiers.byName('runtime'))
+        RuntimeRegistryHolder holder = context.getBean(RuntimeRegistryHolder)
+        SerdeRegistry registry = context.getBean(DefaultSerdeRegistry)
+
+        expect:
+        holder.registry.is(runtime)
+
+        when: 'a serializer is registered'
+        register(context)
+
+        then: "the default registry is rebuilt, and the holder, which holds only the registry that was kept, is not recreated"
+        !context.getBean(DefaultSerdeRegistry).is(registry)
+        context.getBean(RuntimeRegistryHolder).is(holder)
+
+        cleanup:
+        context.close()
+    }
+
+    private static ProviderHolders providerHolders(ApplicationContext context) {
+        return new ProviderHolders(((ConfigurableBeanContext) context).findDependencyGraph().get(), context.getActiveBeanRegistrations(Object))
+    }
+
+    private static void registerCustom(ApplicationContext context, Argument<WatchedValue> type) {
+        Serializer<WatchedValue> serializer = { encoder, ctx, t, value -> encoder.encodeString("custom") } as Serializer<WatchedValue>
+        context.registerBeanDefinition(RuntimeBeanDefinition.builder(Serializer, (Supplier<Serializer>) { serializer })
+            .typeArguments(type)
+            .qualifier(PrimaryQualifier.INSTANCE)
+            .build())
     }
 
     private static String json(ObjectMapper mapper, Argument<WatchedValue> type) {
