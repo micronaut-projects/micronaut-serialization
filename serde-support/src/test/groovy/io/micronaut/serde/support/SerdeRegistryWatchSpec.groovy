@@ -210,7 +210,7 @@ class SerdeRegistryWatchSpec extends Specification {
 
         expect: "both are found for the registry, and the supplier comes first even when the consumer is found first"
         search.holdersOf([context.getActiveBeanRegistrations(SerdeRegistry).first()]).first()*.bean().toSet() == [consumer, supplier].toSet()
-        search.recreationOrder(context.getActiveBeanRegistrations(SerdeRegistry).toList(), [[consumerRegistration, supplierRegistration]]).collect { System.identityHashCode(it) } ==
+        search.recreationOrder(context.getActiveBeanRegistrations(SerdeRegistry).toList(), [[consumerRegistration, supplierRegistration]]).collect { it*.bean() }.flatten().collect { System.identityHashCode(it) } ==
             [supplier, consumer].collect { System.identityHashCode(it) }
 
         when: 'a serializer that takes precedence over the generated one is registered'
@@ -243,7 +243,7 @@ class SerdeRegistryWatchSpec extends Specification {
 
         expect: "both are found for the registry, and the supplier comes first even when the consumer is found first"
         search.holdersOf(registries).first()*.bean().toSet().containsAll([consumer, supplier])
-        identities(search.recreationOrder(registries, [[consumerRegistration, supplierRegistration]])) == identities([supplier, consumer])
+        groups(search.recreationOrder(registries, [[consumerRegistration, supplierRegistration]])) == [identities([supplier]), identities([consumer])]
 
         when: 'a serializer that takes precedence over the generated one is registered'
         registerCustom(context, type)
@@ -259,7 +259,7 @@ class SerdeRegistryWatchSpec extends Specification {
     }
 
     void "holders that hold each other through providers are recreated before a holder that keeps one of them, even when it is found first"() {
-        given: "A and B hold the mapper and each other through providers, and the consumer keeps the A it resolves from a provider"
+        given: "A and B hold the mapper and each other through providers, A keeps the B it resolves as it is created, and the consumer keeps the A it resolves from a provider"
         ApplicationContext context = ApplicationContext.builder()
             .properties('micronaut.dev.enabled': true, 'serde.watch.cycle': true)
             .beanDependencyTrackingEnabled(true)
@@ -273,17 +273,20 @@ class SerdeRegistryWatchSpec extends Specification {
         List<BeanRegistration<SerdeRegistry>> registries = context.getActiveBeanRegistrations(SerdeRegistry).toList()
         List<BeanRegistration<?>> found = [consumer, a, b].collect { context.findBeanRegistration(it).get() }
 
-        expect: "all are found for the registry, and the consumer comes after the cycle even when it is found first"
+        expect: "all are found for the registry, and the cycle is one group, recreated before the consumer even when it is found first"
         search.holdersOf(registries).first()*.bean().toSet() == [consumer, a, b].toSet()
-        identities(search.recreationOrder(registries, [found])) == identities([a, b, consumer])
+        groups(search.recreationOrder(registries, [found])) == [identities([a, b]), identities([consumer])]
 
         when: 'a serializer that takes precedence over the generated one is registered'
         registerCustom(context, type)
         CycleConsumer recreated = context.getBean(CycleConsumer)
 
-        then: "the consumer keeps the A that is current"
+        then: "the consumer keeps the A that is current, which keeps the B that is current: both were retired before either was created again"
         !recreated.is(consumer)
         recreated.a.is(context.getBean(CycleA))
+        !recreated.a.is(a)
+        recreated.a.other.is(context.getBean(CycleB))
+        !recreated.a.other.is(b)
         json(recreated.a.mapper, type) == '"custom"'
 
         cleanup:
@@ -387,6 +390,10 @@ class SerdeRegistryWatchSpec extends Specification {
 
         cleanup:
         context.close()
+    }
+
+    private static List<List<Integer>> groups(List<List<BeanRegistration<?>>> groups) {
+        return groups.collect { identities(it*.bean()) }
     }
 
     private static List<Integer> identities(List<?> beans) {

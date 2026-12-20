@@ -15,14 +15,17 @@
  */
 package io.micronaut.serde.support;
 
+import io.micronaut.context.ApplicationContextLifeCycle;
 import io.micronaut.context.BeanContext;
 import io.micronaut.context.BeanDependencyGraph;
 import io.micronaut.context.BeanRegistration;
 import io.micronaut.context.ConfigurableBeanContext;
 import io.micronaut.context.DefaultBeanContext;
+import io.micronaut.context.RuntimeBeanDefinition;
 import io.micronaut.context.WatchableBeanContext;
 import io.micronaut.context.annotation.Context;
 import io.micronaut.context.env.DevelopmentActive;
+import io.micronaut.context.processor.ExecutableMethodProcessor;
 import io.micronaut.context.reload.ClassChange;
 import io.micronaut.context.reload.ClassChangeEvent;
 import io.micronaut.context.reload.ReloadStrategy;
@@ -35,6 +38,9 @@ import io.micronaut.core.beans.BeanMethod;
 import io.micronaut.core.beans.BeanProperty;
 import io.micronaut.core.beans.EnumBeanIntrospection;
 import io.micronaut.core.reflect.ClassUtils;
+import io.micronaut.inject.BeanDefinition;
+import io.micronaut.inject.DelegatingBeanDefinition;
+import io.micronaut.inject.qualifiers.AnyQualifier;
 import io.micronaut.serde.Deserializer;
 import io.micronaut.serde.SerdeRegistry;
 import io.micronaut.serde.Serializer;
@@ -295,10 +301,10 @@ final class DevelopmentSerdeReloader {
         List<List<BeanRegistration<?>>> holdersByRegistry = search == null
             ? Collections.nCopies(registries.size(), List.of())
             : search.holdersOf(registries);
-        List<Object> order = search == null ? List.of() : search.recreationOrder(registries, holdersByRegistry);
+        List<List<BeanRegistration<?>>> order = search == null ? List.of() : search.recreationOrder(registries, holdersByRegistry);
         Set<Object> affected = recreateRegistries(context, registries, holdersByRegistry);
         if (affected != null) {
-            recreateHolders(context, order, affected);
+            recreateHolders(context, search, order, affected);
         }
     }
 
@@ -334,28 +340,105 @@ final class DevelopmentSerdeReloader {
     }
 
     /**
-     * Recreates the holders of the replaced registries, in their recreation order.
+     * Recreates the holders of the replaced registries, group by group, in their recreation order, until the context
+     * refuses a recreation, as it would have stopped the running application: the restart that follows builds the
+     * remaining holders again.
      *
      * @param context The context
-     * @param order The holders of every registry, in the order to recreate them
+     * @param search The search that found the holders
+     * @param order The groups of holders of every registry, in the order to recreate them
      * @param affected The holders of the registries that were replaced
      */
-    private void recreateHolders(WatchableBeanContext context, List<Object> order, Set<Object> affected) {
-        for (Object holder : order) {
-            if (!affected.contains(holder)) {
-                continue;
-            }
-            Recreation recreation = recreate(context, holder);
-            if (recreation == Recreation.REFUSED) {
-                // kept and counted, as a registry is: the restart that follows builds the remaining holders again
-                LOG.debug("{} not recreated: recreating it would stop the running application", holder);
+    private void recreateHolders(WatchableBeanContext context, @Nullable ProviderHolders search, List<List<BeanRegistration<?>>> order, Set<Object> affected) {
+        for (List<BeanRegistration<?>> group : order) {
+            if (!recreateGroup(context, search, group, affected)) {
                 return;
             }
+        }
+    }
+
+    /**
+     * Recreates the holders of a group of {@link ProviderHolders#recreationOrder(List, List)} that hold a registry
+     * that was replaced. Holders that wait for each other are all destroyed, with the beans that received them, before
+     * any is created again, so that none resolves, and keeps, another that is retired after it; the holders are then
+     * created again, in the order of the group, and the beans that received them when they are next asked for, as the
+     * dependents of a recreated bean are.
+     *
+     * <p>Where retiring them together would bypass what the context does when it recreates a bean, they are recreated
+     * one by one by the context, and one of them may keep a retired other until the application restarts: when it
+     * would destroy a running application lifecycle bean, which the context refuses to stop and restarts the
+     * application for instead, or an executable method processor, which it gives its methods again, or when a holder
+     * was registered at runtime, or is a bean of a definition of any qualifier created for one, which the context alone
+     * creates again under it.</p>
+     *
+     * @return Whether to go on with the next group: false once the context refused a recreation
+     */
+    private boolean recreateGroup(WatchableBeanContext context, @Nullable ProviderHolders search, List<BeanRegistration<?>> group, Set<Object> affected) {
+        List<BeanRegistration<?>> members = new ArrayList<>(group.size());
+        for (BeanRegistration<?> holder : group) {
+            // one destroyed with a holder recreated before it is created again when it is next asked for
+            if (affected.contains(holder.bean()) && beanContext.findBeanRegistration(holder.bean()).isPresent()) {
+                members.add(holder);
+            }
+        }
+        if (members.size() == 1 || search == null) {
+            return recreateOneByOne(context, members);
+        }
+        List<BeanRegistration<?>> retired = search.retiredWith(members);
+        BeanRegistration<?> kept = recreatedByTheContextOnly(retired, members);
+        if (kept != null) {
+            LOG.debug("Recreating one by one holders that wait for each other, since {} is recreated by the context only: one may keep another retired until the application restarts", kept.getBeanDefinition());
+            return recreateOneByOne(context, members);
+        }
+        for (BeanRegistration<?> registration : retired) {
+            if (beanContext.findBeanRegistration(registration.bean()).isPresent()) {
+                beanContext.destroyBean(registration);
+            }
+        }
+        for (BeanRegistration<?> holder : members) {
+            beanContext.getBean(holder.getBeanDefinition());
+        }
+        LOG.debug("Recreated together {}, which hold a serde registry or a mapper and each other through providers", members);
+        return true;
+    }
+
+    private boolean recreateOneByOne(WatchableBeanContext context, List<BeanRegistration<?>> holders) {
+        for (BeanRegistration<?> holder : holders) {
+            Recreation recreation = recreate(context, holder.bean());
+            if (recreation == Recreation.REFUSED) {
+                // kept and counted, as a registry is: the restart that follows builds the remaining holders again
+                LOG.debug("{} not recreated: recreating it would stop the running application", holder.bean());
+                return false;
+            }
             if (recreation == Recreation.RECREATED) {
-                LOG.debug("Recreated {}, which holds a serde registry or a mapper through a provider", holder);
+                LOG.debug("Recreated {}, which holds a serde registry or a mapper through a provider", holder.bean());
             }
             // otherwise destroyed with a holder recreated before it
         }
+        return true;
+    }
+
+    /**
+     * The first of the registrations to retire that only the context's recreation handles: a running application
+     * lifecycle bean, an executable method processor, a holder registered at runtime, whose definition may only hand
+     * back the instance it was given, or a holder of a definition of any qualifier, held under the qualifier it was
+     * created for.
+     */
+    private static @Nullable BeanRegistration<?> recreatedByTheContextOnly(List<BeanRegistration<?>> retired, List<BeanRegistration<?>> members) {
+        for (BeanRegistration<?> registration : retired) {
+            Object bean = registration.bean();
+            if ((bean instanceof ApplicationContextLifeCycle<?> lifeCycle && lifeCycle.isRunning()) || bean instanceof ExecutableMethodProcessor<?>) {
+                return registration;
+            }
+        }
+        for (BeanRegistration<?> holder : members) {
+            BeanDefinition<?> definition = holder.getBeanDefinition();
+            if (definition instanceof RuntimeBeanDefinition<?>
+                || (definition instanceof DelegatingBeanDefinition<?> delegating && AnyQualifier.INSTANCE.equals(delegating.getTarget().getDeclaredQualifier()))) {
+                return holder;
+            }
+        }
+        return null;
     }
 
     /**
