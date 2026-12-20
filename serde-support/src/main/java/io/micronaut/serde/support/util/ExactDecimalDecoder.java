@@ -35,7 +35,8 @@ public interface ExactDecimalDecoder {
 
     /**
      * Decodes the next value as {@link Decoder#decodeArbitrary()} does, except that a floating-point number token is a
-     * {@link BigDecimal} with the digits it was written with.
+     * {@link BigDecimal} with the digits it was written with, and that a single element array is its element, as a
+     * scalar read unwraps one, if the coercion policy allows it.
      *
      * @return The value
      * @throws IOException If an unrecoverable error occurs

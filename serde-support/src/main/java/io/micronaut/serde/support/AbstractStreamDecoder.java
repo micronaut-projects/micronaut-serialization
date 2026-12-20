@@ -918,7 +918,8 @@ public abstract class AbstractStreamDecoder extends LimitingStream implements De
     /**
      * Decodes the next value as {@link #decodeArbitrary()} does, except that a number keeps the type of its token: an
      * integer token is an integer, whatever the number the decoder materialises for it, and a floating-point token is
-     * the decoder's own number, which keeps its digits where the format does.
+     * the decimal the decoder reads it as, which keeps its digits where the format does. A single element array is
+     * unwrapped to its element, as a scalar read unwraps it, if the coercion policy allows it.
      *
      * @return The value
      * @throws IOException If an unrecoverable error occurs
@@ -926,12 +927,21 @@ public abstract class AbstractStreamDecoder extends LimitingStream implements De
     @Override
     public @Nullable Object decodeArbitraryExactDecimal() throws IOException {
         TokenType currentToken = requireCurrentToken();
+        if (currentToken == TokenType.START_ARRAY && coercionPolicy.isAllowed(Coercion.UNWRAP_SINGLE_VALUE_ARRAY)
+            && beginUnwrapArray(currentToken)) {
+            Object unwrapped = decodeArbitraryExactDecimal();
+            if (endUnwrapArray()) {
+                return unwrapped;
+            }
+            throw createDeserializationException("Expected one value, but got array of multiple values", null);
+        }
         if (currentToken != TokenType.NUMBER) {
             return decodeArbitrary();
         }
         preDecodeValue(currentToken);
-        Number number = getBestNumber();
-        if (!isCurrentNumberFloat() && number instanceof BigDecimal decimal) {
+        boolean floating = isCurrentNumberFloat();
+        Number number = floating ? getBigDecimal() : getBestNumber();
+        if (!floating && number instanceof BigDecimal decimal) {
             number = decimal.toBigInteger();
         }
         nextToken();

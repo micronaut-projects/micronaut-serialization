@@ -410,8 +410,43 @@ class CoercionPolicySpec extends Specification {
         mapper.readValue('{"amount":1e-324,"type":"sub"}', Base).amount == new BigDecimal('1e-324')
         mapper.readValue('{"amount":1e309,"type":"sub"}', Base).amount == new BigDecimal('1e309')
 
+        and: 'a decimal keeps its scale in either order'
+        mapper.readValue('{"amount":1.2300,"type":"sub"}', Base).amount.scale() == 4
+        mapper.readValue('{"type":"sub","amount":1.2300}', Base).amount.scale() == 4
+        mapper.readValue('{"amount":1.2300,"type":"sub"}', Base).amount == new BigDecimal('1.2300')
+
         cleanup:
         ctx.close()
+    }
+
+    def 'a single element array is a millisecond duration if single value arrays are unwrapped (#unwrap), in #mode mode, whether streamed or buffered'() {
+        given:
+        def ctx = ApplicationContext.run(['micronaut.serde.deserialization.coercion-mode': mode, 'micronaut.serde.deserialization.unwrap-single-value-arrays': unwrap])
+        def mapper = ctx.getBean(ObjectMapper)
+
+        when:
+        def streamed = readOrNull { mapper.readValue('{"duration":[123]}', MillisDurationHolder).duration }
+        def decimal = readOrNull { mapper.readValue('{"duration":[1.5]}', MillisDurationHolder).duration }
+        def buffered = readOrNull { mapper.readValue('{"millis":[123],"type":"sub"}', Base).millis }
+
+        then:
+        streamed == (unwrap ? Duration.ofMillis(123) : null)
+        decimal == (unwrap ? Duration.ofMillis(1500) : null)
+        buffered == (unwrap ? Duration.ofMillis(123) : null)
+
+        cleanup:
+        ctx.close()
+
+        where:
+        [mode, unwrap] << [['STRICT', 'LENIENT'], [true, false]].combinations()
+    }
+
+    private static Duration readOrNull(Closure<Duration> reader) {
+        try {
+            return reader.call()
+        } catch (SerdeException _) {
+            return null
+        }
     }
 
     @Serdeable
@@ -448,6 +483,8 @@ class CoercionPolicySpec extends Specification {
         @JsonFormat(shape = JsonFormat.Shape.NUMBER)
         Duration duration
         BigDecimal amount
+        @JsonFormat(shape = JsonFormat.Shape.NUMBER_INT)
+        Duration millis
         Object any
         double ratio
         JsonNode tree

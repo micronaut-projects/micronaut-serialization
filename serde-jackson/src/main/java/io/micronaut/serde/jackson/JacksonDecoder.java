@@ -1601,7 +1601,18 @@ public final class JacksonDecoder extends LimitingStream implements KeysAwareDec
 
     @Override
     public @Nullable Object decodeArbitraryExactDecimal() throws IOException {
-        if (peekToken() == JsonToken.VALUE_NUMBER_FLOAT) {
+        JsonToken token = peekToken();
+        if (token == JsonToken.START_ARRAY && !currentlyUnwrappingArray
+            && coercionPolicy.isAllowed(CoercionPolicy.Coercion.UNWRAP_SINGLE_VALUE_ARRAY)) {
+            // a single element array is unwrapped to its element, as a scalar read unwraps it
+            beginUnwrapArray(nextToken());
+            Object unwrapped = decodeArbitraryExactDecimal();
+            if (endUnwrapArray()) {
+                return unwrapped;
+            }
+            throw createDeserializationException("Expected one value, but got array of multiple values", null);
+        }
+        if (token == JsonToken.VALUE_NUMBER_FLOAT) {
             nextToken();
             return parser.isNaN() ? parser.getNumberValue() : parser.getDecimalValue();
         }

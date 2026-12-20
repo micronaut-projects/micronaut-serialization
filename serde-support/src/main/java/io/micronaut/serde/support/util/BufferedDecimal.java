@@ -21,7 +21,7 @@ import java.io.Serial;
 import java.math.BigDecimal;
 
 /**
- * A floating-point number buffered from a token with more digits than a {@code double} holds. It is a
+ * A floating-point number buffered from a token, with the digits and scale it was written with. It is a
  * {@link BigDecimal} with the digits of the token, for a reader that asks for a {@link BigDecimal} or for an
  * {@linkplain ExactDecimalDecoder exact decimal}, and otherwise the {@code double} the token parses to, as the number
  * buffered for it was before: its primitive values are those of the {@code double}, and
@@ -32,10 +32,6 @@ public final class BufferedDecimal extends BigDecimal {
 
     @Serial
     private static final long serialVersionUID = 1L;
-    /**
-     * A {@code double} holds any decimal of at most this many significant digits exactly enough to give it back.
-     */
-    private static final int DOUBLE_DIGITS = 15;
 
     private final double doubleValue;
 
@@ -49,41 +45,16 @@ public final class BufferedDecimal extends BigDecimal {
      *
      * @param text        The text of the token
      * @param doubleValue The {@code double} the token parses to
-     * @return The {@link Double}, if it gives back the digits of the token, otherwise a {@link BufferedDecimal}
+     * @return A {@link BufferedDecimal}, or the {@link Double} for a token that is not a decimal, such as NaN
      */
     public static Number of(String text, double doubleValue) {
-        int digits = significantDigits(text);
-        boolean inRange = Double.isFinite(doubleValue) && (doubleValue != 0 || digits == 0);
-        // a subnormal double holds fewer digits, so only a normal one, or zero, is taken without a comparison
-        boolean normal = doubleValue == 0 || Math.abs(doubleValue) >= Double.MIN_NORMAL;
-        if (inRange && normal && digits <= DOUBLE_DIGITS) {
-            return doubleValue;
-        }
-        BufferedDecimal exact;
+        // kept whatever the double, which a decimal even of few digits can differ from in its scale, such as 1.2300,
+        // or in its value, past the range of a double or held only as a subnormal
         try {
-            exact = new BufferedDecimal(text, doubleValue);
+            return new BufferedDecimal(text, doubleValue);
         } catch (NumberFormatException _) {
-            // not a decimal, such as NaN
             return doubleValue;
         }
-        // a decimal past the range of a double, which overflows to infinity or underflows to zero, keeps its digits too
-        return inRange && exact.compareTo(BigDecimal.valueOf(doubleValue)) == 0 ? doubleValue : exact;
-    }
-
-    private static int significantDigits(String text) {
-        int digits = 0;
-        boolean leading = true;
-        for (int i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
-            if (c == 'e' || c == 'E') {
-                break;
-            }
-            if (c >= '0' && c <= '9' && (c != '0' || !leading)) {
-                leading = false;
-                digits++;
-            }
-        }
-        return digits;
     }
 
     /**

@@ -33,6 +33,7 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
@@ -514,6 +515,10 @@ public abstract sealed class JsonNodeDecoder extends LimitingStream implements D
     @Override
     public @Nullable Object decodeArbitraryExactDecimal() throws IOException {
         JsonNode node = decodeNodeExact();
+        if (node.isArray() && node.size() == 1 && coercionPolicy.isAllowed(Coercion.UNWRAP_SINGLE_VALUE_ARRAY)) {
+            // a single element array is unwrapped to its element, as a scalar read unwraps it
+            node = node.values().iterator().next();
+        }
         if (node.isNumber() && node.getNumberValue() instanceof BufferedDecimal buffered) {
             return buffered.toExact();
         }
@@ -546,24 +551,44 @@ public abstract sealed class JsonNodeDecoder extends LimitingStream implements D
                 ? JsonNode.createNumberNode(buffered.doubleValue())
                 : node;
         }
-        boolean changed = false;
+        // a container is copied only once a child changes, with the children before it as they are
         if (node.isArray()) {
-            List<JsonNode> values = new ArrayList<>(node.size());
+            List<JsonNode> values = null;
+            int index = 0;
             for (JsonNode value : node.values()) {
                 JsonNode plain = withoutBufferedDecimals(value);
-                changed |= plain != value;
-                values.add(plain);
+                if (values == null && plain != value) {
+                    values = new ArrayList<>(node.size());
+                    Iterator<JsonNode> before = node.values().iterator();
+                    for (int i = 0; i < index; i++) {
+                        values.add(before.next());
+                    }
+                }
+                if (values != null) {
+                    values.add(plain);
+                }
+                index++;
             }
-            return changed ? JsonNode.createArrayNode(values) : node;
+            return values == null ? node : JsonNode.createArrayNode(values);
         }
         if (node.isObject()) {
-            Map<String, JsonNode> entries = CollectionUtils.newLinkedHashMap(node.size());
+            Map<String, JsonNode> entries = null;
             for (Map.Entry<String, JsonNode> entry : node.entries()) {
                 JsonNode plain = withoutBufferedDecimals(entry.getValue());
-                changed |= plain != entry.getValue();
-                entries.put(entry.getKey(), plain);
+                if (entries == null && plain != entry.getValue()) {
+                    entries = CollectionUtils.newLinkedHashMap(node.size());
+                    for (Map.Entry<String, JsonNode> earlier : node.entries()) {
+                        if (earlier.getKey().equals(entry.getKey())) {
+                            break;
+                        }
+                        entries.put(earlier.getKey(), earlier.getValue());
+                    }
+                }
+                if (entries != null) {
+                    entries.put(entry.getKey(), plain);
+                }
             }
-            return changed ? JsonNode.createObjectNode(entries) : node;
+            return entries == null ? node : JsonNode.createObjectNode(entries);
         }
         return node;
     }
