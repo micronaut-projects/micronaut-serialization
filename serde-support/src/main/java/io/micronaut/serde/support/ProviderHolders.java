@@ -106,7 +106,7 @@ final class ProviderHolders {
      * or a singleton the recreations destroy, which is created again when the holder asks for it.
      *
      * <p>Holders that wait for each other, through providers, form one group, recreated together (see
-     * {@link #retiredWith(List)}), before the holders that wait for any of them: none of them can be rebuilt first
+     * {@link #retiredWith(List, Collection)}), before the holders that wait for any of them: none of them can be rebuilt first
      * without the risk of resolving another not rebuilt yet. A holder that waits for no other forms a group alone.</p>
      *
      * @param recreated The registrations of the beans recreated before the holders
@@ -156,38 +156,68 @@ final class ProviderHolders {
      * provider, each before what it received. Recreating them one by one would let the first resolve, through a provider,
      * and keep, another that is retired just after.
      *
+     * <p>The singletons are those active when the group is retired, rather than those this search was given: one the
+     * recreations before destroyed may have been created again since, on top of a holder of the group.</p>
+     *
      * @param members The holders of a group of {@link #recreationOrder(List, List)}
+     * @param active The singletons active now
      * @return The registrations to destroy, in the order to destroy them
      */
-    List<BeanRegistration<?>> retiredWith(List<BeanRegistration<?>> members) {
+    List<BeanRegistration<?>> retiredWith(List<BeanRegistration<?>> members, Collection<? extends BeanRegistration<?>> active) {
         Edges edges = new Edges();
         members.forEach(edges::destroy);
         List<BeanRegistration<?>> remaining = new ArrayList<>();
-        for (BeanRegistration<?> registration : singletons) {
+        for (BeanRegistration<?> registration : active) {
             if (!contains(members, registration) && intersects(graph.dependenciesOf(registration), edges.destroying)) {
                 remaining.add(registration);
             }
         }
         remaining.addAll(members);
-        List<BeanRegistration<?>> retired = new ArrayList<>(remaining.size() + members.size());
+        List<Set<BeanDependency>> received = new ArrayList<>(remaining.size());
+        for (BeanRegistration<?> registration : remaining) {
+            received.add(receivedBy(registration));
+        }
+        List<BeanRegistration<?>> retired = new ArrayList<>(remaining.size());
         while (!remaining.isEmpty()) {
-            BeanRegistration<?> next = remaining.get(0);
-            for (BeanRegistration<?> candidate : remaining) {
-                if (!receivedByAnother(candidate, remaining)) {
-                    next = candidate;
+            int next = 0;
+            for (int i = 0; i < remaining.size(); i++) {
+                if (!receivedByAnother(i, remaining, received)) {
+                    next = i;
                     break;
                 }
             }
-            remaining.remove(next);
-            retired.add(next);
+            retired.add(remaining.remove(next));
+            received.remove(next);
         }
         return retired;
     }
 
-    private boolean receivedByAnother(BeanRegistration<?> candidate, List<BeanRegistration<?>> remaining) {
-        Collection<BeanDependency> into = graph.dependentsOf(candidate);
-        for (BeanRegistration<?> other : remaining) {
-            if (other != candidate && intersects(graph.dependenciesOf(other), into)) {
+    /**
+     * The edges through which a singleton received its dependencies, and through which the instances of another
+     * scope it owns, such as a prototype, itself or from a provider, received theirs: those are destroyed with it, and
+     * may use what they received as they are.
+     */
+    private Set<BeanDependency> receivedBy(BeanRegistration<?> registration) {
+        Set<BeanDependency> received = new HashSet<>(graph.dependenciesOf(registration));
+        Deque<BeanDependency> pending = new ArrayDeque<>(received);
+        while (!pending.isEmpty()) {
+            BeanDependency dependency = pending.remove();
+            BeanDefinition<?> owned = dependency.dependency();
+            if (!owned.isSingleton()) {
+                for (BeanDependency ownedDependency : graph.dependenciesOf(owned)) {
+                    if (received.add(ownedDependency)) {
+                        pending.add(ownedDependency);
+                    }
+                }
+            }
+        }
+        return received;
+    }
+
+    private boolean receivedByAnother(int candidate, List<BeanRegistration<?>> remaining, List<Set<BeanDependency>> received) {
+        Collection<BeanDependency> into = graph.dependentsOf(remaining.get(candidate));
+        for (int i = 0; i < remaining.size(); i++) {
+            if (i != candidate && intersects(received.get(i), into)) {
                 return true;
             }
         }
