@@ -234,7 +234,9 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
         try {
             BeanRegistration<SerdeDeserializationPreInstantiateCallback> registration =
                 beanContext.getBeanRegistration(SerdeDeserializationPreInstantiateCallback.class, null);
-            return registration.getBean() == null ? null : registration;
+            // a nullable definition leaves a registration without a bean, which getBean does not declare, and an optional
+            // lookup leaves no callback for it
+            return registration.getBean() == null ? null : registration; // NOSONAR java:S2583
         } catch (NoSuchBeanException | DisabledBeanException _) {
             return null;
         }
