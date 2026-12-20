@@ -159,10 +159,8 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
             serdeConfiguration,
             serializationConfiguration,
             beanContext);
-        this.preInstantiateCallbackDefinition = beanContext.findBeanDefinition(SerdeDeserializationPreInstantiateCallback.class).orElse(null);
-        SerdeDeserializationPreInstantiateCallback preInstantiateCallback = preInstantiateCallbackDefinition == null
-            ? null
-            : beanContext.getBean(preInstantiateCallbackDefinition);
+        SerdeDeserializationPreInstantiateCallback preInstantiateCallback = beanContext.findBean(SerdeDeserializationPreInstantiateCallback.class).orElse(null);
+        this.preInstantiateCallbackDefinition = preInstantiateCallback == null ? null : preInstantiateCallbackDefinition(beanContext);
         this.preInstantiateCallbackPresent = preInstantiateCallback != null;
         this.objectDeserializer = new ObjectDeserializer(introspections,
             deserializationConfiguration,
@@ -215,9 +213,25 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
     }
 
     private boolean holdsCurrentPreInstantiateCallback() {
-        BeanDefinition<SerdeDeserializationPreInstantiateCallback> current = beanContext
-            .findBeanDefinition(SerdeDeserializationPreInstantiateCallback.class).orElse(null);
+        BeanDefinition<SerdeDeserializationPreInstantiateCallback> current = beanContext.findBean(SerdeDeserializationPreInstantiateCallback.class).isPresent()
+            ? preInstantiateCallbackDefinition(beanContext)
+            : null;
         return Objects.equals(preInstantiateCallbackDefinition, current);
+    }
+
+    /**
+     * The definition of the callback that the context resolved, looked up only once it resolved one, so that the lookup
+     * of the callback itself stays optional: a factory that disables its bean leaves no callback, and no definition.
+     *
+     * @param beanContext The bean context
+     * @return The definition, or {@code null} if the context cannot name a single one
+     */
+    private static @Nullable BeanDefinition<SerdeDeserializationPreInstantiateCallback> preInstantiateCallbackDefinition(BeanContext beanContext) {
+        try {
+            return beanContext.findBeanDefinition(SerdeDeserializationPreInstantiateCallback.class).orElse(null);
+        } catch (RuntimeException _) {
+            return null;
+        }
     }
 
     private static <S> boolean holdsExactly(List<BeanDefinition<S>> held, List<BeanDefinition<S>> current) {
