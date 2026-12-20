@@ -21,18 +21,18 @@ import io.micronaut.serde.ObjectMapper;
 import jakarta.inject.Singleton;
 
 /**
- * Holds the mapper, and the other bean of a cycle, through providers.
+ * Holds the mapper through a provider, and keeps the other bean of a cycle it resolves from a provider as it is created.
  */
 @Singleton
 @Requires(property = "serde.watch.cycle", value = "true")
 public class CycleA {
 
     private final BeanProvider<ObjectMapper> mapperProvider;
-    private final BeanProvider<CycleB> otherProvider;
+    private final CycleB other;
 
     public CycleA(BeanProvider<ObjectMapper> mapperProvider, BeanProvider<CycleB> otherProvider) {
         this.mapperProvider = mapperProvider;
-        this.otherProvider = otherProvider;
+        this.other = otherProvider.get();
     }
 
     public ObjectMapper getMapper() {
@@ -40,6 +40,6 @@ public class CycleA {
     }
 
     public CycleB getOther() {
-        return otherProvider.get();
+        return other;
     }
 }

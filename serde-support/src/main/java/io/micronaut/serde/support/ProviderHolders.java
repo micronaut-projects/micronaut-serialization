@@ -23,7 +23,9 @@ import io.micronaut.inject.BeanDefinition;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
@@ -101,14 +103,18 @@ final class ProviderHolders {
      * Orders holders so that each is recreated after the holders whose recreation destroys something it resolves through
      * a provider: a holder recreated first could otherwise resolve, and keep, a bean a later recreation retires. What a
      * holder resolves includes what the beans it builds again as it is created resolve: an instance of another scope,
-     * or a singleton the recreations destroy, which is created again when the holder asks for it. Holders that wait for
-     * each other are recreated together, in the order they are given in, before the holders that wait for any of them.
+     * or a singleton the recreations destroy, which is created again when the holder asks for it.
+     *
+     * <p>Holders that wait for each other, through providers, form one group, recreated together (see
+     * {@link #retiredWith(List)}), before the holders that wait for any of them: none of them can be rebuilt first
+     * without the risk of resolving another not rebuilt yet. A holder that waits for no other forms a group alone.</p>
      *
      * @param recreated The registrations of the beans recreated before the holders
      * @param found The holders of each recreated bean, as {@link #holdersOf(List)} found them
-     * @return The beans of the holders, each once, in the order to recreate them
+     * @return The groups of holders, each holder in one, in the order to recreate them, the members of a group in the
+     * order they are given in
      */
-    List<Object> recreationOrder(List<? extends BeanRegistration<?>> recreated, List<List<BeanRegistration<?>>> found) {
+    List<List<BeanRegistration<?>>> recreationOrder(List<? extends BeanRegistration<?>> recreated, List<List<BeanRegistration<?>>> found) {
         List<BeanRegistration<?>> holders = new ArrayList<>();
         for (List<BeanRegistration<?>> each : found) {
             for (BeanRegistration<?> holder : each) {
@@ -135,63 +141,57 @@ final class ProviderHolders {
                 waits[i][j] = i != j && intersects(resolvedEdges.get(i), heldEdges.get(j));
             }
         }
-        List<Integer> remaining = new ArrayList<>(count);
-        for (int i = 0; i < count; i++) {
-            remaining.add(i);
-        }
-        List<Object> ordered = new ArrayList<>(count);
-        while (!remaining.isEmpty()) {
-            List<Integer> next = firstReady(waits, remaining);
-            remaining.removeAll(next);
-            next.forEach(i -> ordered.add(holders.get(i).bean()));
+        List<List<BeanRegistration<?>>> ordered = new ArrayList<>();
+        for (List<Integer> group : new Groups(waits).ordered) {
+            List<BeanRegistration<?>> members = new ArrayList<>(group.size());
+            group.forEach(i -> members.add(holders.get(i)));
+            ordered.add(members);
         }
         return ordered;
     }
 
     /**
-     * The first of the remaining holders that waits, directly or not, only for holders that wait for it in turn, with
-     * those, in the order they remain in: none of them waits for a holder outside them. A holder that waits for none is
-     * returned alone.
+     * The singletons to destroy so that holders that wait for each other are all retired before any of them is created
+     * again: the holders, and the singletons that received one of them, directly or not, other than through a
+     * provider, each before what it received. Recreating them one by one would let the first resolve, through a provider,
+     * and keep, another that is retired just after.
+     *
+     * @param members The holders of a group of {@link #recreationOrder(List, List)}
+     * @return The registrations to destroy, in the order to destroy them
      */
-    private static List<Integer> firstReady(boolean[][] waits, List<Integer> remaining) {
-        for (int candidate : remaining) {
-            Set<Integer> awaited = awaited(waits, remaining, candidate);
-            if (waitedForInTurn(waits, remaining, candidate, awaited)) {
-                List<Integer> group = new ArrayList<>();
-                for (int each : remaining) {
-                    if (each == candidate || awaited.contains(each)) {
-                        group.add(each);
-                    }
-                }
-                return group;
+    List<BeanRegistration<?>> retiredWith(List<BeanRegistration<?>> members) {
+        Edges edges = new Edges();
+        members.forEach(edges::destroy);
+        List<BeanRegistration<?>> remaining = new ArrayList<>();
+        for (BeanRegistration<?> registration : singletons) {
+            if (!contains(members, registration) && intersects(graph.dependenciesOf(registration), edges.destroying)) {
+                remaining.add(registration);
             }
         }
-        // not reached: the holders that wait only for each other, of which there are always some, form such a group
-        return List.of(remaining.get(0));
-    }
-
-    private static boolean waitedForInTurn(boolean[][] waits, List<Integer> remaining, int candidate, Set<Integer> awaited) {
-        for (int other : awaited) {
-            if (other != candidate && !awaited(waits, remaining, other).contains(candidate)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private static Set<Integer> awaited(boolean[][] waits, List<Integer> remaining, int holder) {
-        Set<Integer> awaited = new HashSet<>();
-        Deque<Integer> pending = new ArrayDeque<>();
-        pending.add(holder);
-        while (!pending.isEmpty()) {
-            int current = pending.remove();
-            for (int other : remaining) {
-                if (waits[current][other] && awaited.add(other)) {
-                    pending.add(other);
+        remaining.addAll(members);
+        List<BeanRegistration<?>> retired = new ArrayList<>(remaining.size() + members.size());
+        while (!remaining.isEmpty()) {
+            BeanRegistration<?> next = remaining.get(0);
+            for (BeanRegistration<?> candidate : remaining) {
+                if (!receivedByAnother(candidate, remaining)) {
+                    next = candidate;
+                    break;
                 }
             }
+            remaining.remove(next);
+            retired.add(next);
         }
-        return awaited;
+        return retired;
+    }
+
+    private boolean receivedByAnother(BeanRegistration<?> candidate, List<BeanRegistration<?>> remaining) {
+        Collection<BeanDependency> into = graph.dependentsOf(candidate);
+        for (BeanRegistration<?> other : remaining) {
+            if (other != candidate && intersects(graph.dependenciesOf(other), into)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -215,7 +215,7 @@ final class ProviderHolders {
         return resolved;
     }
 
-    private static boolean intersects(Collection<BeanDependency> received, Set<BeanDependency> edges) {
+    private static boolean intersects(Collection<BeanDependency> received, Collection<BeanDependency> edges) {
         for (BeanDependency dependency : received) {
             if (edges.contains(dependency)) {
                 return true;
@@ -279,6 +279,65 @@ final class ProviderHolders {
             // provider whose instance they may keep
             for (BeanDependency owner : graph.dependentsOf(dependency.dependent())) {
                 hold(owner);
+            }
+        }
+    }
+
+    /**
+     * The strongly connected components of the holders, by what each waits for, computed once: a component is
+     * completed only once every component its members wait for is, so the components come in the order to recreate
+     * them, each one's members in the order they are given in.
+     */
+    private static final class Groups {
+
+        private final boolean[][] waits;
+        private final int[] index;
+        private final int[] low;
+        private final boolean[] onStack;
+        private final Deque<Integer> stack = new ArrayDeque<>();
+        private final List<List<Integer>> ordered = new ArrayList<>();
+        private int next;
+
+        Groups(boolean[][] waits) {
+            this.waits = waits;
+            this.index = new int[waits.length];
+            this.low = new int[waits.length];
+            this.onStack = new boolean[waits.length];
+            Arrays.fill(index, -1);
+            for (int i = 0; i < waits.length; i++) {
+                if (index[i] < 0) {
+                    connect(i);
+                }
+            }
+        }
+
+        private void connect(int holder) {
+            index[holder] = next;
+            low[holder] = next;
+            next++;
+            stack.push(holder);
+            onStack[holder] = true;
+            for (int other = 0; other < waits.length; other++) {
+                if (!waits[holder][other]) {
+                    continue;
+                }
+                if (index[other] < 0) {
+                    connect(other);
+                    low[holder] = Math.min(low[holder], low[other]);
+                } else if (onStack[other]) {
+                    low[holder] = Math.min(low[holder], index[other]);
+                }
+            }
+            if (low[holder] == index[holder]) {
+                List<Integer> group = new ArrayList<>();
+                int member;
+                do {
+                    member = stack.pop();
+                    onStack[member] = false;
+                    group.add(member);
+                } while (member != holder);
+                Collections.sort(group);
+                ordered.add(group);
             }
         }
     }
