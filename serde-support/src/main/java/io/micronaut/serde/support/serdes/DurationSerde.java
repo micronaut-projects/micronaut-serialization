@@ -118,14 +118,20 @@ final class DurationSerde implements FormattedSerde<Duration>, SerdeRegistrar<Du
         if (timestampNanoseconds == null) {
             return Duration.ofNanos(decoder.decodeLong());
         }
-        // The token is read as it is, so that its type, rather than its text, decides the unit: an integer is in
-        // milliseconds and a decimal, a BSON Decimal128 among them, in seconds. A decimal token arrives with its own
-        // digits from a decoder that can give them, buffered or not, and otherwise as the decoder's own number, a
-        // double for most. A number in a string, which Jackson rejects, is read only if the policy lets a string be
-        // read as a number.
+        // A decoder that gives exact decimals gives the type of the token too, so the token is read as it is and its
+        // type, rather than its text, decides the unit: an integer is in milliseconds and a decimal, a BSON Decimal128
+        // among them, in seconds, with its own digits, buffered or not. Any other decoder, such as one of a format
+        // without number tokens of its own, gives the text of a number as a string unless its coercion policy forbids
+        // it, and when the policy also lets a string be read as a number, the text is all that is needed; otherwise
+        // its value is read as it is. A number in a string, which Jackson rejects, is read only if the policy lets a
+        // string be read as a number.
         CoercionPolicy policy = decoder.getCoercionPolicy();
         boolean stringAsNumber = policy.isAllowed(CoercionPolicy.Coercion.STRING_AS_NUMBER);
-        Object value = ExactDecimalDecoder.decodeArbitraryExactDecimal(decoder);
+        ExactDecimalDecoder exact = ExactDecimalDecoder.find(decoder);
+        if (exact == null && stringAsNumber && policy.isAllowed(CoercionPolicy.Coercion.SCALAR_AS_STRING)) {
+            return fromText(decoder, decoder.decodeString(), true);
+        }
+        Object value = exact != null ? exact.decodeArbitraryExactDecimal() : decoder.decodeArbitrary();
         return switch (value) {
             case Integer number -> fromInteger(number);
             case Long number -> fromInteger(number);

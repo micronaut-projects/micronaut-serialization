@@ -51,10 +51,22 @@ public interface ExactDecimalDecoder {
      * @throws IOException If an unrecoverable error occurs
      */
     static @Nullable Object decodeArbitraryExactDecimal(Decoder decoder) throws IOException {
+        ExactDecimalDecoder exact = find(decoder);
+        return exact != null ? exact.decodeArbitraryExactDecimal() : decoder.decodeArbitrary();
+    }
+
+    /**
+     * Finds the decoder that gives exact decimals, the decoder itself or one it wraps.
+     *
+     * @param decoder The decoder
+     * @return The decoder that gives exact decimals, or {@code null} if neither it nor a decoder it wraps does
+     * @throws IOException If a wrapped decoder cannot be obtained
+     */
+    static @Nullable ExactDecimalDecoder find(Decoder decoder) throws IOException {
         Decoder current = decoder;
         while (!(current instanceof ExactDecimalDecoder) && current instanceof WrappedDecoder wrapped) {
             current = wrapped.wrappedDecoder();
         }
-        return current instanceof ExactDecimalDecoder exact ? exact.decodeArbitraryExactDecimal() : decoder.decodeArbitrary();
+        return current instanceof ExactDecimalDecoder exact ? exact : null;
     }
 }
