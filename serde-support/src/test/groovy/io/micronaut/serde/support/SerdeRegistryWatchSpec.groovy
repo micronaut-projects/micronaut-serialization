@@ -20,6 +20,7 @@ import io.micronaut.serde.SerdeRegistry
 import io.micronaut.serde.Serializer
 import io.micronaut.serde.support.deserializers.SerdeDeserializationPreInstantiateCallback
 import io.micronaut.serde.support.watch.MapperHolder
+import io.micronaut.serde.support.watch.PrototypeCallbackFactory
 import io.micronaut.serde.support.watch.WatchedGenre
 import io.micronaut.serde.support.watch.WatchedImportedGenre
 import io.micronaut.serde.support.watch.WatchedValue
@@ -304,6 +305,25 @@ class SerdeRegistryWatchSpec extends Specification {
 
         where:
         devMode << [false, true]
+    }
+
+    void "a registry holding a prototype callback is checked without creating another"() {
+        given:
+        PrototypeCallbackFactory.CREATED.set(0)
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true, 'serde.watch.prototype-callback': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+
+        when: 'the registry is created, and checked as it is'
+        DefaultSerdeRegistry registry = context.getBean(DefaultSerdeRegistry)
+
+        then: 'one callback was created, the one the registry holds, and checking it again creates none'
+        registry.isBuiltFromCurrentDefinitions()
+        PrototypeCallbackFactory.CREATED.get() == 1
+
+        cleanup:
+        context.close()
     }
 
     void "a callback factory that disables its callback leaves the mapper without one, in development mode or not (#devMode)"() {

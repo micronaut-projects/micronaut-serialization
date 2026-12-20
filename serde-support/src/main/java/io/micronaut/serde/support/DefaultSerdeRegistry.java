@@ -218,9 +218,23 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
     }
 
     private boolean holdsCurrentPreInstantiateCallback() {
-        BeanRegistration<SerdeDeserializationPreInstantiateCallback> registration = preInstantiateCallbackRegistration(beanContext);
-        BeanDefinition<SerdeDeserializationPreInstantiateCallback> current = registration == null ? null : registration.getBeanDefinition();
-        return Objects.equals(preInstantiateCallbackDefinition, current);
+        if (preInstantiateCallbackDefinition != null) {
+            // the definition the context selects now, compared without creating a callback, which a prototype would
+            // create again only to be discarded
+            return preInstantiateCallbackDefinition.equals(selectedPreInstantiateCallbackDefinition(beanContext));
+        }
+        // no callback held: one that the context now selects is current only if it creates none, as a factory that
+        // disables its callback does
+        return preInstantiateCallbackRegistration(beanContext) == null;
+    }
+
+    private static @Nullable BeanDefinition<SerdeDeserializationPreInstantiateCallback> selectedPreInstantiateCallbackDefinition(BeanContext beanContext) {
+        try {
+            return beanContext.findBeanDefinition(SerdeDeserializationPreInstantiateCallback.class).orElse(null);
+        } catch (NonUniqueBeanException _) {
+            // no single one, which the registry, built from one, does not hold
+            return null;
+        }
     }
 
     /**
