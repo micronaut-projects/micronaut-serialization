@@ -4,6 +4,8 @@ import io.micronaut.context.ApplicationContext
 import io.micronaut.context.BeanRegistration
 import io.micronaut.context.ConfigurableBeanContext
 import io.micronaut.context.RuntimeBeanDefinition
+import io.micronaut.context.exceptions.BeanInstantiationException
+import io.micronaut.context.exceptions.NonUniqueBeanException
 import io.micronaut.context.reload.ClassChange
 import io.micronaut.context.reload.ClassChangeEvent
 import io.micronaut.context.reload.ReloadStrategy
@@ -450,6 +452,31 @@ class SerdeRegistryWatchSpec extends Specification {
         context.close()
     }
 
+    void "two pre-instantiate callbacks of equal precedence fail the registry, in development mode or not (#devMode)"() {
+        given:
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': devMode)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        2.times {
+            SerdeDeserializationPreInstantiateCallback callback = { introspection, args -> } as SerdeDeserializationPreInstantiateCallback
+            context.registerBeanDefinition(RuntimeBeanDefinition.builder(SerdeDeserializationPreInstantiateCallback, (Supplier<SerdeDeserializationPreInstantiateCallback>) { callback }).build())
+        }
+
+        when:
+        context.getBean(DefaultSerdeRegistry)
+
+        then: 'the lookup is ambiguous, as an optional lookup of the callback finds it'
+        def e = thrown(BeanInstantiationException)
+        causes(e).any { it instanceof NonUniqueBeanException }
+
+        cleanup:
+        context.close()
+
+        where:
+        devMode << [false, true]
+    }
+
     void "a callback factory that disables its callback leaves the mapper without one, in development mode or not (#devMode)"() {
         given:
         ApplicationContext context = ApplicationContext.builder()
@@ -626,5 +653,13 @@ class SerdeRegistryWatchSpec extends Specification {
         void serialize(Encoder encoder, Serializer.EncoderContext context, Argument<? extends Point> type, Point value) {
             encoder.encodeString(value.x + ',' + value.y)
         }
+    }
+
+    private static List<Throwable> causes(Throwable throwable) {
+        List<Throwable> chain = []
+        for (Throwable current = throwable; current != null && !chain.contains(current); current = current.cause) {
+            chain << current
+        }
+        chain
     }
 }
