@@ -423,6 +423,33 @@ class SerdeRegistryWatchSpec extends Specification {
         context.close()
     }
 
+    void "a registry keeps the definition of the callback it resolved when a primary callback is registered while it resolves it"() {
+        given:
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        SerdeDeserializationPreInstantiateCallback second = { introspection, args -> } as SerdeDeserializationPreInstantiateCallback
+        SerdeDeserializationPreInstantiateCallback first = { introspection, args -> } as SerdeDeserializationPreInstantiateCallback
+        context.registerBeanDefinition(RuntimeBeanDefinition.builder(SerdeDeserializationPreInstantiateCallback, (Supplier<SerdeDeserializationPreInstantiateCallback>) {
+            // the primary callback is registered once the first is resolved, before the registry asks for its definition
+            context.registerBeanDefinition(RuntimeBeanDefinition.builder(SerdeDeserializationPreInstantiateCallback, (Supplier<SerdeDeserializationPreInstantiateCallback>) { second })
+                .qualifier(PrimaryQualifier.INSTANCE)
+                .build())
+            first
+        }).build())
+
+        when:
+        DefaultSerdeRegistry withFirst = context.getBean(DefaultSerdeRegistry)
+
+        then: 'the registry gave its deserializers the first callback, so it is no longer built from the current definitions'
+        !withFirst.isBuiltFromCurrentDefinitions()
+        context.getBean(SerdeDeserializationPreInstantiateCallback).is(second)
+
+        cleanup:
+        context.close()
+    }
+
     void "a callback factory that disables its callback leaves the mapper without one, in development mode or not (#devMode)"() {
         given:
         ApplicationContext context = ApplicationContext.builder()
