@@ -246,6 +246,24 @@ class SerdeRegistryWatchSpec extends Specification {
         context.close()
     }
 
+    void "a callback factory that disables its callback leaves the mapper without one, in development mode or not (#devMode)"() {
+        given:
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': devMode, 'serde.watch.disabled-callback': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+
+        expect:
+        context.getBean(ObjectMapper).readValue('{"name":"a"}', WatchedValue).name() == 'a'
+        context.getBean(DefaultSerdeRegistry).isBuiltFromCurrentDefinitions()
+
+        cleanup:
+        context.close()
+
+        where:
+        devMode << [false, true]
+    }
+
     void "a class change in place forgets the lookup of an enum whose introspection it redefines, and a restart does not"() {
         given:
         ApplicationContext context = ApplicationContext.builder()
