@@ -33,12 +33,12 @@ import io.micronaut.core.beans.BeanMethod;
 import io.micronaut.core.beans.BeanProperty;
 import io.micronaut.core.beans.EnumBeanIntrospection;
 import io.micronaut.core.reflect.ClassUtils;
-import io.micronaut.inject.BeanDefinition;
 import io.micronaut.serde.Deserializer;
 import io.micronaut.serde.SerdeRegistry;
 import io.micronaut.serde.Serializer;
 import io.micronaut.serde.config.annotation.SerdeConfig;
 import io.micronaut.serde.support.deserializers.SerdeDeserializationPreInstantiateCallback;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -71,8 +71,10 @@ import java.util.Set;
  * on each call. Such a bean may still keep what it resolved, or a mapper it derived from it with
  * {@code cloneWithConfiguration}, {@code cloneWithViewClass} or {@code createSpecific}, which hold the registry they
  * were made from; the JSON media type codec of core keeps the mapper its provider gave it, for instance. The reloader
- * therefore recreates these beans too, after the registry, so that they derive their mappers again from the new one.
- * A derived mapper is never changed or tracked: nothing of the serialization path, the clones included, knows of
+ * therefore recreates these beans too, after the registry, so that they derive their mappers again from the new one:
+ * those of a registry that was replaced only, a singleton that owns a prototype holding one included, and each after
+ * the holders it holds through a provider, so that it does not resolve one that a later recreation retires (see
+ * {@link ProviderHolders}). A derived mapper is never changed or tracked: nothing of the serialization path, the clones included, knows of
  * development mode. A mapper derived by code that the graph does not see, such as a bean that looks the mapper up in
  * the context, follows only when that bean is recreated.</p>
  *
@@ -223,39 +225,67 @@ final class DevelopmentSerdeReloader {
             return;
         }
         LOG.debug("Rebuilding the serde registry: {}", reason);
-        BeanDependencyGraph graph = context instanceof ConfigurableBeanContext configurable ? configurable.findDependencyGraph().orElse(null) : null;
+        ProviderHolders search = providerHolders(context);
         // found before anything is destroyed, while the graph still records what each of them received
-        List<Object> lazyHolders = graph == null ? List.of() : lazyHolders(graph, registries);
-        for (BeanRegistration<SerdeRegistry> registry : registries) {
-            long refusals = refusals();
-            if (!context.recreate(registry.bean())) {
-                if (refusals() > refusals) {
+        List<List<BeanRegistration<?>>> holdersByRegistry = search == null ? List.of() : search.holdersOf(registries);
+        List<Object> order = search == null ? List.of() : search.recreationOrder(holdersByRegistry);
+        // only the holders of a registry that was replaced: the others hold what is still current
+        Set<Object> affected = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (int i = 0; i < registries.size(); i++) {
+            BeanRegistration<SerdeRegistry> registry = registries.get(i);
+            switch (recreate(context, registry.bean())) {
+                case RECREATED -> {
+                    if (!holdersByRegistry.isEmpty()) {
+                        holdersByRegistry.get(i).forEach(holder -> affected.add(holder.bean()));
+                    }
+                }
+                case REFUSED -> {
                     // the context kept it, since it would have stopped the running application, and counted the
                     // refusal, from which a development runtime restarts the application
                     LOG.debug("Serde registry {} not rebuilt: recreating it would stop the running application", registry.getBeanDefinition());
                     return;
                 }
-                // no dependency graph, or a registry registered at runtime: kept, and read again after a restart
-                LOG.debug("Serde registry {} not rebuilt: the context cannot recreate it and its dependents", registry.getBeanDefinition());
+                // KEPT: no dependency graph, or a registry registered at runtime: kept, and read again after a restart,
+                // and the beans holding it through a provider keep what they resolved from it
+                default -> LOG.debug("Serde registry {} not rebuilt: the context cannot recreate it and its dependents", registry.getBeanDefinition());
             }
         }
-        for (Object holder : lazyHolders) {
-            long refusals = refusals();
-            if (context.recreate(holder)) {
-                LOG.debug("Recreated {}, which holds a serde registry or a mapper through a provider", holder);
-            } else if (refusals() > refusals) {
+        for (Object holder : order) {
+            if (!affected.contains(holder)) {
+                continue;
+            }
+            Recreation recreation = recreate(context, holder);
+            if (recreation == Recreation.REFUSED) {
                 // kept and counted, as a registry is: the restart that follows builds the remaining holders again
                 LOG.debug("{} not recreated: recreating it would stop the running application", holder);
                 return;
+            }
+            if (recreation == Recreation.RECREATED) {
+                LOG.debug("Recreated {}, which holds a serde registry or a mapper through a provider", holder);
             }
             // otherwise destroyed with a holder recreated before it
         }
     }
 
     /**
+     * Recreates a bean, telling a recreation the context refused, because it would have stopped the running
+     * application, apart from one of a bean the context does not hold or cannot recreate. The context counts a refusal
+     * for the development runtime, which restarts the application.
+     *
+     * @param context The context
+     * @param bean The bean
+     * @return What became of the bean
+     */
+    private Recreation recreate(WatchableBeanContext context, Object bean) {
+        long refusals = refusals();
+        if (context.recreate(bean)) {
+            return Recreation.RECREATED;
+        }
+        return refusals() > refusals ? Recreation.REFUSED : Recreation.KEPT;
+    }
+
+    /**
      * How many recreations the context refused on this thread because they would have stopped the running application.
-     * The context counts a refusal for the development runtime, which restarts the application; the count tells a
-     * refused recreation apart from one of a bean the context does not hold, for which a recreation also returns false.
      *
      * @return The refusals so far on this thread, or 0 for a context that refuses nothing
      */
@@ -263,53 +293,25 @@ final class DevelopmentSerdeReloader {
         return beanContext instanceof DefaultBeanContext context ? context.refusedRecreationsOnCurrentThread() : 0;
     }
 
-    /**
-     * The singletons that received, through a provider, a registry, or a bean that recreating the registries
-     * destroys, such as a mapper, and that are not destroyed with them: what they resolved, or derived from it, holds
-     * the registry it was made from. A holder found is destroyed with its own dependents when it is recreated, and
-     * those may hold yet another bean through a provider, so the search goes on until it finds no new holder. A bean
-     * whose recreation would destroy the running application is one of them too: the context refuses to recreate it,
-     * and counts the refusal for the development runtime. A holder comes after the holder it was found through.
-     *
-     * @param graph The dependency graph
-     * @param registries The registries about to be recreated
-     * @return The holders, in the order they were found
-     */
-    private List<Object> lazyHolders(BeanDependencyGraph graph, Collection<BeanRegistration<SerdeRegistry>> registries) {
-        Set<BeanDefinition<?>> destroyed = Collections.newSetFromMap(new IdentityHashMap<>());
-        for (BeanRegistration<SerdeRegistry> registry : registries) {
-            destroyed.add(registry.getBeanDefinition());
-            destroyed.addAll(graph.transitiveDependentsOf(registry));
-        }
-        List<BeanRegistration<?>> singletons = new ArrayList<>(beanContext.getActiveBeanRegistrations(Object.class));
-        List<Object> holders = new ArrayList<>();
-        boolean found = true;
-        while (found) {
-            found = false;
-            for (BeanRegistration<?> registration : singletons) {
-                if (destroyed.contains(registration.getBeanDefinition()) || containsInstance(holders, registration.bean())) {
-                    continue;
-                }
-                for (BeanDependencyGraph.BeanDependency dependency : graph.dependenciesOf(registration)) {
-                    if (dependency.lazy() && destroyed.contains(dependency.dependency())) {
-                        holders.add(registration.bean());
-                        destroyed.add(registration.getBeanDefinition());
-                        destroyed.addAll(graph.transitiveDependentsOf(registration));
-                        found = true;
-                        break;
-                    }
-                }
+    private @Nullable ProviderHolders providerHolders(WatchableBeanContext context) {
+        if (context instanceof ConfigurableBeanContext configurable) {
+            BeanDependencyGraph graph = configurable.findDependencyGraph().orElse(null);
+            if (graph != null) {
+                return new ProviderHolders(graph, beanContext.getActiveBeanRegistrations(Object.class));
             }
         }
-        return holders;
+        return null;
     }
 
-    private static boolean containsInstance(List<Object> beans, Object bean) {
-        for (Object candidate : beans) {
-            if (candidate == bean) {
-                return true;
-            }
-        }
-        return false;
+    /**
+     * What became of a bean the reloader asked the context to recreate.
+     */
+    private enum Recreation {
+        /** Recreated, along with its dependents. */
+        RECREATED,
+        /** Kept, as the context does not hold it or cannot recreate it, or it was destroyed with another bean. */
+        KEPT,
+        /** Kept, as recreating it would have stopped the running application, and counted for a restart. */
+        REFUSED
     }
 }

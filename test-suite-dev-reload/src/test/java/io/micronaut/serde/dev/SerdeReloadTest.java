@@ -29,6 +29,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -66,6 +67,9 @@ class SerdeReloadTest {
 
             assertEquals("Book[title=Dune, genre=SCIFI]", read(harness.context(), "{\"title\":\"Dune\",\"genre\":\"SCIFI\"}"));
             assertEquals("{\"title\":\"Dune\",\"genre\":\"SCIFI\"}", roundTrip(harness.context(), "{\"title\":\"Dune\",\"genre\":\"SCIFI\"}"));
+            // a value that is not a constant name goes past the direct match of the generated deserializer to the
+            // lookup of GeneratedSerdeEnumUtil, which is built for the enum class of this generation and rejects it
+            assertThrows(IOException.class, () -> read(harness.context(), "{\"title\":\"Dune\",\"genre\":\"MYSTERY\"}"));
             ReloadTck.assertFollowsReload(harness, context -> deserializer(context, "example.Book"));
 
             // a property and a constant are added
@@ -87,8 +91,8 @@ class SerdeReloadTest {
             ReloadTck.assertFollowsReload(harness, context -> deserializer(context, "example.Genre"));
             ReloadTck.assertFollowsReload(harness, context -> serializer(context, "example.Book"));
 
-            // nothing of serialization keeps the first generation reachable: the enum lookups of the generated
-            // deserializers are kept on the enum class, and the development-only reloader holds the context only
+            // nothing of serialization keeps the first generation reachable: the enum lookup built above is kept on
+            // the enum class, and the development-only reloader holds the context only
             ReloadTck.assertRetiredGenerationsCollected(harness);
         }
     }
