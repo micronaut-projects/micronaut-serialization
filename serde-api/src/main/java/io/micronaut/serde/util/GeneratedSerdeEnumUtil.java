@@ -80,6 +80,19 @@ public final class GeneratedSerdeEnumUtil {
         return Enum.valueOf(enumType, serializedValue);
     }
 
+    /**
+     * Forgets the lookup of an enum, so that the next value resolved builds it again from the enum's current
+     * metadata. Development mode calls it when a reload redefines the enum, or its introspection, in place: the
+     * class stays the same, so the lookup kept on it would still hold the serialized names it had before. Nothing
+     * on the resolution path checks for it.
+     *
+     * @param enumType The enum type
+     */
+    @Internal
+    public static void invalidate(Class<?> enumType) {
+        ENUM_LOOKUPS.remove(enumType);
+    }
+
     @SuppressWarnings("unchecked")
     private static <E extends Enum<E>> EnumLookup<E> enumLookup(Class<E> enumType) {
         return (EnumLookup<E>) ENUM_LOOKUPS.get(enumType);

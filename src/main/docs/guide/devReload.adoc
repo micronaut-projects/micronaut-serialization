@@ -7,6 +7,10 @@ The serde registry, and the object mappers built from it, are rebuilt when:
 * a bean of type api:serde.Serializer[] or api:serde.Deserializer[] is added or removed, for example a custom serde registered at runtime or a class with a custom serde that is reloaded
 * a reload changes a serializable type in place, for example a changed introspection, or replaces the classloader of the application classes
 
+A registry created during startup, before development mode starts watching the definitions, for example by an eager bean that registers a serde at runtime, is checked once the watching starts, and rebuilt if it misses a definition.
+
+When a reload redefines an enum, or its introspection, in place, the serialized names that the generated enum deserializers look its values up by are read again from the enum's current metadata.
+
 A change applied by restarting the application needs no rebuild: the new application context creates a new registry.
 
 == When a mapper sees the change

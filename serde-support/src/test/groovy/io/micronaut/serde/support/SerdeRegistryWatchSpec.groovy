@@ -7,6 +7,7 @@ import io.micronaut.context.RuntimeBeanDefinition
 import io.micronaut.context.reload.ClassChange
 import io.micronaut.context.reload.ClassChangeEvent
 import io.micronaut.context.reload.ReloadStrategy
+import io.micronaut.core.beans.BeanIntrospection
 import io.micronaut.core.type.Argument
 import io.micronaut.inject.qualifiers.PrimaryQualifier
 import io.micronaut.inject.qualifiers.Qualifiers
@@ -18,6 +19,7 @@ import io.micronaut.serde.ObjectMapper
 import io.micronaut.serde.Serde
 import io.micronaut.serde.SerdeRegistry
 import io.micronaut.serde.Serializer
+import io.micronaut.serde.support.deserializers.SerdeDeserializationPreInstantiateCallback
 import io.micronaut.serde.support.watch.CloneHolder
 import io.micronaut.serde.support.watch.ConsumerHolder
 import io.micronaut.serde.support.watch.EachMapper
@@ -27,7 +29,11 @@ import io.micronaut.serde.support.watch.MapperHolder
 import io.micronaut.serde.support.watch.PrototypeOwner
 import io.micronaut.serde.support.watch.RuntimeRegistryHolder
 import io.micronaut.serde.support.watch.SupplierHolder
+import io.micronaut.serde.support.watch.WatchedGenre
+import io.micronaut.serde.support.watch.WatchedImportedGenre
 import io.micronaut.serde.support.watch.WatchedValue
+import io.micronaut.serde.support.watch.imports.WatchedImports
+import io.micronaut.serde.util.GeneratedSerdeEnumUtil
 import spock.lang.Specification
 
 import java.util.function.Supplier
@@ -348,6 +354,172 @@ class SerdeRegistryWatchSpec extends Specification {
         context.close()
     }
 
+    void "a registry an eager bean resolved before the reloader watched is rebuilt when it misses a definition registered in between"() {
+        given:
+        EagerSerializerRegistrar.registryActiveBeforeReloader = false
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true, 'serde.watch.eager': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+
+        expect: 'the registry was built before the serializer was registered and before the reloader watched'
+        EagerSerializerRegistrar.registryActiveBeforeReloader
+
+        and: 'the reloader rebuilt it once it started watching, so a mapper resolved now reads the serializer'
+        context.getBean(ObjectMapper).writeValueAsString(new WatchedValue("a")) == '"eager"'
+
+        cleanup:
+        context.close()
+    }
+
+    void "a registry built from the current definitions is not rebuilt when the reloader starts watching"() {
+        given:
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        DefaultSerdeRegistry registry = context.getBean(DefaultSerdeRegistry)
+
+        expect:
+        registry.isBuiltFromCurrentDefinitions()
+
+        when:
+        register(context)
+
+        then: 'the retired registry no longer matches the definitions, and the rebuilt one does'
+        !registry.isBuiltFromCurrentDefinitions()
+        context.getBean(DefaultSerdeRegistry).isBuiltFromCurrentDefinitions()
+
+        cleanup:
+        context.close()
+    }
+
+    void "a registry given one pre-instantiate callback is not built from the current definitions once another takes its place"() {
+        given:
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        SerdeDeserializationPreInstantiateCallback first = { introspection, args -> } as SerdeDeserializationPreInstantiateCallback
+        SerdeDeserializationPreInstantiateCallback second = { introspection, args -> } as SerdeDeserializationPreInstantiateCallback
+
+        when:
+        context.registerBeanDefinition(RuntimeBeanDefinition.builder(SerdeDeserializationPreInstantiateCallback, (Supplier<SerdeDeserializationPreInstantiateCallback>) { first }).build())
+        DefaultSerdeRegistry withFirst = context.getBean(DefaultSerdeRegistry)
+
+        then:
+        withFirst.isBuiltFromCurrentDefinitions()
+
+        when:
+        context.registerBeanDefinition(RuntimeBeanDefinition.builder(SerdeDeserializationPreInstantiateCallback, (Supplier<SerdeDeserializationPreInstantiateCallback>) { second })
+            .qualifier(PrimaryQualifier.INSTANCE)
+            .build())
+
+        then: 'a callback is present either way, but it is no longer the one the registry gave its deserializers'
+        !withFirst.isBuiltFromCurrentDefinitions()
+        context.getBean(DefaultSerdeRegistry).isBuiltFromCurrentDefinitions()
+
+        cleanup:
+        context.close()
+    }
+
+    void "a class change in place forgets the lookup of an enum whose introspection it redefines, and a restart does not"() {
+        given:
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        ObjectMapper mapper = context.getBean(ObjectMapper)
+        String introspection = WatchedGenre.package.name + '.$' + WatchedGenre.simpleName + '$Introspection'
+
+        when: 'the enum is read, and its lookup built'
+        WatchedGenre read = mapper.readValue('"MYSTERY"', WatchedGenre)
+        WatchedGenre resolved = GeneratedSerdeEnumUtil.enumValueOf(WatchedGenre, 'SCI_FI', null)
+        Object lookup = enumLookup(WatchedGenre)
+
+        then:
+        read == WatchedGenre.MYSTERY
+        resolved == WatchedGenre.SCI_FI
+
+        when: 'the application restarts: its classes are not redefined in place'
+        context.publishEvent(classChange([] as Set, [new ClassChange(introspection, ClassChange.Kind.MODIFIED)], ReloadStrategy.RESTART))
+
+        then:
+        enumLookup(WatchedGenre).is(lookup)
+
+        when: 'the introspection of the enum is redefined in place, as an edit of a serialized name does'
+        context.publishEvent(classChange([] as Set, [new ClassChange(introspection, ClassChange.Kind.MODIFIED)], ReloadStrategy.RELOAD))
+
+        then: 'the next lookup is built again from the current metadata'
+        !enumLookup(WatchedGenre).is(lookup)
+        GeneratedSerdeEnumUtil.enumValueOf(WatchedGenre, 'SCI_FI', null) == WatchedGenre.SCI_FI
+
+        cleanup:
+        context.close()
+    }
+
+    void "the enum lookup forgotten is that of the enum the new loader defines, which the reloading thread's loader does not see"() {
+        given:
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        ClassLoader parent = WatchedGenre.classLoader
+        ClassLoader child = new ChildFirstLoader(parent, 'WatchedGenre')
+        Class<?> childGenre = child.loadClass(WatchedGenre.name)
+        String introspection = WatchedGenre.package.name + '.$' + WatchedGenre.simpleName + '$Introspection'
+        Thread thread = Thread.currentThread()
+        ClassLoader previous = thread.contextClassLoader
+
+        expect: 'the child defines its own enum, beside the one the parent loader sees'
+        !childGenre.is(WatchedGenre)
+
+        when: 'the reloading thread reads through the parent loader'
+        Object childLookup = enumLookup(childGenre)
+        Object parentLookup = enumLookup(WatchedGenre)
+        thread.contextClassLoader = parent
+        context.publishEvent(new ClassChangeEvent(SerdeRegistryWatchSpec, [] as Set, child,
+            [new ClassChange(introspection, ClassChange.Kind.MODIFIED)], ReloadStrategy.RELOAD))
+
+        then: 'the enum of the new generation is the one whose lookup is built again'
+        !enumLookup(childGenre).is(childLookup)
+        enumLookup(WatchedGenre).is(parentLookup)
+
+        cleanup:
+        thread.contextClassLoader = previous
+        context.close()
+    }
+
+    void "a class change in place forgets the lookup of an imported enum, whose introspection another package names"() {
+        given:
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        String introspection = BeanIntrospection.getIntrospection(WatchedImportedGenre).getClass().name
+
+        expect: 'the introspection is not beside the enum, nor named after it alone'
+        introspection.startsWith(WatchedImports.package.name + '.')
+
+        when:
+        GeneratedSerdeEnumUtil.enumValueOf(WatchedImportedGenre, 'DRAMA', null)
+        Object lookup = enumLookup(WatchedImportedGenre)
+        context.publishEvent(classChange([] as Set, [new ClassChange(introspection, ClassChange.Kind.MODIFIED)], ReloadStrategy.RELOAD))
+
+        then:
+        !enumLookup(WatchedImportedGenre).is(lookup)
+
+        cleanup:
+        context.close()
+    }
+
+    private static Object enumLookup(Class<?> type) {
+        // the lookup kept on the class, read for the test only: nothing else exposes it
+        def field = GeneratedSerdeEnumUtil.getDeclaredField('ENUM_LOOKUPS')
+        field.accessible = true
+        return ((ClassValue<?>) field.get(null)).get(type)
+    }
+
     private static ClassChangeEvent classChange(Set<ClassLoader> retired, List<ClassChange> changes, ReloadStrategy strategy) {
         return new ClassChangeEvent(SerdeRegistryWatchSpec, retired, WatchedValue.classLoader, changes, strategy)
     }
@@ -361,6 +533,35 @@ class SerdeRegistryWatchSpec extends Specification {
             .typeArguments(POINT)
             .build())
         return serde
+    }
+
+    /**
+     * Defines the classes whose name holds a marker itself, from the parent's bytes, as the loader of a new
+     * generation does, and leaves every other class to the parent.
+     */
+    static class ChildFirstLoader extends ClassLoader {
+
+        private final String marker
+
+        ChildFirstLoader(ClassLoader parent, String marker) {
+            super(parent)
+            this.marker = marker
+        }
+
+        @Override
+        protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+            synchronized (getClassLoadingLock(name)) {
+                if (!name.contains(marker)) {
+                    return super.loadClass(name, resolve)
+                }
+                Class<?> loaded = findLoadedClass(name)
+                if (loaded == null) {
+                    byte[] bytes = parent.getResourceAsStream(name.replace('.', '/') + '.class').withCloseable { it.readAllBytes() }
+                    loaded = defineClass(name, bytes, 0, bytes.length)
+                }
+                return loaded
+            }
+        }
     }
 
     static class Point {
