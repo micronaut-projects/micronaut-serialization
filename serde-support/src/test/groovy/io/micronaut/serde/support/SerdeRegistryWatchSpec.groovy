@@ -46,6 +46,8 @@ import io.micronaut.serde.support.watch.WatchedLabelled
 import io.micronaut.serde.support.watch.WatchedLevel
 import io.micronaut.serde.support.watch.PrototypeCallbackFactory
 import io.micronaut.serde.support.watch.PrototypeOwner
+import io.micronaut.serde.support.watch.ProvidedPartConsumer
+import io.micronaut.serde.support.watch.ProvidedPartOwner
 import io.micronaut.serde.support.watch.ProviderPrototypeOwner
 import io.micronaut.serde.support.watch.RuntimeRegistryHolder
 import io.micronaut.serde.support.watch.SupplierHolder
@@ -339,6 +341,37 @@ class SerdeRegistryWatchSpec extends Specification {
         CycleB b = a.other
         CycleOwnerConsumer consumer = context.getBean(CycleOwnerConsumer)
         CycleOwner owner = consumer.owner
+        ProviderHolders search = providerHolders(context)
+        List<BeanRegistration<?>> members = [a, b].collect { context.findBeanRegistration(it).get() }
+        BeanRegistration<?> ownerRegistration = context.findBeanRegistration(owner).get()
+        BeanRegistration<?> consumerRegistration = context.findBeanRegistration(consumer).get()
+        List<BeanRegistration<?>> active = [ownerRegistration, consumerRegistration] +
+            context.getActiveBeanRegistrations(Object).findAll { !it.is(ownerRegistration) && !it.is(consumerRegistration) }
+
+        when:
+        List<Integer> retired = identities(search.retiredWith(members, active)*.bean())
+
+        then: "the consumer, which received the owner itself, comes first, then the owner, then A"
+        retired.indexOf(System.identityHashCode(consumer)) >= 0
+        retired.indexOf(System.identityHashCode(consumer)) < retired.indexOf(System.identityHashCode(owner))
+        retired.indexOf(System.identityHashCode(owner)) < retired.indexOf(System.identityHashCode(a))
+
+        cleanup:
+        context.close()
+    }
+
+    void "retiring a cycle destroys a consumer that received an owner itself before the owner, which resolved through a provider a prototype receiving the consumer, even when the owner is listed first"() {
+        given:
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true, 'serde.watch.cycle': true, 'serde.watch.cycle-provided-part': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        CycleConsumer cycleConsumer = context.getBean(CycleConsumer)
+        CycleA a = cycleConsumer.a
+        CycleB b = a.other
+        ProvidedPartConsumer consumer = context.getBean(ProvidedPartConsumer)
+        ProvidedPartOwner owner = consumer.owner
+        owner.part
         ProviderHolders search = providerHolders(context)
         List<BeanRegistration<?>> members = [a, b].collect { context.findBeanRegistration(it).get() }
         BeanRegistration<?> ownerRegistration = context.findBeanRegistration(owner).get()

@@ -176,15 +176,8 @@ final class ProviderHolders {
         List<Set<BeanDependency>> received = new ArrayList<>(remaining.size());
         List<Set<BeanDependency>> receivedEagerly = new ArrayList<>(remaining.size());
         for (BeanRegistration<?> registration : remaining) {
-            Set<BeanDependency> all = receivedBy(registration);
-            Set<BeanDependency> eager = new HashSet<>();
-            for (BeanDependency edge : all) {
-                if (!edge.lazy()) {
-                    eager.add(edge);
-                }
-            }
-            received.add(all);
-            receivedEagerly.add(eager);
+            received.add(receivedBy(registration, false));
+            receivedEagerly.add(receivedBy(registration, true));
         }
         List<BeanRegistration<?>> retired = new ArrayList<>(remaining.size());
         while (!remaining.isEmpty()) {
@@ -213,20 +206,25 @@ final class ProviderHolders {
     /**
      * The edges through which a singleton received its dependencies, and through which the instances of another
      * scope it owns, such as a prototype, itself or from a provider, received theirs: those are destroyed with it, and
-     * may use what they received as they are.
+     * may use what they received as they are. Eagerly, only what it, and the instances it received themselves, received
+     * themselves, at every step: an instance resolved from a provider, and what it received, may only order beans that
+     * nothing received themselves.
+     *
+     * @param registration The singleton
+     * @param eagerly Whether to follow only the edges of beans received themselves
+     * @return The edges
      */
-    private Set<BeanDependency> receivedBy(BeanRegistration<?> registration) {
-        Set<BeanDependency> received = new HashSet<>(graph.dependenciesOf(registration));
-        Deque<BeanDependency> pending = new ArrayDeque<>(received);
+    private Set<BeanDependency> receivedBy(BeanRegistration<?> registration, boolean eagerly) {
+        Set<BeanDependency> received = new HashSet<>();
+        Deque<BeanDependency> pending = new ArrayDeque<>(graph.dependenciesOf(registration));
         while (!pending.isEmpty()) {
             BeanDependency dependency = pending.remove();
+            if ((eagerly && dependency.lazy()) || !received.add(dependency)) {
+                continue;
+            }
             BeanDefinition<?> owned = dependency.dependency();
             if (!owned.isSingleton()) {
-                for (BeanDependency ownedDependency : graph.dependenciesOf(owned)) {
-                    if (received.add(ownedDependency)) {
-                        pending.add(ownedDependency);
-                    }
-                }
+                pending.addAll(graph.dependenciesOf(owned));
             }
         }
         return received;
