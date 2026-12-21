@@ -16,6 +16,8 @@
 package io.micronaut.serde.support.serdes;
 
 import io.micronaut.core.type.Argument;
+import io.micronaut.serde.FormatConfiguration;
+import io.micronaut.serde.config.DeserializationConfiguration;
 import io.micronaut.serde.config.SerdeConfiguration;
 import io.micronaut.serde.support.SerdeRegistrar;
 import org.jspecify.annotations.Nullable;
@@ -23,6 +25,7 @@ import org.jspecify.annotations.Nullable;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalQuery;
+import java.util.Set;
 
 /**
  * Serde used for {@link java.time.Instant}.
@@ -44,12 +47,20 @@ public final class InstantSerde extends NumericSupportTemporalSerde<Instant> imp
     private InstantSerde(DateTimeFormatter stringFormatter,
                          SerdeConfiguration.TimeShape writeShape,
                          SerdeConfiguration.NumericTimeUnit numericUnit) {
+        this(stringFormatter, writeShape, numericUnit, numericUnit);
+    }
+
+    private InstantSerde(DateTimeFormatter stringFormatter,
+                         SerdeConfiguration.TimeShape writeShape,
+                         SerdeConfiguration.NumericTimeUnit numericUnit,
+                         SerdeConfiguration.NumericTimeUnit integerUnit) {
         super(
             stringFormatter,
             DateTimeFormatter.ISO_INSTANT,
             SerdeConfiguration.NumericTimeUnit.MILLISECONDS,
             writeShape,
-            numericUnit
+            numericUnit,
+            integerUnit
         );
     }
 
@@ -88,6 +99,16 @@ public final class InstantSerde extends NumericSupportTemporalSerde<Instant> imp
                                                                     SerdeConfiguration.TimeShape timeWriteShape,
                                                                     SerdeConfiguration.NumericTimeUnit numericUnit) {
         return new InstantSerde(stringFormatter, timeWriteShape, numericUnit);
+    }
+
+    @Override
+    DefaultFormattedTemporalSerde<Instant> createSpecificForDeserialization(DateTimeFormatter stringFormatter,
+                                                                            SerdeConfiguration.TimeShape timeWriteShape,
+                                                                            SerdeConfiguration.NumericTimeUnit numericUnit,
+                                                                            SerdeConfiguration.NumericTimeUnit integerUnit,
+                                                                            FormatConfiguration format,
+                                                                            Set<DeserializationConfiguration.Feature> features) {
+        return new InstantSerde(stringFormatter, timeWriteShape, numericUnit, integerUnit);
     }
 
     @Override

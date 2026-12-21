@@ -361,7 +361,7 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         } catch (StreamReadException pe) {
             parser.close();
             throw new JsonSyntaxException(pe);
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException | RuntimeException | Error e) {
             parser.close();
             throw e;
         }
