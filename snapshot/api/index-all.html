@@ -674,6 +674,10 @@ independent of value of the property.</div>
 <dd>
 <div class="block">Returns the underlying payload.</div>
 </dd>
+<dt><a href="io/micronaut/serde/support/util/BufferedDecimal.html" class="type-name-link" title="class in io.micronaut.serde.support.util">BufferedDecimal</a> - Class in <a href="io/micronaut/serde/support/util/package-summary.html">io.micronaut.serde.support.util</a></dt>
+<dd>
+<div class="block">A floating-point number buffered from a token, with the digits and scale it was written with.</div>
+</dd>
 <dt><a href="io/micronaut/serde/support/util/BufferingJsonNodeProcessor.html" class="type-name-link" title="class in io.micronaut.serde.support.util">BufferingJsonNodeProcessor</a> - Class in <a href="io/micronaut/serde/support/util/package-summary.html">io.micronaut.serde.support.util</a></dt>
 <dd>
 <div class="block">Utility class for buffering and parsing JSON to support <code>JsonMapper.createReactiveParser(java.util.function.Consumer, boolean)</code>.</div>
@@ -1737,6 +1741,26 @@ from the given package locations.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/xml/XmlStaxDecoder.html#decodeArbitrary()" class="member-name-link">decodeArbitrary()</a> - Method in class io.micronaut.serde.xml.<a href="io/micronaut/serde/xml/XmlStaxDecoder.html" title="class in io.micronaut.serde.xml">XmlStaxDecoder</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/serde/jackson/JacksonDecoder.html#decodeArbitraryExactDecimal()" class="member-name-link">decodeArbitraryExactDecimal()</a> - Method in class io.micronaut.serde.jackson.<a href="io/micronaut/serde/jackson/JacksonDecoder.html" title="class in io.micronaut.serde.jackson">JacksonDecoder</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/serde/support/AbstractStreamDecoder.html#decodeArbitraryExactDecimal()" class="member-name-link">decodeArbitraryExactDecimal()</a> - Method in class io.micronaut.serde.support.<a href="io/micronaut/serde/support/AbstractStreamDecoder.html" title="class in io.micronaut.serde.support">AbstractStreamDecoder</a></dt>
+<dd>
+<div class="block">Decodes the next value as <a href="io/micronaut/serde/support/AbstractStreamDecoder.html#decodeArbitrary()"><code>AbstractStreamDecoder.decodeArbitrary()</code></a> does, except that a number keeps the type of its token: an
+integer token is an integer, whatever the number the decoder materialises for it, and a floating-point token is
+the decimal the decoder reads it as, which keeps its digits where the format does.</div>
+</dd>
+<dt><a href="io/micronaut/serde/support/util/ExactDecimalDecoder.html#decodeArbitraryExactDecimal()" class="member-name-link">decodeArbitraryExactDecimal()</a> - Method in interface io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/ExactDecimalDecoder.html" title="interface in io.micronaut.serde.support.util">ExactDecimalDecoder</a></dt>
+<dd>
+<div class="block">Decodes the next value as <a href="io/micronaut/serde/Decoder.html#decodeArbitrary()"><code>Decoder.decodeArbitrary()</code></a> does, except that a floating-point number token is a
+<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/math/BigDecimal.html" title="class or interface in java.math" class="external-link"><code>BigDecimal</code></a> with the digits it was written with, and that a single element array is its element, as a
+scalar read unwraps one, if the coercion policy allows it.</div>
+</dd>
+<dt><a href="io/micronaut/serde/support/util/JsonNodeDecoder.html#decodeArbitraryExactDecimal()" class="member-name-link">decodeArbitraryExactDecimal()</a> - Method in class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/JsonNodeDecoder.html" title="class in io.micronaut.serde.support.util">JsonNodeDecoder</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/serde/support/util/ExactDecimalDecoder.html#decodeArbitraryExactDecimal(io.micronaut.serde.Decoder)" class="member-name-link">decodeArbitraryExactDecimal(Decoder)</a> - Static method in interface io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/ExactDecimalDecoder.html" title="interface in io.micronaut.serde.support.util">ExactDecimalDecoder</a></dt>
+<dd>
+<div class="block">Decodes the next value with any decoder, see <a href="io/micronaut/serde/support/util/ExactDecimalDecoder.html#decodeArbitraryExactDecimal()"><code>ExactDecimalDecoder.decodeArbitraryExactDecimal()</code></a>.</div>
+</dd>
 <dt><a href="io/micronaut/serde/Decoder.html#decodeArray()" class="member-name-link">decodeArray()</a> - Method in interface io.micronaut.serde.<a href="io/micronaut/serde/Decoder.html" title="interface in io.micronaut.serde">Decoder</a></dt>
 <dd>
 <div class="block">Start decoding an array.</div>
@@ -2103,6 +2127,12 @@ from the given package locations.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/xml/XmlStaxDecoder.html#decodeNode()" class="member-name-link">decodeNode()</a> - Method in class io.micronaut.serde.xml.<a href="io/micronaut/serde/xml/XmlStaxDecoder.html" title="class in io.micronaut.serde.xml">XmlStaxDecoder</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/serde/support/util/JsonNodeDecoder.html#decodeNodeExact()" class="member-name-link">decodeNodeExact()</a> - Method in class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/JsonNodeDecoder.html" title="class in io.micronaut.serde.support.util">JsonNodeDecoder</a></dt>
+<dd>
+<div class="block">Decodes the next value as <a href="io/micronaut/serde/support/util/JsonNodeDecoder.html#decodeNode()"><code>JsonNodeDecoder.decodeNode()</code></a> does, except that a decimal buffered with more digits than a
+<code>double</code> holds stays a <a href="io/micronaut/serde/support/util/BufferedDecimal.html" title="class in io.micronaut.serde.support.util"><code>BufferedDecimal</code></a>, so that a decoder created from the node can still give an
+exact decimal.</div>
+</dd>
 <dt><a href="io/micronaut/serde/Decoder.html#decodeNull()" class="member-name-link">decodeNull()</a> - Method in interface io.micronaut.serde.<a href="io/micronaut/serde/Decoder.html" title="interface in io.micronaut.serde">Decoder</a></dt>
 <dd>
 <div class="block">Attempt to decode a null value.</div>
@@ -2672,6 +2702,8 @@ same reference serdes.</div>
 <dt><a href="io/micronaut/serde/support/util/DecoderValueKind.html#DOUBLE_CODE" class="member-name-link">DOUBLE_CODE</a> - Static variable in enum class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/DecoderValueKind.html" title="enum class in io.micronaut.serde.support.util">DecoderValueKind</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/support/serdes/Serdes.html#DOUBLE_SERDE" class="member-name-link">DOUBLE_SERDE</a> - Static variable in class io.micronaut.serde.support.serdes.<a href="io/micronaut/serde/support/serdes/Serdes.html" title="class in io.micronaut.serde.support.serdes">Serdes</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/serde/support/util/BufferedDecimal.html#doubleValue()" class="member-name-link">doubleValue()</a> - Method in class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/BufferedDecimal.html" title="class in io.micronaut.serde.support.util">BufferedDecimal</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/Dummy.html" class="type-name-link" title="class in io.micronaut.serde">Dummy</a> - Record Class in <a href="io/micronaut/serde/package-summary.html">io.micronaut.serde</a></dt>
 <dd>&nbsp;</dd>
@@ -3397,6 +3429,10 @@ serialized names of the constants of an enum.</div>
 <div class="block">Escapes a declared name for the Java and Groovy source writers, which take the name as a JavaPoet
 format string rather than as an argument of one.</div>
 </dd>
+<dt><a href="io/micronaut/serde/support/util/ExactDecimalDecoder.html" class="type-name-link" title="interface in io.micronaut.serde.support.util">ExactDecimalDecoder</a> - Interface in <a href="io/micronaut/serde/support/util/package-summary.html">io.micronaut.serde.support.util</a></dt>
+<dd>
+<div class="block">Optional internal decoder capability for reading a floating-point number token with the digits it was written with.</div>
+</dd>
 <dt><a href="io/micronaut/serde/config/annotation/SerdeConfig.SerSubtyped.DiscriminatorType.html#EXISTING_PROPERTY" class="member-name-link">EXISTING_PROPERTY</a> - Enum constant in enum class io.micronaut.serde.config.annotation.<a href="io/micronaut/serde/config/annotation/SerdeConfig.SerSubtyped.DiscriminatorType.html" title="enum class in io.micronaut.serde.config.annotation">SerdeConfig.SerSubtyped.DiscriminatorType</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/protobuf/ProtoProperty.html#explicitPresence()" class="member-name-link">explicitPresence()</a> - Method in record class io.micronaut.serde.protobuf.<a href="io/micronaut/serde/protobuf/ProtoProperty.html" title="class in io.micronaut.serde.protobuf">ProtoProperty</a></dt>
@@ -3489,6 +3525,10 @@ format string rather than as an argument of one.</div>
 <dt><a href="io/micronaut/serde/config/annotation/SerdeConfig.html#FILTER" class="member-name-link">FILTER</a> - Static variable in annotation interface io.micronaut.serde.config.annotation.<a href="io/micronaut/serde/config/annotation/SerdeConfig.html" title="annotation interface in io.micronaut.serde.config.annotation">SerdeConfig</a></dt>
 <dd>
 <div class="block">Property filter name.</div>
+</dd>
+<dt><a href="io/micronaut/serde/support/util/ExactDecimalDecoder.html#find(io.micronaut.serde.Decoder)" class="member-name-link">find(Decoder)</a> - Static method in interface io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/ExactDecimalDecoder.html" title="interface in io.micronaut.serde.support.util">ExactDecimalDecoder</a></dt>
+<dd>
+<div class="block">Finds the decoder that gives exact decimals, the decoder itself or one it wraps.</div>
 </dd>
 <dt><a href="io/micronaut/serde/support/util/BeanInitializations.html#find(java.util.concurrent.ConcurrentMap,K,io.micronaut.serde.support.util.BeanInitializations.Creator,io.micronaut.serde.support.util.BeanInitializations.Initializer)" class="member-name-link">find(ConcurrentMap, K, BeanInitializations.Creator, BeanInitializations.Initializer)</a> - Static method in class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/BeanInitializations.html" title="class in io.micronaut.serde.support.util">BeanInitializations</a></dt>
 <dd>
@@ -3669,6 +3709,8 @@ the mapper, when it is not cached.</div>
 <div class="block">A number with a fractional part.</div>
 </dd>
 <dt><a href="io/micronaut/serde/support/serdes/Serdes.html#FLOAT_SERDE" class="member-name-link">FLOAT_SERDE</a> - Static variable in class io.micronaut.serde.support.serdes.<a href="io/micronaut/serde/support/serdes/Serdes.html" title="class in io.micronaut.serde.support.serdes">Serdes</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/serde/support/util/BufferedDecimal.html#floatValue()" class="member-name-link">floatValue()</a> - Method in class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/BufferedDecimal.html" title="class in io.micronaut.serde.support.util">BufferedDecimal</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/yaml/SerdeYamlConfiguration.WriteStyle.html#FLOW" class="member-name-link">FLOW</a> - Enum constant in enum class io.micronaut.serde.yaml.<a href="io/micronaut/serde/yaml/SerdeYamlConfiguration.WriteStyle.html" title="enum class in io.micronaut.serde.yaml">SerdeYamlConfiguration.WriteStyle</a></dt>
 <dd>
@@ -3993,6 +4035,13 @@ generated type, such as <code>List&lt;Self&gt;</code>.</div>
 <dt><a href="io/micronaut/serde/yaml/YamlDecoder.html#getBoolean()" class="member-name-link">getBoolean()</a> - Method in class io.micronaut.serde.yaml.<a href="io/micronaut/serde/yaml/YamlDecoder.html" title="class in io.micronaut.serde.yaml">YamlDecoder</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/bson/BsonWriterEncoder.html#getBsonWriter()" class="member-name-link">getBsonWriter()</a> - Method in class io.micronaut.serde.bson.<a href="io/micronaut/serde/bson/BsonWriterEncoder.html" title="class in io.micronaut.serde.bson">BsonWriterEncoder</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/serde/support/AbstractStreamDecoder.html#getBufferedDecimalNode()" class="member-name-link">getBufferedDecimalNode()</a> - Method in class io.micronaut.serde.support.<a href="io/micronaut/serde/support/AbstractStreamDecoder.html" title="class in io.micronaut.serde.support">AbstractStreamDecoder</a></dt>
+<dd>
+<div class="block">Decode the current floating-point <a href="io/micronaut/serde/support/AbstractStreamDecoder.TokenType.html#NUMBER"><code>AbstractStreamDecoder.TokenType.NUMBER</code></a> value as a numeric <code>JsonNode</code> to buffer, for a
+reader that may ask for it as an exact decimal.</div>
+</dd>
+<dt><a href="io/micronaut/serde/yaml/YamlDecoder.html#getBufferedDecimalNode()" class="member-name-link">getBufferedDecimalNode()</a> - Method in class io.micronaut.serde.yaml.<a href="io/micronaut/serde/yaml/YamlDecoder.html" title="class in io.micronaut.serde.yaml">YamlDecoder</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/xml/tck/CustomBean.html#getC1()" class="member-name-link">getC1()</a> - Method in class io.micronaut.serde.xml.tck.<a href="io/micronaut/serde/xml/tck/CustomBean.html" title="class in io.micronaut.serde.xml.tck">CustomBean</a></dt>
 <dd>&nbsp;</dd>
@@ -5414,6 +5463,8 @@ runtime object deserializer produces; I/O failures pass through unchanged.</div>
 <dd>
 <div class="block">The bean properties as the introspection resolves them.</div>
 </dd>
+<dt><a href="io/micronaut/serde/support/util/BufferedDecimal.html#intValue()" class="member-name-link">intValue()</a> - Method in class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/BufferedDecimal.html" title="class in io.micronaut.serde.support.util">BufferedDecimal</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/jackson/jsonvalue/TokenError.html#INVALID_CLIENT" class="member-name-link">INVALID_CLIENT</a> - Enum constant in enum class io.micronaut.serde.jackson.jsonvalue.<a href="io/micronaut/serde/jackson/jsonvalue/TokenError.html" title="enum class in io.micronaut.serde.jackson.jsonvalue">TokenError</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/jackson/jsonvalue/TokenError.html#INVALID_GRANT" class="member-name-link">INVALID_GRANT</a> - Enum constant in enum class io.micronaut.serde.jackson.jsonvalue.<a href="io/micronaut/serde/jackson/jsonvalue/TokenError.html" title="enum class in io.micronaut.serde.jackson.jsonvalue">TokenError</a></dt>
@@ -6921,6 +6972,8 @@ string is read into an <code>int</code> property.</div>
 <dd>
 <div class="block">Returns the value of the <a href="./io/micronaut/serde/protobuf/ProtoProperty.html#param-longKind"><code>longKind</code></a> record component.</div>
 </dd>
+<dt><a href="io/micronaut/serde/support/util/BufferedDecimal.html#longValue()" class="member-name-link">longValue()</a> - Method in class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/BufferedDecimal.html" title="class in io.micronaut.serde.support.util">BufferedDecimal</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/toon/util/ToonEscapes.html#looksLikeScalar(java.lang.String)" class="member-name-link">looksLikeScalar(String)</a> - Static method in class io.micronaut.serde.toon.util.<a href="io/micronaut/serde/toon/util/ToonEscapes.html" title="class in io.micronaut.serde.toon.util">ToonEscapes</a></dt>
 <dd>
 <div class="block">Returns whether the given unindented content string represents a scalar value
@@ -7789,6 +7842,15 @@ when read, a scalar value is an identifier reference that may precede the refere
 <dt><a href="io/micronaut/serde/protobuf/ProtoSchema.html#of(java.lang.Class)" class="member-name-link">of(Class)</a> - Static method in class io.micronaut.serde.protobuf.<a href="io/micronaut/serde/protobuf/ProtoSchema.html" title="class in io.micronaut.serde.protobuf">ProtoSchema</a></dt>
 <dd>
 <div class="block">Resolve, and cache, the schema for a message type.</div>
+</dd>
+<dt><a href="io/micronaut/serde/support/util/BufferedDecimal.html#of(java.lang.String,double)" class="member-name-link">of(String, double)</a> - Static method in class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/BufferedDecimal.html" title="class in io.micronaut.serde.support.util">BufferedDecimal</a></dt>
+<dd>
+<div class="block">The number to buffer for a floating-point token.</div>
+</dd>
+<dt><a href="io/micronaut/serde/support/util/BufferedDecimal.html#of(java.math.BigDecimal,double,java.lang.String)" class="member-name-link">of(BigDecimal, double, String)</a> - Static method in class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/BufferedDecimal.html" title="class in io.micronaut.serde.support.util">BufferedDecimal</a></dt>
+<dd>
+<div class="block">The number to buffer for a floating-point token of a format that reads its decimals itself, whose text may not be
+written as a <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/math/BigDecimal.html" title="class or interface in java.math" class="external-link"><code>BigDecimal</code></a> reads one.</div>
 </dd>
 <dt><a href="io/micronaut/serde/exceptions/path/ReferencePath.html#ofCollection(java.lang.Class,io.micronaut.core.type.Argument,int)" class="member-name-link">ofCollection(Class, Argument, int)</a> - Static method in interface io.micronaut.serde.exceptions.path.<a href="io/micronaut/serde/exceptions/path/ReferencePath.html" title="interface in io.micronaut.serde.exceptions.path">ReferencePath</a></dt>
 <dd>
@@ -10187,6 +10249,8 @@ token.</div>
 </dd>
 <dt><a href="io/micronaut/serde/tck/tests/JsonSyntaxExceptionTest.html#testSyntaxException(io.micronaut.json.JsonMapper)" class="member-name-link">testSyntaxException(JsonMapper)</a> - Method in class io.micronaut.serde.tck.tests.<a href="io/micronaut/serde/tck/tests/JsonSyntaxExceptionTest.html" title="class in io.micronaut.serde.tck.tests">JsonSyntaxExceptionTest</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/serde/support/util/BufferedDecimal.html#text()" class="member-name-link">text()</a> - Method in class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/BufferedDecimal.html" title="class in io.micronaut.serde.support.util">BufferedDecimal</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/toon/tck/ScalarsBean.html#text()" class="member-name-link">text()</a> - Method in record class io.micronaut.serde.toon.tck.<a href="io/micronaut/serde/toon/tck/ScalarsBean.html" title="class in io.micronaut.serde.toon.tck">ScalarsBean</a></dt>
 <dd>
 <div class="block">Returns the value of the <a href="./io/micronaut/serde/toon/tck/ScalarsBean.html#param-text"><code>text</code></a> record component.</div>
@@ -10215,6 +10279,8 @@ token.</div>
 <dd>
 <div class="block">Returns the value of the <a href="./io/micronaut/serde/yaml/tck/RecordBean.html#param-title"><code>title</code></a> record component.</div>
 </dd>
+<dt><a href="io/micronaut/serde/support/util/BufferedDecimal.html#toBufferedNumber()" class="member-name-link">toBufferedNumber()</a> - Method in class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/BufferedDecimal.html" title="class in io.micronaut.serde.support.util">BufferedDecimal</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/protobuf/ProtobufEncoder.html#toByteArray()" class="member-name-link">toByteArray()</a> - Method in class io.micronaut.serde.protobuf.<a href="io/micronaut/serde/protobuf/ProtobufEncoder.html" title="class in io.micronaut.serde.protobuf">ProtobufEncoder</a></dt>
 <dd>
 <div class="block">Returns the encoded message.</div>
@@ -10228,6 +10294,8 @@ token.</div>
 <div class="block">Converts the exception to a conversion error.</div>
 </dd>
 <dt><a href="io/micronaut/serde/support/bind/SerdeJsonBeanPropertyBinderExceptionHandler.html#toConversionError(java.lang.Object,java.lang.Exception)" class="member-name-link">toConversionError(Object, Exception)</a> - Method in class io.micronaut.serde.support.bind.<a href="io/micronaut/serde/support/bind/SerdeJsonBeanPropertyBinderExceptionHandler.html" title="class in io.micronaut.serde.support.bind">SerdeJsonBeanPropertyBinderExceptionHandler</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/serde/support/util/BufferedDecimal.html#toExact()" class="member-name-link">toExact()</a> - Method in class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/BufferedDecimal.html" title="class in io.micronaut.serde.support.util">BufferedDecimal</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/jsonb/MicronautJsonbProvider.MicronautJsonb.html#toJson(java.lang.Object)" class="member-name-link">toJson(Object)</a> - Method in class io.micronaut.serde.jsonb.<a href="io/micronaut/serde/jsonb/MicronautJsonbProvider.MicronautJsonb.html" title="class in io.micronaut.serde.jsonb">MicronautJsonbProvider.MicronautJsonb</a></dt>
 <dd>&nbsp;</dd>
