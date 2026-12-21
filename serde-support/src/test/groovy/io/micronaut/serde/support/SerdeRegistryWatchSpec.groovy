@@ -217,8 +217,7 @@ class SerdeRegistryWatchSpec extends Specification {
 
         expect: "both are found for the registry, and the supplier comes first even when the consumer is found first"
         search.holdersOf([context.getActiveBeanRegistrations(SerdeRegistry).first()]).first()*.bean().toSet() == [consumer, supplier].toSet()
-        search.recreationOrder(context.getActiveBeanRegistrations(SerdeRegistry).toList(), [[consumerRegistration, supplierRegistration]]).collect { it*.bean() }.flatten().collect { System.identityHashCode(it) } ==
-            [supplier, consumer].collect { System.identityHashCode(it) }
+        sameBeans(search.recreationOrder(context.getActiveBeanRegistrations(SerdeRegistry).toList(), [[consumerRegistration, supplierRegistration]]).collect { it*.bean() }.flatten(), [supplier, consumer])
 
         when: 'a serializer that takes precedence over the generated one is registered'
         registerCustom(context, type)
@@ -250,7 +249,7 @@ class SerdeRegistryWatchSpec extends Specification {
 
         expect: "both are found for the registry, and the supplier comes first even when the consumer is found first"
         search.holdersOf(registries).first()*.bean().toSet().containsAll([consumer, supplier])
-        groups(search.recreationOrder(registries, [[consumerRegistration, supplierRegistration]])) == [identities([supplier]), identities([consumer])]
+        sameGroups(search.recreationOrder(registries, [[consumerRegistration, supplierRegistration]]), [[supplier], [consumer]])
 
         when: 'a serializer that takes precedence over the generated one is registered'
         registerCustom(context, type)
@@ -282,7 +281,7 @@ class SerdeRegistryWatchSpec extends Specification {
 
         expect: "all are found for the registry, and the cycle is one group, recreated before the consumer even when it is found first"
         search.holdersOf(registries).first()*.bean().toSet() == [consumer, a, b].toSet()
-        groups(search.recreationOrder(registries, [found])) == [identities([a, b]), identities([consumer])]
+        sameGroups(search.recreationOrder(registries, [found]), [[a, b], [consumer]])
 
         when: 'a serializer that takes precedence over the generated one is registered'
         registerCustom(context, type)
@@ -319,12 +318,12 @@ class SerdeRegistryWatchSpec extends Specification {
             context.getActiveBeanRegistrations(Object).findAll { !it.is(dependentRegistration) && !it.is(ownerRegistration) }
 
         when:
-        List<Integer> retired = identities(search.retiredWith(members, active)*.bean())
+        List<?> retired = search.retiredWith(members, active)*.bean()
 
         then: "the owner, whose prototype may use the dependent as it is destroyed, comes before the dependent, and both before A"
-        retired.indexOf(System.identityHashCode(owner)) >= 0
-        retired.indexOf(System.identityHashCode(owner)) < retired.indexOf(System.identityHashCode(dependent))
-        retired.indexOf(System.identityHashCode(dependent)) < retired.indexOf(System.identityHashCode(a))
+        positionOf(retired, owner) >= 0
+        positionOf(retired, owner) < positionOf(retired, dependent)
+        positionOf(retired, dependent) < positionOf(retired, a)
 
         cleanup:
         context.close()
@@ -349,12 +348,12 @@ class SerdeRegistryWatchSpec extends Specification {
             context.getActiveBeanRegistrations(Object).findAll { !it.is(ownerRegistration) && !it.is(consumerRegistration) }
 
         when:
-        List<Integer> retired = identities(search.retiredWith(members, active)*.bean())
+        List<?> retired = search.retiredWith(members, active)*.bean()
 
         then: "the consumer, which received the owner itself, comes first, then the owner, then A"
-        retired.indexOf(System.identityHashCode(consumer)) >= 0
-        retired.indexOf(System.identityHashCode(consumer)) < retired.indexOf(System.identityHashCode(owner))
-        retired.indexOf(System.identityHashCode(owner)) < retired.indexOf(System.identityHashCode(a))
+        positionOf(retired, consumer) >= 0
+        positionOf(retired, consumer) < positionOf(retired, owner)
+        positionOf(retired, owner) < positionOf(retired, a)
 
         cleanup:
         context.close()
@@ -380,12 +379,12 @@ class SerdeRegistryWatchSpec extends Specification {
             context.getActiveBeanRegistrations(Object).findAll { !it.is(ownerRegistration) && !it.is(consumerRegistration) }
 
         when:
-        List<Integer> retired = identities(search.retiredWith(members, active)*.bean())
+        List<?> retired = search.retiredWith(members, active)*.bean()
 
         then: "the consumer, which received the owner itself, comes first, then the owner, then A"
-        retired.indexOf(System.identityHashCode(consumer)) >= 0
-        retired.indexOf(System.identityHashCode(consumer)) < retired.indexOf(System.identityHashCode(owner))
-        retired.indexOf(System.identityHashCode(owner)) < retired.indexOf(System.identityHashCode(a))
+        positionOf(retired, consumer) >= 0
+        positionOf(retired, consumer) < positionOf(retired, owner)
+        positionOf(retired, owner) < positionOf(retired, a)
 
         cleanup:
         context.close()
@@ -407,12 +406,12 @@ class SerdeRegistryWatchSpec extends Specification {
         when: 'the dependent is created again after the search took the singletons, as a recreation before the group may do'
         ((WatchableBeanContext) context).recreate(dependent)
         CycleDependent current = context.getBean(CycleDependent)
-        List<Integer> retired = identities(search.retiredWith(members, context.getActiveBeanRegistrations(Object))*.bean())
+        List<?> retired = search.retiredWith(members, context.getActiveBeanRegistrations(Object))*.bean()
 
         then: "the dependent retired is the one active now, which received A"
         !current.is(dependent)
-        retired.contains(System.identityHashCode(current))
-        !retired.contains(System.identityHashCode(dependent))
+        positionOf(retired, current) >= 0
+        positionOf(retired, dependent) < 0
 
         cleanup:
         context.close()
@@ -517,12 +516,16 @@ class SerdeRegistryWatchSpec extends Specification {
         context.close()
     }
 
-    private static List<List<Integer>> groups(List<List<BeanRegistration<?>>> groups) {
-        return groups.collect { identities(it*.bean()) }
+    private static boolean sameGroups(List<List<BeanRegistration<?>>> groups, List<List<?>> expected) {
+        return groups.size() == expected.size() && (0..<groups.size()).every { sameBeans(groups[it]*.bean(), expected[it]) }
     }
 
-    private static List<Integer> identities(List<?> beans) {
-        return beans.collect { System.identityHashCode(it) }
+    private static boolean sameBeans(List<?> beans, List<?> expected) {
+        return beans.size() == expected.size() && (0..<beans.size()).every { beans[it].is(expected[it]) }
+    }
+
+    private static int positionOf(List<?> beans, Object bean) {
+        return beans.findIndexOf { it.is(bean) }
     }
 
     private static ProviderHolders providerHolders(ApplicationContext context) {
