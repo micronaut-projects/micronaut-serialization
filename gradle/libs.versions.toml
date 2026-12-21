@@ -19,7 +19,7 @@ jmh = "1.37"
 lombok = "1.18.48"
 errorprone-gradle-plugin = "5.2.0"
 nullaway = "0.14.3"
-error_prone_core = "2.52.0"
+error_prone_core = "2.54.0"
 woodstox = "7.3.0"
 
 micronaut-platform = "5.2.6"
