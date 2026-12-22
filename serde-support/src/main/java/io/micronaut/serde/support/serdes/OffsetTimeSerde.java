@@ -23,7 +23,6 @@ import io.micronaut.serde.Encoder;
 import io.micronaut.serde.FormatConfiguration;
 import io.micronaut.serde.FormattedSerde;
 import io.micronaut.serde.Serializer;
-import io.micronaut.serde.config.DeserializationConfiguration;
 import io.micronaut.serde.config.SerdeConfiguration;
 import io.micronaut.serde.exceptions.SerdeException;
 import io.micronaut.serde.support.SerdeRegistrar;
@@ -49,37 +48,38 @@ final class OffsetTimeSerde implements FormattedSerde<OffsetTime>, SerdeRegistra
 
     private final DateTimeFormatter formatter;
     private final boolean arrayShape;
-    /**
-     * Whether the array shape writes the fraction in nanoseconds. A serializer decides it when it is specialized,
-     * from a context that has the features of the bean and of the property that hold the value, as
-     * {@link LocalTimeSerde} does. Null for the serde the registry holds, which is created without a context and
-     * reads the features of the call.
-     */
     @Nullable
-    private final Boolean writeNanos;
+    private final Boolean nanoseconds;
 
     OffsetTimeSerde() {
-        this(DateTimeFormatter.ISO_OFFSET_TIME, false, null);
+        this(DateTimeFormatter.ISO_OFFSET_TIME, false);
     }
 
     OffsetTimeSerde(SerdeConfiguration configuration) {
-        this(DateTimeFormatter.ISO_OFFSET_TIME, configuration.getTimeWriteShape() != SerdeConfiguration.TimeShape.STRING, null);
+        this(DateTimeFormatter.ISO_OFFSET_TIME, configuration.getTimeWriteShape() != SerdeConfiguration.TimeShape.STRING);
     }
 
-    private OffsetTimeSerde(DateTimeFormatter formatter, boolean arrayShape, @Nullable Boolean writeNanos) {
+    private OffsetTimeSerde(DateTimeFormatter formatter, boolean arrayShape) {
+        this(formatter, arrayShape, null);
+    }
+
+    /**
+     * @param formatter   The formatter
+     * @param arrayShape  Whether the array shape is used
+     * @param nanoseconds Whether the fraction of a second is written or read in nanoseconds, or {@code null} for the
+     *                    features in use
+     */
+    private OffsetTimeSerde(DateTimeFormatter formatter, boolean arrayShape, @Nullable Boolean nanoseconds) {
         this.formatter = formatter;
         this.arrayShape = arrayShape;
-        this.writeNanos = writeNanos;
+        this.nanoseconds = nanoseconds;
     }
 
     @Override
     public Serializer<OffsetTime> createSpecific(EncoderContext context, Argument<? extends OffsetTime> type) {
         context = SerdeFeatures.withFeatures(context, type.getAnnotationMetadata());
         FormatConfiguration format = FormatConfiguration.from(type.getAnnotationMetadata());
-        if (format != null) {
-            return createSpecific(context, type, format);
-        }
-        return arrayShape ? new OffsetTimeSerde(formatter, true, TemporalArrayShapeSupport.writeDateTimestampsAsNanos(context)) : this;
+        return format == null ? this : createSpecific(context, type, format);
     }
 
     @Override
@@ -87,9 +87,9 @@ final class OffsetTimeSerde implements FormattedSerde<OffsetTime>, SerdeRegistra
                                                  Argument<? extends OffsetTime> type,
                                                  FormatConfiguration format) {
         if (TemporalArrayShapeSupport.isNumericOrArrayShape(format)) {
-            return new OffsetTimeSerde(formatter(format), true, TemporalArrayShapeSupport.writeDateTimestampsAsNanos(context));
+            return new OffsetTimeSerde(formatter(format), true, TemporalArrayShapeSupport.writeDateTimestampsAsNanos(context, type, format));
         }
-        return new OffsetTimeSerde(formatter(format), false, null);
+        return new OffsetTimeSerde(formatter(format), false);
     }
 
     @Override
@@ -105,9 +105,9 @@ final class OffsetTimeSerde implements FormattedSerde<OffsetTime>, SerdeRegistra
                                                    Argument<? super OffsetTime> type,
                                                    FormatConfiguration format) throws SerdeException {
         if (TemporalArrayShapeSupport.isNumericOrArrayShape(format)) {
-            return new OffsetTimeSerde(formatter(format), true, null);
+            return new OffsetTimeSerde(formatter(format), true, TemporalArrayShapeSupport.readDateTimestampsAsNanos(context, type, format));
         }
-        return new OffsetTimeSerde(formatter(format), false, null);
+        return new OffsetTimeSerde(formatter(format), false);
     }
 
     @Override
@@ -117,7 +117,7 @@ final class OffsetTimeSerde implements FormattedSerde<OffsetTime>, SerdeRegistra
                 TemporalArrayShapeSupport.serializeLocalTime(
                     arrayEncoder,
                     value.toLocalTime(),
-                    writeNanos != null ? writeNanos : TemporalArrayShapeSupport.writeDateTimestampsAsNanos(context)
+                    nanoseconds == null ? TemporalArrayShapeSupport.writeDateTimestampsAsNanos(context) : nanoseconds
                 );
                 arrayEncoder.encodeString(value.getOffset().toString());
             }
@@ -129,7 +129,10 @@ final class OffsetTimeSerde implements FormattedSerde<OffsetTime>, SerdeRegistra
     @Override
     public OffsetTime deserialize(Decoder decoder, DecoderContext decoderContext, Argument<? super OffsetTime> type) throws IOException {
         if (arrayShape) {
-            return deserializeArray(decoder, decoderContext);
+            return deserializeArray(
+                decoder,
+                nanoseconds == null ? TemporalArrayShapeSupport.readDateTimestampsAsNanos(decoderContext) : nanoseconds
+            );
         }
         return OffsetTime.from(formatter.parse(decoder.decodeString()));
     }
@@ -157,7 +160,7 @@ final class OffsetTimeSerde implements FormattedSerde<OffsetTime>, SerdeRegistra
         return resolved;
     }
 
-    private static OffsetTime deserializeArray(Decoder decoder, DecoderContext context) throws IOException {
+    private static OffsetTime deserializeArray(Decoder decoder, boolean readNanos) throws IOException {
         List<String> values = new ArrayList<>(5);
         try (Decoder arrayDecoder = decoder.decodeArray(Argument.OBJECT_ARGUMENT)) {
             while (arrayDecoder.hasNextArrayValue()) {
@@ -173,10 +176,7 @@ final class OffsetTimeSerde implements FormattedSerde<OffsetTime>, SerdeRegistra
         int minute = intValue(decoder, values.get(1));
         int second = numericValues > 2 ? intValue(decoder, values.get(2)) : 0;
         int nano = numericValues > 3 ? intValue(decoder, values.get(3)) : 0;
-        if (!context.getFeatures().contains(DeserializationConfiguration.Feature.READ_DATE_TIMESTAMPS_AS_NANOSECONDS)) {
-            nano *= 1_000_000;
-        }
-        return OffsetTime.of(LocalTime.of(hour, minute, second, nano), ZoneOffset.of(offset));
+        return OffsetTime.of(LocalTime.of(hour, minute, second, TemporalArrayShapeSupport.fractionNanos(nano, readNanos)), ZoneOffset.of(offset));
     }
 
     private static int intValue(Decoder decoder, String value) throws IOException {

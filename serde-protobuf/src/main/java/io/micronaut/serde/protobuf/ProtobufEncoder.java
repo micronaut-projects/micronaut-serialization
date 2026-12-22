@@ -447,7 +447,9 @@ public final class ProtobufEncoder extends LimitingStream implements KeysAwareEn
     }
 
     private boolean omitDefault(ProtoProperty property, boolean defaultValue) {
-        return kind == Kind.MESSAGE && defaultValue && !property.explicitPresence();
+        // the serde of an opaque property chooses what it writes, so a zero it writes, such as Duration.ZERO or
+        // Instant.EPOCH under NUMBER_INT, is its value rather than the default of a scalar field, and is kept
+        return kind == Kind.MESSAGE && defaultValue && !property.explicitPresence() && !property.opaqueWireType();
     }
 
     private void beforeElement(boolean packable) throws IOException {
