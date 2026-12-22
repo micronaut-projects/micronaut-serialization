@@ -25,6 +25,7 @@ import io.micronaut.serde.config.CoercionPolicy.Coercion;
 import io.micronaut.serde.config.CoercionPolicy.Shape;
 import io.micronaut.serde.config.CoercionPolicy.Target;
 import io.micronaut.serde.exceptions.NullValueSerdeException;
+import io.micronaut.serde.support.util.ExactDecimalDecoder;
 import io.micronaut.serde.support.util.JsonNodeDecoder;
 import io.micronaut.serde.util.BinaryCodecUtil;
 import org.jspecify.annotations.Nullable;
@@ -43,7 +44,7 @@ import java.util.function.Function;
  * Abstract base class for stream-based {@link io.micronaut.serde.Decoder}s.
  */
 @Internal
-public abstract class AbstractStreamDecoder extends LimitingStream implements Decoder {
+public abstract class AbstractStreamDecoder extends LimitingStream implements Decoder, ExactDecimalDecoder {
 
     private static final String UNEXPECTED_TOKEN = "Unexpected token ";
 
@@ -137,23 +138,23 @@ public abstract class AbstractStreamDecoder extends LimitingStream implements De
         }
     }
 
-    private static JsonNode decodeObjectNode(AbstractStreamDecoder elementDecoder) throws IOException {
+    private static JsonNode decodeObjectNode(AbstractStreamDecoder elementDecoder, boolean exactDecimals) throws IOException {
         Map<String, JsonNode> result = new LinkedHashMap<>();
         while (true) {
             String key = elementDecoder.decodeKey();
             if (key == null) {
                 break;
             }
-            result.put(key, elementDecoder.decodeNode());
+            result.put(key, elementDecoder.decodeNode(exactDecimals));
         }
         elementDecoder.finishStructure();
         return JsonNode.createObjectNode(result);
     }
 
-    private static JsonNode decodeArrayNode(AbstractStreamDecoder elementDecoder) throws IOException {
+    private static JsonNode decodeArrayNode(AbstractStreamDecoder elementDecoder, boolean exactDecimals) throws IOException {
         List<JsonNode> result = new ArrayList<>();
         while (elementDecoder.hasNextArrayValue()) {
-            result.add(elementDecoder.decodeNode());
+            result.add(elementDecoder.decodeNode(exactDecimals));
         }
         elementDecoder.finishStructure();
         return JsonNode.createArrayNode(result);
@@ -548,6 +549,19 @@ public abstract class AbstractStreamDecoder extends LimitingStream implements De
         }
     }
 
+    /**
+     * Decode the current floating-point {@link TokenType#NUMBER} value as a numeric {@link JsonNode} to buffer, for a
+     * reader that may ask for it as an exact decimal. A decoder whose best number of a decimal is a {@code double} that
+     * cannot hold its digits gives a {@link io.micronaut.serde.support.util.BufferedDecimal} with them. The default implementation gives
+     * {@link #getBestNumberNode()}.
+     *
+     * @return The number value
+     * @throws java.io.IOException if an unrecoverable error occurs
+     */
+    protected JsonNode getBufferedDecimalNode() throws IOException {
+        return getBestNumberNode();
+    }
+
     private int decodeInteger(long min, long max, boolean stringsAsChars) throws IOException {
         TokenType currentToken = requireCurrentToken();
         preDecodeValue(currentToken);
@@ -885,23 +899,28 @@ public abstract class AbstractStreamDecoder extends LimitingStream implements De
 
     @Override
     public Decoder decodeBuffer() throws IOException {
-        JsonNode node = decodeNode();
+        // a buffered decimal keeps its digits, which the decoder of the buffer gives to a reader of exact decimals
+        JsonNode node = decodeNode(true);
         return JsonNodeDecoder.create(node, ourLimits(), coercionPolicy);
     }
 
     @Override
     public JsonNode decodeNode() throws IOException {
+        return decodeNode(false);
+    }
+
+    private JsonNode decodeNode(boolean exactDecimals) throws IOException {
         TokenType currentToken = requireCurrentToken();
         switch (currentToken) {
             case START_OBJECT:
-                return decodeObjectNode((AbstractStreamDecoder) decodeObject());
+                return decodeObjectNode((AbstractStreamDecoder) decodeObject(), exactDecimals);
             case START_ARRAY:
-                return decodeArrayNode((AbstractStreamDecoder) decodeArray());
+                return decodeArrayNode((AbstractStreamDecoder) decodeArray(), exactDecimals);
             case STRING, OTHER: // handle other as string
                 return JsonNode.createStringNode(decodeString());
             case NUMBER:
                 preDecodeValue(currentToken);
-                JsonNode bestNumberNode = getBestNumberNode();
+                JsonNode bestNumberNode = exactDecimals && isCurrentNumberFloat() ? getBufferedDecimalNode() : getBestNumberNode();
                 nextToken();
                 return bestNumberNode;
             case BOOLEAN:
@@ -912,6 +931,39 @@ public abstract class AbstractStreamDecoder extends LimitingStream implements De
             default:
                 throw createDeserializationException(UNEXPECTED_TOKEN + currentToken + ", expected value", null);
         }
+    }
+
+    /**
+     * Decodes the next value as {@link #decodeArbitrary()} does, except that a number keeps the type of its token: an
+     * integer token is an integer, whatever the number the decoder materialises for it, and a floating-point token is
+     * the decimal the decoder reads it as, which keeps its digits where the format does. A single element array is
+     * unwrapped to its element, as a scalar read unwraps it, if the coercion policy allows it.
+     *
+     * @return The value
+     * @throws IOException If an unrecoverable error occurs
+     */
+    @Override
+    public @Nullable Object decodeArbitraryExactDecimal() throws IOException {
+        TokenType currentToken = requireCurrentToken();
+        if (currentToken == TokenType.START_ARRAY && coercionPolicy.isAllowed(Coercion.UNWRAP_SINGLE_VALUE_ARRAY)
+            && beginUnwrapArray(currentToken)) {
+            Object unwrapped = decodeArbitraryExactDecimal();
+            if (endUnwrapArray()) {
+                return unwrapped;
+            }
+            throw createDeserializationException("Expected one value, but got array of multiple values", null);
+        }
+        if (currentToken != TokenType.NUMBER) {
+            return decodeArbitrary();
+        }
+        preDecodeValue(currentToken);
+        boolean floating = isCurrentNumberFloat();
+        Number number = floating ? getBigDecimal() : getBestNumber();
+        if (!floating && number instanceof BigDecimal decimal) {
+            number = decimal.toBigInteger();
+        }
+        nextToken();
+        return number;
     }
 
     @Nullable

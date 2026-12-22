@@ -269,4 +269,182 @@ public enum Path {
         cleanup:
         context.close()
     }
+
+    void "wrapped CopyOnWriteArrayList preserves snapshot iteration when backing list shrinks mid-serialization"() {
+        given:
+        def context = buildContext('test.Item', '''
+package test;
+
+import io.micronaut.core.type.Argument;
+import io.micronaut.serde.Encoder;
+import io.micronaut.serde.Serializer;
+import io.micronaut.serde.annotation.Serdeable;
+import jakarta.inject.Singleton;
+import java.io.IOException;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+@Serdeable
+public record Item(String value) {
+    public static CopyOnWriteArrayList<Item> backing;
+}
+
+@Singleton
+class ShrinkingItemSerializer implements Serializer<Item> {
+    @Override
+    public void serialize(Encoder encoder, EncoderContext context, Argument<? extends Item> type, Item value) throws IOException {
+        encoder.encodeString(value.value());
+        if (Item.backing != null && "first".equals(value.value())) {
+            Item.backing.remove(Item.backing.size() - 1);
+        }
+    }
+}
+''', true, [:])
+        def itemClass = context.classLoader.loadClass('test.Item')
+        def copyOnWriteItems = new java.util.concurrent.CopyOnWriteArrayList([
+            itemClass.getDeclaredConstructor(String).newInstance('first'),
+            itemClass.getDeclaredConstructor(String).newInstance('second'),
+            itemClass.getDeclaredConstructor(String).newInstance('third')
+        ])
+        itemClass.getDeclaredField('backing').set(null, copyOnWriteItems)
+        def wrappedItems = Collections.unmodifiableList(copyOnWriteItems)
+
+        def copyOnWriteStrings = new java.util.concurrent.CopyOnWriteArrayList(['first', 'second', 'third'])
+        def wrappedStrings = Collections.unmodifiableList(copyOnWriteStrings)
+        def registry = context.getBean(io.micronaut.serde.SerdeRegistry)
+        def stringListArg = Argument.listOf(String)
+        def encoderContext = registry.newEncoderContext(null)
+        def stringListSerializer = registry.findSerializer(stringListArg).createSpecific(encoderContext, stringListArg)
+        def stringOut = new ByteArrayOutputStream()
+        def generator = new tools.jackson.core.json.JsonFactory().createGenerator(stringOut)
+        def baseEncoder = JacksonEncoder.create(generator, io.micronaut.serde.LimitingStream.DEFAULT_LIMITS)
+        def mutatingEncoder = new io.micronaut.serde.Encoder() {
+            @Delegate
+            io.micronaut.serde.Encoder delegate = baseEncoder
+
+            @Override
+            io.micronaut.serde.Encoder encodeArray(Argument<?> type) {
+                def child = baseEncoder.encodeArray(type)
+                return new io.micronaut.serde.Encoder() {
+                    @Delegate
+                    io.micronaut.serde.Encoder childDelegate = child
+
+                    @Override
+                    void encodeString(String value) throws IOException {
+                        child.encodeString(value)
+                        if (value == 'first') {
+                            copyOnWriteStrings.remove(copyOnWriteStrings.size() - 1)
+                        }
+                    }
+                }
+            }
+        }
+
+        when:
+        def itemsJson = jsonMapper.writeValueAsString(Argument.listOf(itemClass), wrappedItems)
+        stringListSerializer.serialize(mutatingEncoder, encoderContext, stringListArg, wrappedStrings)
+        generator.close()
+
+        then:
+        itemsJson == '["first","second","third"]'
+        copyOnWriteItems.size() == 2
+        stringOut.toString('UTF-8') == '["first","second","third"]'
+        copyOnWriteStrings.size() == 2
+
+        cleanup:
+        itemClass.getDeclaredField('backing').set(null, null)
+        context.close()
+    }
+
+    void "existing mapper honors live prettyPrint and jsonViewEnabled configuration changes"() {
+        given:
+        def context = buildContext('test.ViewedBean', '''
+package test;
+
+import com.fasterxml.jackson.annotation.JsonView;
+import io.micronaut.serde.annotation.Serdeable;
+
+public class ViewedBean {
+    public interface Summary {}
+    public interface Detail extends Summary {}
+
+    @Serdeable
+    public static class Payload {
+        @JsonView(Summary.class)
+        private String summary;
+        @JsonView(Detail.class)
+        private String detail;
+
+        public String getSummary() { return summary; }
+        public void setSummary(String summary) { this.summary = summary; }
+        public String getDetail() { return detail; }
+        public void setDetail(String detail) { this.detail = detail; }
+    }
+}
+''', true, [:])
+        def summaryView = context.classLoader.loadClass('test.ViewedBean$Summary')
+        def payloadClass = context.classLoader.loadClass('test.ViewedBean$Payload')
+        def viewedArg = Argument.of(
+            payloadClass,
+            'payload',
+            new io.micronaut.inject.annotation.MutableAnnotationMetadata().tap {
+                addAnnotation('com.fasterxml.jackson.annotation.JsonView', [value: summaryView])
+            }
+        )
+        def baseSerdeConfig = context.getBean(io.micronaut.serde.config.SerdeConfiguration)
+        boolean liveViewsEnabled = false
+        def mutableSerdeConfig = new io.micronaut.serde.config.SerdeConfiguration() {
+            @Delegate
+            io.micronaut.serde.config.SerdeConfiguration delegate = baseSerdeConfig
+
+            @Override
+            boolean isJsonViewEnabled() {
+                return liveViewsEnabled
+            }
+        }
+        def jacksonConfig = new SerdeJacksonConfiguration()
+        def mapper = new JacksonJsonMapper(context.getBean(io.micronaut.serde.SerdeRegistry), mutableSerdeConfig, jacksonConfig)
+        def input = '{"summary":"ok","detail":"secret"}'
+
+        expect:
+        mapper.writeValueAsString([a: 1]) == '{"a":1}'
+        mapper.readValue(input, viewedArg).detail == 'secret'
+
+        when:
+        jacksonConfig.setPrettyPrint(true)
+        liveViewsEnabled = true
+        def pretty = mapper.writeValueAsString([a: 1])
+        def filteredRead = mapper.readValue(input, viewedArg)
+        def updatedTarget = payloadClass.getDeclaredConstructor().newInstance()
+        mapper.updateValue(updatedTarget, viewedArg, input.bytes)
+
+        then:
+        pretty.contains('\n')
+        filteredRead.summary == 'ok'
+        filteredRead.detail == null
+        updatedTarget.summary == 'ok'
+        updatedTarget.detail == null
+
+        cleanup:
+        context.close()
+    }
+
+    void "writeValueAsBytes handles multi-chunk payloads accurately"() {
+        given:
+        def context = ApplicationContext.run()
+        def mapper = context.getBean(JsonMapper)
+        List<String> items = (0..<1000).collect { ("entry-" + it + "-" + ('x' * 40)).toString() }
+        def arg = Argument.listOf(String)
+
+        when:
+        byte[] bytes = mapper.writeValueAsBytes(arg, items)
+        List<String> roundTrip = mapper.readValue(bytes, arg)
+
+        then:
+        bytes.length > 40_000
+        roundTrip == items
+
+        cleanup:
+        context.close()
+    }
 }
