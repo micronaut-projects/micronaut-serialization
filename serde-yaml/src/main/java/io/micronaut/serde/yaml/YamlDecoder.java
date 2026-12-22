@@ -15,10 +15,12 @@
  */
 package io.micronaut.serde.yaml;
 
+import io.micronaut.json.tree.JsonNode;
 import io.micronaut.serde.config.CoercionPolicy;
 import io.micronaut.serde.exceptions.InvalidFormatException;
 import io.micronaut.serde.exceptions.SerdeException;
 import io.micronaut.serde.support.AbstractStreamDecoder;
+import io.micronaut.serde.support.util.BufferedDecimal;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.snakeyaml.engine.v2.api.lowlevel.Parse;
@@ -322,6 +324,20 @@ public final class YamlDecoder extends AbstractStreamDecoder {
         } catch (NumberFormatException e) {
             throw invalidNumber(value, e);
         }
+    }
+
+    @Override
+    protected JsonNode getBufferedDecimalNode() throws IOException {
+        String value = scalarValue();
+        try {
+            // the best number of a decimal is a double, which may not hold its digits: they are kept, with its text
+            if (YamlNumbers.parse(value) instanceof Double doubleValue) {
+                return JsonNode.createNumberNode(BufferedDecimal.of(YamlNumbers.parseBigDecimal(value), doubleValue, value));
+            }
+        } catch (NumberFormatException _) {
+            // not a decimal, such as .inf or .nan: the double it is
+        }
+        return getBestNumberNode();
     }
 
     @Override
