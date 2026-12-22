@@ -12,9 +12,11 @@ import io.micronaut.serde.exceptions.SerdeException;
 import io.micronaut.serde.util.GeneratedSerdeWholeFloatsUtil;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -74,9 +76,32 @@ class ScalarSerializerLookupTest {
         }
     }
 
+    @Test
+    void aLookupAnswersForTheTypesItReadAsResolvedWhenAnotherLookupDroppedThem() {
+        try (ApplicationContext ctx = ApplicationContext.run()) {
+            CountingRegistry registry = new CountingRegistry(ctx);
+            assertTrue(GeneratedSerdeWholeFloatsUtil.hasBuiltInSerializers(
+                registry.newEncoderContext(Object.class), GeneratedSerdeWholeFloatsUtil.INT));
+
+            // While String is resolved, a lookup that read the state before int was resolved writes what it
+            // resolved and drops int, as two lookups on different threads can
+            registry.whileResolving = type -> {
+                if (type == String.class) {
+                    registry.dropResolvedScalarTypes();
+                }
+            };
+
+            assertTrue(GeneratedSerdeWholeFloatsUtil.hasBuiltInSerializers(
+                registry.newEncoderContext(Object.class),
+                GeneratedSerdeWholeFloatsUtil.INT | GeneratedSerdeWholeFloatsUtil.STRING));
+            assertEquals(List.of(int.class, Integer.class, String.class), registry.resolved);
+        }
+    }
+
     private static final class CountingRegistry extends DefaultSerdeRegistry {
         private final List<Class<?>> resolved = new ArrayList<>();
         private Class<?> notBuiltIn;
+        private Consumer<Class<?>> whileResolving = type -> { };
 
         private CountingRegistry(ApplicationContext ctx) {
             super(
@@ -97,7 +122,18 @@ class ScalarSerializerLookupTest {
         @Override
         boolean selectsBuiltInScalarSerializer(Argument<?> type) {
             resolved.add(type.getType());
+            whileResolving.accept(type.getType());
             return type.getType() != notBuiltIn && super.selectsBuiltInScalarSerializer(type);
+        }
+
+        private void dropResolvedScalarTypes() {
+            try {
+                Field state = DefaultSerdeRegistry.class.getDeclaredField("scalarSerializers");
+                state.setAccessible(true);
+                state.setLong(this, 0L);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
         }
     }
 }
