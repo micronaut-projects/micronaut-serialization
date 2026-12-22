@@ -913,6 +913,63 @@ record Test(String name, $propertyAnnotation double value) {
         'another feature beside the feature' | '@Features(with = {"WRITE_WHOLE_FLOATS_AS_INTEGERS", "WRITE_SORTED_MAP_ENTRIES"})' | ''
     }
 
+    @Unroll
+    void "a bean that #sets the feature is read by the runtime deserializer, which uses a deserializer the application registered"() {
+        given: 'a deserializer of the application that the registry selects for Integer'
+        String source = """
+package test;
+$IMPORTS
+import io.micronaut.context.annotation.Primary;
+import io.micronaut.core.type.Argument;
+import io.micronaut.serde.Decoder;
+import io.micronaut.serde.Deserializer;
+import jakarta.inject.Singleton;
+import java.io.IOException;
+
+@Serdeable
+$typeAnnotation
+record Test(String name, Integer id, double value) {
+}
+
+@Singleton
+@Primary
+class ItemDeserializer implements Deserializer<Integer> {
+    @Override
+    public Integer deserialize(Decoder decoder, DecoderContext context, Argument<? super Integer> type) throws IOException {
+        return Integer.valueOf(decoder.decodeString().substring("item-".length()));
+    }
+}
+"""
+        String json = '{"name":"a","id":"item-7","value":900}'
+
+        expect: 'the bean keeps its generated serializer and has no generated deserializer'
+        [[:], ['micronaut.serde.deserialization.disable-generated-deserializer': true]].collect { Map<String, Object> properties ->
+            def context = buildContext('test.Test', source, true, properties)
+            try {
+                context.classLoader.loadClass('test.SerdeTestSerializer')
+                assert !hasClass(context, 'test.SerdeTestDeserializer')
+                def read = jsonMapper.readValue(json, argumentOf(context, 'test.Test'))
+                [read.name, read.id, read.value]
+            } finally {
+                context.close()
+            }
+        } == [['a', 7, 900d], ['a', 7, 900d]]
+
+        where:
+        sets       | typeAnnotation
+        'enables'  | WITH_FEATURE
+        'disables' | WITHOUT_FEATURE
+    }
+
+    private static boolean hasClass(ApplicationContext context, String className) {
+        try {
+            context.classLoader.loadClass(className)
+            return true
+        } catch (ClassNotFoundException ignored) {
+            return false
+        }
+    }
+
     void "the feature of a bean reaches the beans it holds"() {
         given:
         def context = buildContext('test.Outer', """

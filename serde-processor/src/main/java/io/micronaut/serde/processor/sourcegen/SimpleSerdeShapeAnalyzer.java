@@ -280,6 +280,14 @@ public final class SimpleSerdeShapeAnalyzer {
             && analysis.failBoth(FallbackReason.UNSUPPORTED_SHAPE)) {
             return true;
         }
+        // Only the generated serializers write the features a type sets. A generated deserializer reads a scalar
+        // property itself, not with a deserializer the application registered for its type, so a type that sets
+        // a feature keeps the runtime deserializer.
+        if (analysis.deserializerOpen()
+            && hasFeatureOverrides(element.getAnnotationMetadata())
+            && analysis.failDeserializer(FallbackReason.UNSUPPORTED_SHAPE)) {
+            return true;
+        }
         if (analysis.open() && hasUnsupportedIgnoredConfig(element, propertyExclusionSupported) && analysis.failBoth(FallbackReason.UNSUPPORTED_SHAPE)) {
             return true;
         }
@@ -1067,6 +1075,11 @@ public final class SimpleSerdeShapeAnalyzer {
      */
     private boolean hasBindableDefaultValue(AnnotationMetadata annotationMetadata) {
         return annotationMetadata.stringValue(BINDABLE, BINDABLE_DEFAULT_VALUE).isPresent();
+    }
+
+    private boolean hasFeatureOverrides(AnnotationMetadata annotationMetadata) {
+        return annotationMetadata.stringValues(SerdeConfig.class, SerdeConfig.FEATURES_WITH).length > 0
+            || annotationMetadata.stringValues(SerdeConfig.class, SerdeConfig.FEATURES_WITHOUT).length > 0;
     }
 
     private boolean hasSerializeAsOverride(Element element) {
