@@ -426,8 +426,9 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
         int unresolved = scalars & ~(int) state;
         if (unresolved != 0) {
             int builtIn = GeneratedSerdeWholeFloatsUtil.builtInSerializers(unresolved, this::selectsBuiltInScalarSerializer);
-            // Two threads that resolve different types can lose one of the updates, which is resolved again
-            state = scalarSerializers | Integer.toUnsignedLong(unresolved) | (long) builtIn << Integer.SIZE;
+            // Two threads that resolve different types can lose one of the updates, which is resolved again by a
+            // later call. What this call read first is kept, so it answers for every type it found resolved.
+            state |= scalarSerializers | Integer.toUnsignedLong(unresolved) | (long) builtIn << Integer.SIZE;
             scalarSerializers = state;
         }
         return ((int) (state >>> Integer.SIZE) & scalars) == scalars;
