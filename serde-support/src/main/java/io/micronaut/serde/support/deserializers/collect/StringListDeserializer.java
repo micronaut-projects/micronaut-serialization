@@ -52,6 +52,9 @@ final class StringListDeserializer implements FormattedDeserializer<ArrayList<St
                                 DecoderContext context,
                                 Argument<? super ArrayList<String>> type,
                                 ArrayList<String> value) throws IOException {
+        if (decoder instanceof StringListDecoder stringListDecoder && stringListDecoder.decodeStringListInto(value, type)) {
+            return;
+        }
         final Decoder arrayDecoder = decoder.decodeArray();
         int index = 0;
         try {
