@@ -30,5 +30,6 @@ builders: Builders
 serdes: Custom Serializers & Deserializers
 serdeImport: Enabling Serialization of External Classes
 keys: Custom Key Converters
+devReload: Development Mode Reloading
 breaks: Breaking Changes
 repository: Repository
