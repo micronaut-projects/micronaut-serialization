@@ -17,6 +17,11 @@ snippet::example.Book[project-base="doc-examples/example-bson", source="main"]
 [.lang-python]
 NOTE: The third callout has no Python counterpart: the `@dataclass` generates the creator, so there is nothing to annotate with `@BsonCreator`.
 
+[.lang-scala]
+--
+NOTE: The third callout has no Scala counterpart: the constructor of a case class is the creator, so there is nothing to annotate with `@BsonCreator`.
+--
+
 Once you have a type that can be serialized and deserialized you can use the api:serde.ObjectMapper[] interface to do so:
 
 snippet::example.BookTest[project-base="doc-examples/example"]

@@ -8,10 +8,21 @@ There are no serialization annotations present on this type and an attempt to se
 
 To resolve this you can add ann:serde.annotation.SerdeImport[] to a central location in your project (typically the `Application` class):
 
+[.lang-java.lang-kotlin.lang-groovy.lang-python]
+--
 [source,java]
 ----
 @SerdeImport(Product.class)
 ----
+--
+
+[.lang-scala]
+--
+[source,scala]
+----
+@SerdeImport(value = classOf[Product])
+----
+--
 
 Note that if you wish to apply customizations the imported class then you can additionally supply a mixin class. For example:
 

@@ -6,5 +6,10 @@ dependency:micronaut-serde-processor[groupId="io.micronaut.serde",scope="annotat
 
 NOTE: For Kotlin, add the `micronaut-serde-processor` dependency in https://docs.micronaut.io/4.4.3/guide/#kaptOrKsp[kapt or ksp scope], for Groovy add `micronaut-serde-processor` in compileOnly scope, and for Python add it to the `build` dependencies of `pyproject.toml` as shown above.
 
+[.lang-scala]
+--
+NOTE: For Scala, add `micronaut-serde-processor` to the compile classpath, for example with the `compileOnly` configuration in Gradle. The Micronaut compiler plugin for Scala loads processors from there instead of from an annotation processor path. Also add `io.micronaut.scala:micronaut-runtime-scala` to the runtime classpath, which reads and writes `Option`, Scala collections and enums.
+--
+
 You should then choose a combination of Annotation-based programming model and runtime implementation that you desire.
 
