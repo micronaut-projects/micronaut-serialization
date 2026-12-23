@@ -250,7 +250,8 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
             } else {
                 serializer = (Serializer<? super T>) findSerializer(context, argument);
             }
-            final Encoder encoder = JacksonEncoder.create(gen, streamLimits);
+            // the generator is one of the factory that this mapper builds
+            final Encoder encoder = JacksonEncoder.createWithDefaultQuote(gen, streamLimits);
             serializer.serialize(encoder, context, argument, value);
         }
     }

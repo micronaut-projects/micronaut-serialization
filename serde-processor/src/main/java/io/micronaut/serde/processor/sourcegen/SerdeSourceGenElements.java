@@ -43,6 +43,7 @@ import java.util.Iterator;
 @Internal
 public final class SerdeSourceGenElements {
 
+    private static final Method ITERATOR_METHOD = ReflectionUtils.getRequiredMethod(Iterable.class, "iterator");
     private static final Method HAS_NEXT_METHOD = ReflectionUtils.getRequiredMethod(Iterator.class, "hasNext");
     private static final Method NEXT_METHOD = ReflectionUtils.getRequiredMethod(Iterator.class, "next");
     private static final Method ENCODE_NULL_METHOD = ReflectionUtils.getRequiredMethod(Encoder.class, "encodeNull");
@@ -85,7 +86,7 @@ public final class SerdeSourceGenElements {
             .addParameter("type", TypeDef.of(Argument.class))
             .addParameter("elementType", TypeDef.of(Argument.class))
             .addParameter("values", TypeDef.of(Iterable.class))
-            .addParameter("elements", TypeDef.of(Iterator.class))
+            .addParameter("elements", TypeDef.of(Iterable.class))
             .addThrows(TypeDef.of(IOException.class))
             .build((aThis, parameters) -> {
                 VariableDef encoder = parameters.get(0);
@@ -95,16 +96,17 @@ public final class SerdeSourceGenElements {
                 VariableDef values = parameters.get(4);
                 VariableDef elements = parameters.get(5);
                 return ExpressionDef.constant(0).newLocal("index", index -> {
-                    StatementDef loop = elements.invoke(HAS_NEXT_METHOD).isTrue().whileLoop(StatementDef.multi(
-                        elements.invoke(NEXT_METHOD).cast(beanType).newLocal("value", value -> value.isNull().ifTrue(
-                            StatementDef.multi(encoder.invoke(ENCODE_NULL_METHOD)),
-                            encoder.invoke(ENCODE_OBJECT_METHOD, elementType).newLocal("objectEncoder", objectEncoder -> StatementDef.multi(
-                                properties.write(aThis, objectEncoder, context, elementType, value),
-                                objectEncoder.invoke(FINISH_STRUCTURE_METHOD)
-                            ))
-                        )),
-                        index.assign(index.math(ExpressionDef.MathBinaryOperation.OpType.ADDITION, ExpressionDef.constant(1)))
-                    ));
+                    StatementDef loop = elements.invoke(ITERATOR_METHOD).newLocal("iterator", iterator ->
+                        iterator.invoke(HAS_NEXT_METHOD).isTrue().whileLoop(StatementDef.multi(
+                            iterator.invoke(NEXT_METHOD).cast(beanType).newLocal("value", value -> value.isNull().ifTrue(
+                                StatementDef.multi(encoder.invoke(ENCODE_NULL_METHOD)),
+                                encoder.invoke(ENCODE_OBJECT_METHOD, elementType).newLocal("objectEncoder", objectEncoder -> StatementDef.multi(
+                                    properties.write(aThis, objectEncoder, context, elementType, value),
+                                    objectEncoder.invoke(FINISH_STRUCTURE_METHOD)
+                                ))
+                            )),
+                            index.assign(index.math(ExpressionDef.MathBinaryOperation.OpType.ADDITION, ExpressionDef.constant(1)))
+                        )));
                     return StatementDef.doTry(loop).doCatch(ClassTypeDef.of(SerdeException.class), failure ->
                         ClassTypeDef.of(GeneratedSerdeExceptionUtil.class)
                             .invokeStatic(WITH_ELEMENT_PATH_METHOD, failure, values, type, index)

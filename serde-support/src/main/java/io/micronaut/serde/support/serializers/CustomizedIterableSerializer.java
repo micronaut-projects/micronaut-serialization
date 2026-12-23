@@ -57,7 +57,7 @@ final class CustomizedIterableSerializer<T> extends AbstractIterableSerializer<T
         throws IOException {
         try (Encoder array = encoder.encodeArray(type)) {
             if (elementsSerializer != null) {
-                Iterator<T> elements = isDirectIndexedList(value) ? new IndexedElements<>((List<T>) value) : value.iterator();
+                Iterable<T> elements = isDirectIndexedList(value) ? () -> new IndexedElements<>((List<T>) value) : value;
                 elementsSerializer.serializeElements(array, context, type, generic, value, elements);
             } else if (isDirectIndexedList(value)) {
                 serializeIndexedList(array, context, type, (List<T>) value);

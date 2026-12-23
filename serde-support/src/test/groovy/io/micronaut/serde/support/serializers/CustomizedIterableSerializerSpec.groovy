@@ -60,7 +60,7 @@ class CustomizedIterableSerializerSpec extends Specification {
 
         @Override
         void serializeElements(Encoder encoder, Serializer.EncoderContext context, Argument<? extends Iterable<? extends Integer>> type,
-                               Argument<? extends Integer> elementType, Iterable<? extends Integer> values, Iterator<? extends Integer> elements) {
+                               Argument<? extends Integer> elementType, Iterable<? extends Integer> values, Iterable<? extends Integer> elements) {
             lists.add([encoder, type, elementType, values, elements.toList()])
         }
     }

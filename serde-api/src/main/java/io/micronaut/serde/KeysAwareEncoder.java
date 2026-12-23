@@ -41,7 +41,7 @@ public interface KeysAwareEncoder extends Encoder {
 
     /**
      * The encoder where it {@link #requiresKeys() has to be given the key set}, and {@code null} where
-     * {@link Encoder#encodeKey(String)} writes the same for a name without characters that a format can escape.
+     * {@link Encoder#encodeKey(String)} writes the same.
      *
      * @param encoder The encoder
      * @return The keys-aware encoder, or {@code null} for an encoder that is given names
@@ -53,8 +53,8 @@ public interface KeysAwareEncoder extends Encoder {
 
     /**
      * Whether this encoder has to be given the key set. An encoder that writes the same for the name of a key, and as
-     * fast for one that is a constant, returns {@code false}, so that generated code names the key. That is asked only
-     * for names of ASCII letters, digits and a few characters that no format escapes. Others come from the key set.
+     * fast for one that is a constant, returns {@code false}, so that generated code names the key. One that
+     * cannot tell, as for the settings of a generator that it was given, returns {@code true}.
      *
      * @return Whether the key set says more than the name of a key
      * @since 3.3
@@ -84,23 +84,6 @@ public interface KeysAwareEncoder extends Encoder {
      */
     default void encodeStringValue(Keys values, int index) throws IOException {
         encodeString(KeysSupport.keyAt(values, index));
-    }
-
-    /**
-     * Encode a key by index from the supplied key set with any encoder.
-     *
-     * @param encoder The encoder
-     * @param keys The keys
-     * @param index The key index
-     * @throws IOException If an unrecoverable error occurs
-     * @since 3.3
-     */
-    static void encodeKey(Encoder encoder, Keys keys, int index) throws IOException {
-        if (encoder instanceof KeysAwareEncoder keysAwareEncoder) {
-            keysAwareEncoder.encodeKey(keys, index);
-        } else {
-            encoder.encodeKey(KeysSupport.keyAt(keys, index));
-        }
     }
 
     /**

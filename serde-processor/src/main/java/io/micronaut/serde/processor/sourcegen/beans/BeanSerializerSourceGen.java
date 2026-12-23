@@ -539,7 +539,6 @@ public final class BeanSerializerSourceGen {
             objectEncoder,
             keyEncoder,
             serializerClassTypeDef.getStaticField(KEYS_FIELD, KEYS_TYPE),
-            property.name(),
             serializerClassTypeDef.getStaticField(indexedName("KEY", index), STRING_TYPE),
             index
         );

@@ -17,7 +17,9 @@ package io.micronaut.serde.jackson.compiletime
 
 import io.micronaut.context.ApplicationContext
 import io.micronaut.core.type.Argument
+import io.micronaut.serde.Encoder
 import io.micronaut.serde.KeysAwareEncoder
+import io.micronaut.serde.LimitingStream
 import io.micronaut.serde.SerdeRegistry
 import io.micronaut.serde.Serializer
 import io.micronaut.serde.exceptions.SerdeException
@@ -29,6 +31,7 @@ import io.micronaut.serde.util.GeneratedElementsSerializer
 import spock.lang.AutoCleanup
 import spock.lang.Shared
 import spock.lang.Specification
+import tools.jackson.core.io.SerializedString
 import tools.jackson.core.json.JsonFactory
 import tools.jackson.core.json.JsonWriteFeature
 
@@ -39,6 +42,8 @@ import tools.jackson.core.json.JsonWriteFeature
 class GeneratedListParitySpec extends Specification {
 
     private static final List<String> INCLUSIONS = ['ALWAYS', 'NON_NULL', 'NON_ABSENT', 'NON_EMPTY', 'NON_DEFAULT', 'NEVER']
+    private static final Closure<Encoder> MAPPER = { JacksonEncoder.createWithDefaultQuote(it, LimitingStream.DEFAULT_LIMITS) }
+    private static final Closure<Encoder> ANY_GENERATOR = { JacksonEncoder.create(it) }
 
     @Shared
     @AutoCleanup
@@ -158,42 +163,85 @@ class GeneratedListParitySpec extends Specification {
         actual.message == expected.message
     }
 
+    void 'a list that has no iterator fails as it does with the runtime serializers'() {
+        given:
+        Argument type = Argument.of(Iterable, Small)
+
+        when:
+        Throwable expected = failure(runtime, type, new UnreadableElements())
+        Throwable actual = failure(generated, type, new UnreadableElements())
+
+        then:
+        actual.class == expected.class
+        actual.message == expected.message
+        actual.path.toString() == expected.path.toString()
+        actual.path.toString().contains('[0]')
+    }
+
     void 'keys are written as the runtime serializers write them with #setting'() {
         given:
         Argument type = Argument.listOf(Wide)
         def values = [new Wide(1, 'ö', "it's", true, 1, null, null, null)]
 
         expect:
-        requiresKeys(factory) == required
-        encoded(generated, factory, type, values) == encoded(runtime, factory, type, values)
-        encoded(generated, factory, type, values).contains(expected)
+        requiresKeys(factory, encoder) == required
+        encoded(generated, factory, type, values, encoder) == encoded(runtime, factory, type, values, encoder)
+        encoded(generated, factory, type, values, encoder).contains(expected)
 
         where:
-        setting                 | required | expected                     | factory
-        'the default escapes'   | false    | '"naïve":"ö"'                | new JsonFactory()
-        'ASCII output'          | true     | '"naïve":"\\u00F6"'          | JsonFactory.builder().enable(JsonWriteFeature.ESCAPE_NON_ASCII).build()
-        'the apostrophe quote'  | false    | "'owner'sName':'it\\'s'"      | JsonFactory.builder().quoteChar("'" as char).build()
+        setting                               | encoder       | required | expected                | factory
+        'the settings of a mapper'            | MAPPER        | false    | '"naïve":"ö"'           | new JsonFactory()
+        'a mapper that writes ASCII'          | MAPPER        | true     | '"naïve":"\\u00F6"'     | JsonFactory.builder().enable(JsonWriteFeature.ESCAPE_NON_ASCII).build()
+        'a generator of the default settings' | ANY_GENERATOR | true     | '"naïve":"ö"'           | new JsonFactory()
+        'an apostrophe as the quote'          | ANY_GENERATOR | true     | "'owner'sName':'it\\'s'" | JsonFactory.builder().quoteChar("'" as char).build()
+        'an underscore as the quote'          | ANY_GENERATOR | true     | '_item_count_:1'        | JsonFactory.builder().quoteChar('_' as char).build()
     }
 
-    private static boolean requiresKeys(JsonFactory factory) {
-        factory.createGenerator(new StringWriter()).withCloseable { generator ->
-            def encoder = JacksonEncoder.create(generator)
-            assert KeysAwareEncoder.whereRequired(encoder) == (encoder.requiresKeys() ? encoder : null)
-            return encoder.requiresKeys()
+    void 'the encoder of a mapper writes a name as its prepared form whatever its characters are'() {
+        given:
+        def names = (0..0xFFFF).findAll { !Character.isSurrogate(it as char) }.collate(256)
+            .collect { points -> points.collect { new String(Character.toChars(it)) }.join('') } + ['\uD83D\uDE00', 'a' * 20_000, 'ö' * 20_000]
+
+        expect:
+        names.each { name ->
+            assert written { it.writeName(new SerializedString(name)) } == written { MAPPER(it).encodeKey(name) }
         }
     }
 
-    private static String encoded(ApplicationContext context, JsonFactory factory, Argument type, Object value) {
+    private static List<String> written(Closure<?> name) {
+        def factory = new JsonFactory()
+        def writer = new StringWriter()
+        def bytes = new ByteArrayOutputStream()
+        [factory.createGenerator(writer), factory.createGenerator(bytes)].each { generator ->
+            generator.withCloseable {
+                it.writeStartObject()
+                name(it)
+                it.writeNull()
+                it.writeEndObject()
+            }
+        }
+        return [writer.toString(), bytes.toString('UTF-8')]
+    }
+
+    private static boolean requiresKeys(JsonFactory factory, Closure<Encoder> encoder) {
+        factory.createGenerator(new StringWriter()).withCloseable { generator ->
+            def created = encoder(generator)
+            assert KeysAwareEncoder.whereRequired(created) == (created.requiresKeys() ? created : null)
+            return created.requiresKeys()
+        }
+    }
+
+    private static String encoded(ApplicationContext context, JsonFactory factory, Argument type, Object value, Closure<Encoder> encoder) {
         SerdeRegistry registry = context.getBean(SerdeRegistry)
         def writer = new StringWriter()
         factory.createGenerator(writer).withCloseable { generator ->
-            serializer(context, type).serialize(JacksonEncoder.create(generator), registry.newEncoderContext(Object), type, value)
+            serializer(context, type).serialize(encoder(generator), registry.newEncoderContext(Object), type, value)
         }
         return writer.toString()
     }
 
     private static String json(ApplicationContext context, Argument type, Object value) {
-        return encoded(context, new JsonFactory(), type, value)
+        return encoded(context, new JsonFactory(), type, value, MAPPER)
     }
 
     private static Throwable failure(ApplicationContext context, Argument type, Object value) {
@@ -237,6 +285,13 @@ class GeneratedListParitySpec extends Specification {
 
     private static WideBean bean(long id, String last = 'last ' + id) {
         return new WideBean(id: id, name: 'bean ' + id, rest: [small(1), null], count: null, last: last)
+    }
+
+    static class UnreadableElements implements Iterable<Small> {
+        @Override
+        Iterator<Small> iterator() {
+            throw new SerdeException('no elements')
+        }
     }
 
     static class GrowingBean extends WideBean {

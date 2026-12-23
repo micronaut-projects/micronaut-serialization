@@ -60,14 +60,15 @@ public record SourceGenListShape(@Nullable List<@Nullable Small> small,
      * @param text   Text with a name that is escaped where an encoder is told to
      * @param owner  Text with a name that is escaped where an apostrophe is the quote
      * @param active A primitive
-     * @param count  A number
+     * @param count  A number with a name that is escaped where an underscore is the quote
      * @param first  An object
      * @param rest   A list
      * @param last   Text that fails to be read where it says so
      */
     @SerdeableGenerated
     public record Wide(long id, @JsonProperty("naïve") String text,
-                       @JsonProperty("owner'sName") @Nullable String owner, boolean active, @Nullable Integer count, @Nullable Small first,
+                       @JsonProperty("owner'sName") @Nullable String owner, boolean active,
+                       @JsonProperty("item_count") @Nullable Integer count, @Nullable Small first,
                        @Nullable List<@Nullable Small> rest, @Nullable String last) {
 
         @Override
