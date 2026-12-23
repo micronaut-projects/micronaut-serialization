@@ -59,6 +59,7 @@ loadScripts(document, 'script');</script>
 <ol class="toc-list">
 <li><a href="#isBuiltInStringDeserializer(io.micronaut.serde.Deserializer)" tabindex="0">isBuiltInStringDeserializer(Deserializer)</a></li>
 <li><a href="#enumValueOf(java.lang.Class,java.lang.String,io.micronaut.serde.Deserializer.DecoderContext)" tabindex="0">enumValueOf(Class, String, Deserializer.DecoderContext)</a></li>
+<li><a href="#invalidate(java.lang.Class)" tabindex="0">invalidate(Class)</a></li>
 </ol>
 </li>
 </ol>
@@ -100,9 +101,15 @@ loadScripts(document, 'script');</script>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4">
 <div class="block">Resolves an enum constant from serialized input.</div>
 </div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code>static boolean</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code><a href="#isBuiltInStringDeserializer(io.micronaut.serde.Deserializer)" class="member-name-link">isBuiltInStringDeserializer</a><wbr>(<a href="../Deserializer.html" title="interface in io.micronaut.serde">Deserializer</a>&lt;?&gt;&nbsp;stringDeserializer)</code></div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code>static void</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code><a href="#invalidate(java.lang.Class)" class="member-name-link">invalidate</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Class.html" title="class or interface in java.lang" class="external-link">Class</a>&lt;?&gt;&nbsp;enumType)</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4">
+<div class="block">Forgets the lookup of an enum, so that the next value resolved builds it again from the enum's current
+metadata.</div>
+</div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code>static boolean</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code><a href="#isBuiltInStringDeserializer(io.micronaut.serde.Deserializer)" class="member-name-link">isBuiltInStringDeserializer</a><wbr>(<a href="../Deserializer.html" title="interface in io.micronaut.serde">Deserializer</a>&lt;?&gt;&nbsp;stringDeserializer)</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4">
 <div class="block">Whether the string deserializer of a generated enum deserializer is the built-in one, see
 <a href="BuiltInStringDeserializer.html" title="interface in io.micronaut.serde.util"><code>BuiltInStringDeserializer</code></a>.</div>
 </div>
@@ -157,6 +164,23 @@ the constant names directly only then, so that any other string deserializer sti
 <dd><code>context</code> - The decoder context.</dd>
 <dt>Returns:</dt>
 <dd>The matching enum constant.</dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="invalidate(java.lang.Class)">
+<h3>invalidate</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="annotations">@Internal
+</span><span class="modifiers">public static</span>&nbsp;<span class="return-type">void</span>&nbsp;<span class="element-name">invalidate</span><wbr><span class="parameters">(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Class.html" title="class or interface in java.lang" class="external-link">Class</a>&lt;?&gt;&nbsp;enumType)</span></div>
+<div class="block">Forgets the lookup of an enum, so that the next value resolved builds it again from the enum's current
+metadata. Development mode calls it when a reload redefines the enum, or its introspection, in place: the
+class stays the same, so the lookup kept on it would still hold the serialized names it had before. Nothing
+on the resolution path checks for it.</div>
+<dl class="notes">
+<dt>Parameters:</dt>
+<dd><code>enumType</code> - The enum type</dd>
 </dl>
 </div>
 </section>
