@@ -5,7 +5,10 @@ When an application runs in development mode, with the Micronaut development run
 The serde registry, and the object mappers built from it, are rebuilt when:
 
 * a bean of type api:serde.Serializer[] or api:serde.Deserializer[] is added or removed, for example a custom serde registered at runtime or a class with a custom serde that is reloaded
-* a reload changes a serializable type in place, for example a changed introspection, or replaces the classloader of the application classes
+* a reload changes the generated introspection of a serializable type, or retires the classloader of the application classes
+* an enum serialized by a `@JsonValue` method or property, or an interface it implements, or a class nested in it such as a constant with a body, is redefined in place, whichever of its methods changed: the reload names the changed class, not the method, and the deserializer of the enum looks its constants up by the values they had when it was created. An enum read back by an explicit `@JsonCreator` is the exception: its deserializer calls the creator, and keeps no values
+
+A method body redefined in place in any other class changes nothing the registry was built from, so it triggers no rebuild: the next serialization calls the new code.
 
 A registry created during startup, before development mode starts watching the definitions, for example by an eager bean that registers a serde at runtime, is checked once the watching starts, and rebuilt if it misses a definition.
 
@@ -19,7 +22,9 @@ A change applied by restarting the application needs no rebuild: the new applica
 
 The registry and the mappers are recreated as beans. A mapper looked up from the context, or injected into a bean created after the change, is built on the new registry and uses the new serdes.
 
-A bean that received the registry or a mapper through injection is destroyed with it and created again on the next lookup, so that it receives the new mapper. A mapper that application code derived itself, for example with `cloneWithConfiguration`, follows only when the bean that holds it is created again.
+A bean that received the registry or a mapper through injection is destroyed with it and created again on the next lookup, so that it receives the new mapper. A bean that received one through a provider, such as a `BeanProvider<JsonMapper>`, is recreated after the registry, so that a mapper it derived, for example with `cloneWithConfiguration`, is derived again from the new one.
+
+Recreating a bean that the running application depends on, such as the embedded server, would stop the application. The context refuses such a recreation and keeps the bean, and the development runtime restarts the application, which then builds a new registry.
 
 == Dependency tracking
 

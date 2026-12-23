@@ -20,6 +20,7 @@ import io.micronaut.context.BeanContext;
 import io.micronaut.context.BeanDependencyGraph;
 import io.micronaut.context.BeanRegistration;
 import io.micronaut.context.ConfigurableBeanContext;
+import io.micronaut.context.DefaultBeanContext;
 import io.micronaut.context.RuntimeBeanDefinition;
 import io.micronaut.context.WatchableBeanContext;
 import io.micronaut.context.annotation.Context;
@@ -29,18 +30,21 @@ import io.micronaut.context.reload.ClassChange;
 import io.micronaut.context.reload.ClassChangeEvent;
 import io.micronaut.context.reload.ReloadStrategy;
 import io.micronaut.core.annotation.Internal;
-import io.micronaut.core.annotation.Introspected;
+import io.micronaut.core.annotation.Creator;
 import io.micronaut.core.beans.BeanIntrospection;
 import io.micronaut.core.beans.BeanIntrospectionReference;
 import io.micronaut.core.beans.BeanIntrospector;
+import io.micronaut.core.beans.BeanMethod;
+import io.micronaut.core.beans.BeanProperty;
 import io.micronaut.core.beans.EnumBeanIntrospection;
+import io.micronaut.core.reflect.ClassUtils;
 import io.micronaut.inject.BeanDefinition;
 import io.micronaut.inject.DelegatingBeanDefinition;
 import io.micronaut.inject.qualifiers.AnyQualifier;
 import io.micronaut.serde.Deserializer;
 import io.micronaut.serde.SerdeRegistry;
 import io.micronaut.serde.Serializer;
-import io.micronaut.serde.annotation.Serdeable;
+import io.micronaut.serde.config.annotation.SerdeConfig;
 import io.micronaut.serde.support.deserializers.SerdeDeserializationPreInstantiateCallback;
 import io.micronaut.serde.util.GeneratedSerdeEnumUtil;
 import org.jspecify.annotations.Nullable;
@@ -48,7 +52,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
@@ -56,7 +62,10 @@ import java.util.Set;
 /**
  * Rebuilds the serde registry, and the object mappers made from it, when what they were built from
  * changes in development mode: a serializer or deserializer definition added or removed, or a reload
- * that changes a serializable type. It exists only in development mode, so nothing of it is on the
+ * that changes an introspection or retires a classloader. A method body redefined in place, in a serializable
+ * class or any other, changes none of that, except in an enum serialized by the value of a {@code @JsonValue}
+ * method or property: its deserializer looks the constants up by the values they had when it was created.
+ * It exists only in development mode, so nothing of it is on the
  * path of a serialization: the registry and the mappers are recreated as beans, and the next lookup
  * or injection gets the new ones.
  *
@@ -77,6 +86,12 @@ import java.util.Set;
  * {@link ProviderHolders}). A derived mapper is never changed or tracked: nothing of the serialization path, the clones included, knows of
  * development mode. A mapper derived by code that the graph does not see, such as a bean that looks the mapper up in
  * the context, follows only when that bean is recreated.</p>
+ *
+ * <p>Nothing is recreated if that would destroy the running application: stopping an embedded server stops the
+ * context. The JSON media type codec is such a holder, since the codec registry and through it the server received
+ * the codec. The context refuses such a recreation and counts the refusal, from which a development runtime learns
+ * to restart the application, so that the change is applied anyway; the reloader recreates nothing more after a
+ * refusal, since the restart builds everything again.</p>
  *
  * <p>It holds the context only, never the registry or a mapper: a bean that received the registry is
  * a dependent of it, which recreating the registry would destroy along with its watches.</p>
@@ -175,7 +190,10 @@ final class DevelopmentSerdeReloader {
      * Whether a class change concerns what the registry resolved. A change that restarts the application
      * creates a new registry with the new context. One applied in place does not: the registry caches by
      * class, so a change that retires a classloader leaves it holding classes and serdes of the retired
-     * generation, and one that redefines an introspected type in place changes what its serde reads.
+     * generation, and a changed introspection changes what a serde reads. A class redefined with its structure kept
+     * changes neither: the serdes read it through generated classes that did not change, and call its new bodies.
+     * An enum serialized by the value of a {@code @JsonValue} method or property is the exception: its serializer
+     * calls the new body, but its deserializer looks the constants up by the values it read when it was created.
      *
      * @param change The class change
      * @return Whether to rebuild the registry
@@ -187,27 +205,79 @@ final class DevelopmentSerdeReloader {
         if (!change.retiredLoaders().isEmpty()) {
             return true;
         }
+        Set<String> changedTypes = new HashSet<>();
         for (ClassChange classChange : change.changes()) {
             String className = classChange.className();
-            if (className.endsWith(INTROSPECTION_SUFFIX) || isSerializable(className, change.newLoader())) {
+            if (className.endsWith(INTROSPECTION_SUFFIX)) {
+                return true;
+            }
+            changedTypes.add(className);
+            // an enum constant with a body is a class nested in the enum, which may override the value method
+            for (int i = className.lastIndexOf('$'); i > 0; i = className.lastIndexOf('$', i - 1)) {
+                changedTypes.add(className.substring(0, i));
+            }
+        }
+        return !changedTypes.isEmpty() && cachesEnumValues(changedTypes, change.newLoader());
+    }
+
+    /**
+     * Whether a changed class is, or is in the hierarchy of, an enum whose deserializer caches the values of its
+     * constants: one serialized by the value of a {@code @JsonValue} method or property, which the runtime enum serde
+     * reads once per deserializer, unless an explicit creator reads it back, which the serde prefers. The value method
+     * may be a default method of an interface the enum implements, so the hierarchy is matched, as the context matches
+     * it for a bean definition. Only enum introspections are loaded, which the generated references are themselves,
+     * through the loader of the new generation, which sees the application's enums where the reloading thread's
+     * loader may not.
+     *
+     * @param typeNames The names of the changed classes and of the classes enclosing them
+     * @param loader The loader of the new generation
+     * @return Whether a deserializer created before the change may hold values the new bodies no longer return
+     */
+    private static boolean cachesEnumValues(Set<String> typeNames, ClassLoader loader) {
+        Collection<BeanIntrospection<Object>> introspections = BeanIntrospector.forClassLoader(loader).findIntrospections(
+            reference -> (reference instanceof EnumBeanIntrospection<?> || typeNames.contains(reference.getName())) && reference.isPresent()
+        );
+        for (BeanIntrospection<?> introspection : introspections) {
+            if (introspection instanceof EnumBeanIntrospection<?>
+                && !readByCreator(introspection)
+                && hasValueMember(introspection)
+                && inHierarchy(introspection.getBeanType(), typeNames)) {
                 return true;
             }
         }
         return false;
     }
 
-    private static boolean isSerializable(String className, ClassLoader loader) {
-        try {
-            Class<?> type = Class.forName(className, false, loader);
-            return type.isAnnotationPresent(Serdeable.class)
-                || type.isAnnotationPresent(Serdeable.Serializable.class)
-                || type.isAnnotationPresent(Serdeable.Deserializable.class)
-                || type.isAnnotationPresent(Introspected.class)
-                || BeanIntrospector.SHARED.findIntrospection(type).isPresent();
-        } catch (ClassNotFoundException | LinkageError _) {
-            // removed, or not loadable on its own: nothing the registry can have resolved from the new generation
-            return false;
+    private static boolean inHierarchy(Class<?> type, Set<String> typeNames) {
+        for (Class<?> supertype : ClassUtils.resolveHierarchy(type)) {
+            if (typeNames.contains(supertype.getName())) {
+                return true;
+            }
         }
+        return false;
+    }
+
+    /**
+     * @param introspection The introspection of an enum
+     * @return Whether an explicit creator reads the enum back, which the runtime enum serde prefers to the value
+     * member, building no lookup of the values
+     */
+    private static boolean readByCreator(BeanIntrospection<?> introspection) {
+        return introspection.getConstructor().isAnnotationPresent(Creator.class);
+    }
+
+    private static boolean hasValueMember(BeanIntrospection<?> introspection) {
+        for (BeanMethod<?, ?> method : introspection.getBeanMethods()) {
+            if (method.getAnnotationMetadata().hasDeclaredAnnotation(SerdeConfig.SerValue.class)) {
+                return true;
+            }
+        }
+        for (BeanProperty<?, ?> property : introspection.getBeanProperties()) {
+            if (property.getAnnotationMetadata().hasDeclaredAnnotation(SerdeConfig.SerValue.class)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -228,17 +298,62 @@ final class DevelopmentSerdeReloader {
         LOG.debug("Rebuilding the serde registry: {}", reason);
         ProviderHolders search = providerHolders(context);
         // found before anything is destroyed, while the graph still records what each of them received
-        List<List<BeanRegistration<?>>> holdersByRegistry = search == null ? List.of() : search.holdersOf(registries);
+        List<List<BeanRegistration<?>>> holdersByRegistry = search == null
+            ? Collections.nCopies(registries.size(), List.of())
+            : search.holdersOf(registries);
         List<List<BeanRegistration<?>>> order = search == null ? List.of() : search.recreationOrder(registries, holdersByRegistry);
-        // only the holders of a registry that was replaced: the others hold what is still current
+        Set<Object> affected = recreateRegistries(context, registries, holdersByRegistry);
+        if (affected != null) {
+            recreateHolders(context, search, order, affected);
+        }
+    }
+
+    /**
+     * Recreates the registries.
+     *
+     * @param context The context
+     * @param registries The registries
+     * @param holdersByRegistry The holders of each registry, through a provider
+     * @return The holders of the registries that were replaced, as the others hold what is still current, or
+     * {@code null} when the context refused a recreation, as it would have stopped the running application
+     */
+    private @Nullable Set<Object> recreateRegistries(WatchableBeanContext context,
+                                                     List<BeanRegistration<SerdeRegistry>> registries,
+                                                     List<List<BeanRegistration<?>>> holdersByRegistry) {
         Set<Object> affected = Collections.newSetFromMap(new IdentityHashMap<>());
         for (int i = 0; i < registries.size(); i++) {
-            if (recreate(context, registries.get(i)) && !holdersByRegistry.isEmpty()) {
-                holdersByRegistry.get(i).forEach(holder -> affected.add(holder.bean()));
+            BeanRegistration<SerdeRegistry> registry = registries.get(i);
+            switch (recreate(context, registry.bean())) {
+                case RECREATED -> holdersByRegistry.get(i).forEach(holder -> affected.add(holder.bean()));
+                case REFUSED -> {
+                    // the context kept it, since it would have stopped the running application, and counted the
+                    // refusal, from which a development runtime restarts the application
+                    LOG.debug("Serde registry {} not rebuilt: recreating it would stop the running application", registry.getBeanDefinition());
+                    return null;
+                }
+                // KEPT: no dependency graph, or a registry registered at runtime: kept, and read again after a restart,
+                // and the beans holding it through a provider keep what they resolved from it
+                default -> LOG.debug("Serde registry {} not rebuilt: the context cannot recreate it and its dependents", registry.getBeanDefinition());
             }
         }
+        return affected;
+    }
+
+    /**
+     * Recreates the holders of the replaced registries, group by group, in their recreation order, until the context
+     * refuses a recreation, as it would have stopped the running application: the restart that follows builds the
+     * remaining holders again.
+     *
+     * @param context The context
+     * @param search The search that found the holders
+     * @param order The groups of holders of every registry, in the order to recreate them
+     * @param affected The holders of the registries that were replaced
+     */
+    private void recreateHolders(WatchableBeanContext context, @Nullable ProviderHolders search, List<List<BeanRegistration<?>>> order, Set<Object> affected) {
         for (List<BeanRegistration<?>> group : order) {
-            recreateHolders(context, search, group, affected);
+            if (!recreateGroup(context, search, group, affected)) {
+                return;
+            }
         }
     }
 
@@ -255,8 +370,10 @@ final class DevelopmentSerdeReloader {
      * application for instead, or an executable method processor, which it gives its methods again, or when a holder
      * was registered at runtime, or is a bean of a definition of any qualifier created for one, which the context alone
      * creates again under it.</p>
+     *
+     * @return Whether to go on with the next group: false once the context refused a recreation
      */
-    private void recreateHolders(WatchableBeanContext context, @Nullable ProviderHolders search, List<BeanRegistration<?>> group, Set<Object> affected) {
+    private boolean recreateGroup(WatchableBeanContext context, @Nullable ProviderHolders search, List<BeanRegistration<?>> group, Set<Object> affected) {
         List<BeanRegistration<?>> members = new ArrayList<>(group.size());
         for (BeanRegistration<?> holder : group) {
             // one destroyed with a holder recreated before it is created again when it is next asked for
@@ -265,34 +382,14 @@ final class DevelopmentSerdeReloader {
             }
         }
         if (members.size() == 1 || search == null) {
-            recreateOneByOne(context, members);
-            return;
+            return recreateOneByOne(context, members);
         }
         List<BeanRegistration<?>> retired = search.retiredWith(members, beanContext.getActiveBeanRegistrations(Object.class));
         BeanRegistration<?> kept = recreatedByTheContextOnly(retired, members);
         if (kept != null) {
             LOG.debug("Recreating one by one holders that wait for each other, since {} is recreated by the context only: one may keep another retired until the application restarts", kept.getBeanDefinition());
-            recreateOneByOne(context, members);
-            return;
+            return recreateOneByOne(context, members);
         }
-        recreateTogether(retired, members);
-    }
-
-    private static void recreateOneByOne(WatchableBeanContext context, List<BeanRegistration<?>> holders) {
-        for (BeanRegistration<?> holder : holders) {
-            if (context.recreate(holder.bean())) {
-                LOG.debug("Recreated {}, which holds a serde registry or a mapper through a provider", holder.bean());
-            }
-        }
-    }
-
-    /**
-     * Destroys the holders of a group and the beans that received them, then creates the holders again.
-     *
-     * @param retired The registrations to destroy, in the order to destroy them
-     * @param members The holders, in the order to create them again
-     */
-    private void recreateTogether(List<BeanRegistration<?>> retired, List<BeanRegistration<?>> members) {
         for (BeanRegistration<?> registration : retired) {
             if (beanContext.findBeanRegistration(registration.bean()).isPresent()) {
                 beanContext.destroyBean(registration);
@@ -302,6 +399,23 @@ final class DevelopmentSerdeReloader {
             beanContext.getBean(holder.getBeanDefinition());
         }
         LOG.debug("Recreated together {}, which hold a serde registry or a mapper and each other through providers", members);
+        return true;
+    }
+
+    private boolean recreateOneByOne(WatchableBeanContext context, List<BeanRegistration<?>> holders) {
+        for (BeanRegistration<?> holder : holders) {
+            Recreation recreation = recreate(context, holder.bean());
+            if (recreation == Recreation.REFUSED) {
+                // kept and counted, as a registry is: the restart that follows builds the remaining holders again
+                LOG.debug("{} not recreated: recreating it would stop the running application", holder.bean());
+                return false;
+            }
+            if (recreation == Recreation.RECREATED) {
+                LOG.debug("Recreated {}, which holds a serde registry or a mapper through a provider", holder.bean());
+            }
+            // otherwise destroyed with a holder recreated before it
+        }
+        return true;
     }
 
     /**
@@ -327,14 +441,30 @@ final class DevelopmentSerdeReloader {
         return null;
     }
 
-    private static boolean recreate(WatchableBeanContext context, BeanRegistration<SerdeRegistry> registry) {
-        if (context.recreate(registry.bean())) {
-            return true;
+    /**
+     * Recreates a bean, telling a recreation the context refused, because it would have stopped the running
+     * application, apart from one of a bean the context does not hold or cannot recreate. The context counts a refusal
+     * for the development runtime, which restarts the application.
+     *
+     * @param context The context
+     * @param bean The bean
+     * @return What became of the bean
+     */
+    private Recreation recreate(WatchableBeanContext context, Object bean) {
+        long refusals = refusals();
+        if (context.recreate(bean)) {
+            return Recreation.RECREATED;
         }
-        // no dependency graph, or a registry registered at runtime: kept, and read again after a restart, and the
-        // beans holding it through a provider keep what they resolved from it
-        LOG.debug("Serde registry {} not rebuilt: the context cannot recreate it and its dependents", registry.getBeanDefinition());
-        return false;
+        return refusals() > refusals ? Recreation.REFUSED : Recreation.KEPT;
+    }
+
+    /**
+     * How many recreations the context refused on this thread because they would have stopped the running application.
+     *
+     * @return The refusals so far on this thread, or 0 for a context that refuses nothing
+     */
+    private long refusals() {
+        return beanContext instanceof DefaultBeanContext context ? context.refusedRecreationsOnCurrentThread() : 0;
     }
 
     private @Nullable ProviderHolders providerHolders(WatchableBeanContext context) {
@@ -345,5 +475,17 @@ final class DevelopmentSerdeReloader {
             }
         }
         return null;
+    }
+
+    /**
+     * What became of a bean the reloader asked the context to recreate.
+     */
+    private enum Recreation {
+        /** Recreated, along with its dependents. */
+        RECREATED,
+        /** Kept, as the context does not hold it or cannot recreate it, or it was destroyed with another bean. */
+        KEPT,
+        /** Kept, as recreating it would have stopped the running application, and counted for a restart. */
+        REFUSED
     }
 }
