@@ -20,6 +20,7 @@ import io.micronaut.core.annotation.UsedByGeneratedCode;
 import io.micronaut.core.type.Argument;
 import io.micronaut.serde.Encoder;
 import io.micronaut.serde.Serializer;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 
@@ -46,7 +47,7 @@ public interface GeneratedElementsSerializer<T> {
      */
     void serializeElements(Encoder encoder,
                            Serializer.EncoderContext context,
-                           Argument<? extends Iterable<? extends T>> type,
+                           Argument<? extends Iterable<? extends @Nullable T>> type,
                            Argument<? extends T> elementType,
-                           Iterable<? extends T> values) throws IOException;
+                           Iterable<? extends @Nullable T> values) throws IOException;
 }
