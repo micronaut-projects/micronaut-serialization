@@ -13,8 +13,9 @@ class BookTest(objectMapper: ObjectMapper):
   @Test
   def testWriteReadBook(): Unit =
     val result = objectMapper.writeValueAsString(Book("The Stand", 50))
+    assertEquals("""{"title":"The Stand","qty":50}""", result)
 
-    val book = objectMapper.readValue(result, classOf[Book])
+    val book = objectMapper.readValue("""{"title":"The Stand","qty":50}""", classOf[Book])
     assertEquals("The Stand", book.title)
     assertEquals(50, book.quantity)
 

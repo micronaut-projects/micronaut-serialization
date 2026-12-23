@@ -8,7 +8,26 @@ NOTE: For Kotlin, add the `micronaut-serde-processor` dependency in https://docs
 
 [.lang-scala]
 --
-NOTE: For Scala, add `micronaut-serde-processor` to the compile classpath, for example with the `compileOnly` configuration in Gradle. The Micronaut compiler plugin for Scala loads processors from there instead of from an annotation processor path. Also add `io.micronaut.scala:micronaut-runtime-scala` to the runtime classpath, which reads and writes `Option`, Scala collections and enums.
+For Scala, set up the Micronaut compiler plugin as described in the https://micronaut-projects.github.io/micronaut-scala/1.0.0-M3/guide/#buildTools[Micronaut Scala guide], and add the processor and the Scala runtime support. In Gradle:
+
+[source,groovy,subs="attributes+"]
+----
+dependencies {
+    scalaCompilerPlugins "io.micronaut.scala:micronaut-inject-scala_3.9.0:1.0.0-M3" // <1>
+    compileOnly "io.micronaut.serde:micronaut-serde-processor:{version}" // <2>
+    runtimeOnly "io.micronaut.scala:micronaut-runtime-scala:1.0.0-M3" // <3>
+}
+
+configurations.named("compileClasspath") {
+    attributes {
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, Usage.JAVA_RUNTIME)) // <4>
+    }
+}
+----
+<1> The compiler plugin. The suffix of its name is the full Scala version of the application.
+<2> The plugin loads processors from the compile classpath instead of from an annotation processor path.
+<3> Reads and writes `Option`, Scala collections and enums.
+<4> `compileOnly` leaves out the runtime dependencies of a dependency, and the processor needs its own to run.
 --
 
 You should then choose a combination of Annotation-based programming model and runtime implementation that you desire.
