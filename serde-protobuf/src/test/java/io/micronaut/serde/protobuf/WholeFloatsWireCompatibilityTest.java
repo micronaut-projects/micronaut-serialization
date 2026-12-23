@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class WholeFloatsWireCompatibilityTest {
 
     private static final String FEATURE = "micronaut.serde.serialization.write-whole-floats-as-integers";
+    private static final String UNWRAPPED = "micronaut.serde.serialization.write-single-elem-arrays-unwrapped";
 
     private static ApplicationContext plainContext;
     private static ApplicationContext wholeFloatsContext;
@@ -79,6 +80,23 @@ class WholeFloatsWireCompatibilityTest {
         assertSameBytesAndValue(ShapeModels.AsList.class,
             new ShapeModels.AsList(List.of("a"), List.of(1), List.of(900d, 0.5d, -0d), List.of(true), List.of(), List.of()),
             true);
+    }
+
+    @Test
+    void theElementsOfAListKeepTheirWireTypeWhenSingleElementArraysAreUnwrapped() throws Exception {
+        // Unwrapping writes the list into a buffer first, which has to answer what this encoder answers.
+        try (ApplicationContext unwrappedContext = ApplicationContext.run(Map.of(UNWRAPPED, true));
+             ApplicationContext bothContext = ApplicationContext.run(Map.of(UNWRAPPED, true, FEATURE, true))) {
+            ProtobufMapper unwrapped = unwrappedContext.getBean(ProtobufMapper.class);
+            ProtobufMapper both = bothContext.getBean(ProtobufMapper.class);
+            Argument<ShapeModels.AsList> argument = Argument.of(ShapeModels.AsList.class);
+            ShapeModels.AsList value = new ShapeModels.AsList(List.of("a", "b"), List.of(1, 2), List.of(1d, 2d),
+                List.of(true, false), List.of(), List.of());
+            byte[] expected = unwrapped.writeValueAsBytes(argument, value);
+            byte[] withFeature = both.writeValueAsBytes(argument, value);
+            assertArrayEquals(expected, withFeature);
+            assertEquals(value.wides(), both.readValue(withFeature, argument).wides());
+        }
     }
 
     @Test
