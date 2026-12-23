@@ -529,6 +529,7 @@ public final class RecordSerializerSourceGen {
             objectEncoder,
             keyEncoder,
             serializerClassTypeDef.getStaticField(KEYS_FIELD, KEYS_TYPE),
+            component.serializedName(),
             serializerClassTypeDef.getStaticField(indexedName("KEY", index), STRING_TYPE),
             index
         );

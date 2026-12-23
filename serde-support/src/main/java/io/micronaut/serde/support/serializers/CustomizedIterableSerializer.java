@@ -26,7 +26,9 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.Collection;
+import java.util.Iterator;
 import java.util.List;
+import java.util.NoSuchElementException;
 
 /**
  * Customized iterable serializer.
@@ -55,7 +57,8 @@ final class CustomizedIterableSerializer<T> extends AbstractIterableSerializer<T
         throws IOException {
         try (Encoder array = encoder.encodeArray(type)) {
             if (elementsSerializer != null) {
-                elementsSerializer.serializeElements(array, context, type, generic, value);
+                Iterator<T> elements = isDirectIndexedList(value) ? new IndexedElements<>((List<T>) value) : value.iterator();
+                elementsSerializer.serializeElements(array, context, type, generic, value, elements);
             } else if (isDirectIndexedList(value)) {
                 serializeIndexedList(array, context, type, (List<T>) value);
             } else {
@@ -114,5 +117,35 @@ final class CustomizedIterableSerializer<T> extends AbstractIterableSerializer<T
     @Override
     public boolean isAbsent(EncoderContext context, @Nullable Iterable<T> value) {
         return value == null;
+    }
+
+    /**
+     * The elements that a list has at the start, read as {@link #serializeIndexedList} reads them: a list that grows
+     * while its elements are written does not fail.
+     *
+     * @param <T> The type of the elements
+     */
+    private static final class IndexedElements<T> implements Iterator<T> {
+        private final List<T> list;
+        private final int size;
+        private int index;
+
+        IndexedElements(List<T> list) {
+            this.list = list;
+            this.size = list.size();
+        }
+
+        @Override
+        public boolean hasNext() {
+            return index < size;
+        }
+
+        @Override
+        public T next() {
+            if (index >= size) {
+                throw new NoSuchElementException();
+            }
+            return list.get(index++);
+        }
     }
 }

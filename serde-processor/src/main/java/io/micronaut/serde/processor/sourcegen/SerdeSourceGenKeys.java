@@ -45,6 +45,7 @@ public final class SerdeSourceGenKeys {
     private static final ClassTypeDef KEYS_AWARE_ENCODER_TYPE = ClassTypeDef.of(KeysAwareEncoder.class);
     private static final Method WHERE_REQUIRED_METHOD = ReflectionUtils.getRequiredMethod(KeysAwareEncoder.class, "whereRequired", Encoder.class);
     private static final Method ENCODE_KEY_METHOD = ReflectionUtils.getRequiredMethod(Encoder.class, "encodeKey", String.class);
+    private static final Method ENCODE_KEY_WITH_ANY_METHOD = ReflectionUtils.getRequiredMethod(KeysAwareEncoder.class, "encodeKey", Encoder.class, Keys.class, int.class);
     private static final Method ENCODE_KEY_KEYS_METHOD = ReflectionUtils.getRequiredMethod(KeysAwareEncoder.class, "encodeKey", Keys.class, int.class);
 
     private SerdeSourceGenKeys() {
@@ -60,18 +61,30 @@ public final class SerdeSourceGenKeys {
 
     /**
      * Writes a key by its name, which is a constant of the generated code, unless the encoder has to be given the key set.
+     * A name with a character that can be escaped always comes from the key set: its prepared form does not follow the
+     * settings of an encoder, such as another quote character, and an encoder cannot always say what these are.
      *
      * @param encoder          The encoder of the object
      * @param keysAwareEncoder What {@link #keysAwareEncoder(VariableDef)} gave for it
      * @param keys             The key set
-     * @param name             The constant that holds the name of the key
+     * @param name             The name of the key
+     * @param nameConstant     The constant that holds the name
      * @param index            The index of the key in the key set
      * @return The statement
      */
-    public static StatementDef encodeKey(VariableDef encoder, VariableDef keysAwareEncoder, ExpressionDef keys, ExpressionDef name, int index) {
+    public static StatementDef encodeKey(VariableDef encoder, VariableDef keysAwareEncoder, ExpressionDef keys,
+                                         String name, ExpressionDef nameConstant, int index) {
+        ExpressionDef keyIndex = ExpressionDef.constant(index);
         return keysAwareEncoder.isNull().ifTrue(
-            StatementDef.multi(encoder.invoke(ENCODE_KEY_METHOD, name)),
-            StatementDef.multi(keysAwareEncoder.invoke(ENCODE_KEY_KEYS_METHOD, keys, ExpressionDef.constant(index)))
+            StatementDef.multi(isNeverEscaped(name)
+                ? encoder.invoke(ENCODE_KEY_METHOD, nameConstant)
+                : KEYS_AWARE_ENCODER_TYPE.invokeStatic(ENCODE_KEY_WITH_ANY_METHOD, encoder, keys, keyIndex)),
+            StatementDef.multi(keysAwareEncoder.invoke(ENCODE_KEY_KEYS_METHOD, keys, keyIndex))
         );
+    }
+
+    private static boolean isNeverEscaped(String name) {
+        return name.chars().allMatch(c -> c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
+            || c == '_' || c == '-' || c == '.' || c == '$');
     }
 }

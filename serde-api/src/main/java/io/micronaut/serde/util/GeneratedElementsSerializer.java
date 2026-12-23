@@ -23,6 +23,7 @@ import io.micronaut.serde.Serializer;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.Iterator;
 
 /**
  * A serializer generated at build time that also writes the elements of a list of its type. The loop over the elements
@@ -42,12 +43,14 @@ public interface GeneratedElementsSerializer<T> {
      * @param context     The encoder context
      * @param type        The type of the list
      * @param elementType The type of the elements
-     * @param values      The elements, which can be null
+     * @param values      The list
+     * @param elements    The elements of the list, which can be null
      * @throws IOException If an element cannot be written. The path of a serialization failure names its index.
      */
     void serializeElements(Encoder encoder,
                            Serializer.EncoderContext context,
                            Argument<? extends Iterable<? extends @Nullable T>> type,
                            Argument<? extends T> elementType,
-                           Iterable<? extends @Nullable T> values) throws IOException;
+                           Iterable<? extends @Nullable T> values,
+                           Iterator<? extends @Nullable T> elements) throws IOException;
 }

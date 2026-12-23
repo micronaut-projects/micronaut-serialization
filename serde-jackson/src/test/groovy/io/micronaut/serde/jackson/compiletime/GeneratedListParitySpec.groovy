@@ -118,9 +118,28 @@ class GeneratedListParitySpec extends Specification {
         'an element of a set'             | Argument.of(Set, Small)         | '[1]'  | new LinkedHashSet<>([small(1), small(2, 'fail')])
         'a property of the last method'   | Argument.listOf(Wide)           | '[1]'  | [wide(1), wide(2, 'fail')]
         'a property of a bean'            | Argument.listOf(WideBean)       | '[1]'  | [bean(1), bean(2, 'fail')]
-        'an element of a list in a list'  | Argument.listOf(Wide)           | '[1]'  | [new Wide(1, 'a', true, 1, null, [null, small(3, 'fail')], null)]
-        'an object of an element'         | Argument.listOf(Wide)           | '[1]'  | [wide(1), new Wide(1, 'a', true, 1, small(3, 'fail'), null, null)]
+        'an element of a list in a list'  | Argument.listOf(Wide)           | '[1]'  | [new Wide(1, 'a', null, true, 1, null, [null, small(3, 'fail')], null)]
+        'an object of an element'         | Argument.listOf(Wide)           | '[1]'  | [wide(1), new Wide(1, 'a', null, true, 1, small(3, 'fail'), null, null)]
         'a list of an object'             | Argument.of(SourceGenListShape) | '[0]'  | new SourceGenListShape([small(1, 'fail')], null, null)
+    }
+
+    void 'a #type.simpleName that grows while its elements are written is handled as the runtime serializers do'() {
+        given:
+        Closure<List<WideBean>> growing = {
+            List<WideBean> values = type.getDeclaredConstructor().newInstance()
+            values.addAll([new GrowingBean(id: 1, list: values), bean(2)])
+            return values
+        }
+        Argument argument = Argument.listOf(WideBean)
+
+        expect:
+        outcome(generated, argument, growing()) == outcome(runtime, argument, growing())
+        outcome(generated, argument, growing()).contains(expected)
+
+        where:
+        type       | expected
+        ArrayList  | '"id":2'
+        LinkedList | 'ConcurrentModificationException'
     }
 
     void 'a list that cannot be iterated fails as it does with the runtime serializers'() {
@@ -139,21 +158,21 @@ class GeneratedListParitySpec extends Specification {
         actual.message == expected.message
     }
 
-    void 'keys are written from the key set where the factory escapes more than JSON has to, as Jackson does not escape prepared names'() {
+    void 'keys are written as the runtime serializers write them with #setting'() {
         given:
-        JsonFactory factory = JsonFactory.builder().configure(JsonWriteFeature.ESCAPE_NON_ASCII, escape).build()
         Argument type = Argument.listOf(Wide)
-        def values = [new Wide(1, 'ö', true, 1, null, null, null)]
+        def values = [new Wide(1, 'ö', "it's", true, 1, null, null, null)]
 
         expect:
-        requiresKeys(factory) == escape
+        requiresKeys(factory) == required
         encoded(generated, factory, type, values) == encoded(runtime, factory, type, values)
         encoded(generated, factory, type, values).contains(expected)
 
         where:
-        escape | expected
-        false  | '"naïve":"ö"'
-        true   | '"naïve":"\\u00F6"'
+        setting                 | required | expected                     | factory
+        'the default escapes'   | false    | '"naïve":"ö"'                | new JsonFactory()
+        'ASCII output'          | true     | '"naïve":"\\u00F6"'          | JsonFactory.builder().enable(JsonWriteFeature.ESCAPE_NON_ASCII).build()
+        'the apostrophe quote'  | false    | "'owner'sName':'it\\'s'"      | JsonFactory.builder().quoteChar("'" as char).build()
     }
 
     private static boolean requiresKeys(JsonFactory factory) {
@@ -186,6 +205,14 @@ class GeneratedListParitySpec extends Specification {
         throw new AssertionError('Expected a failure')
     }
 
+    private static String outcome(ApplicationContext context, Argument type, Object value) {
+        try {
+            return json(context, type, value)
+        } catch (Exception e) {
+            return e.class.name
+        }
+    }
+
     private static Serializer serializer(ApplicationContext context, Argument type) {
         SerdeRegistry registry = context.getBean(SerdeRegistry)
         return registry.findSerializer(type).createSpecific(registry.newEncoderContext(Object), type)
@@ -196,7 +223,7 @@ class GeneratedListParitySpec extends Specification {
             new SourceGenListShape(null, null, null),
             new SourceGenListShape([], [] as Set, []),
             new SourceGenListShape([small(1), null, small(0, ''), small(0, null)], [wide(1), wide(2, '')] as LinkedHashSet, [bean(1), null, bean(0, null)]),
-            new SourceGenListShape([null], [new Wide(0, '', false, 0, small(0, null), [], null)] as Set, [new WideBean()])
+            new SourceGenListShape([null], [new Wide(0, '', '', false, 0, small(0, null), [], null)] as Set, [new WideBean()])
         ]
     }
 
@@ -205,11 +232,21 @@ class GeneratedListParitySpec extends Specification {
     }
 
     private static Wide wide(long id, String last = 'last ' + id) {
-        return new Wide(id, 'wide ' + id, id % 2 == 1, (int) id, small(1), [small(2), null], last)
+        return new Wide(id, 'wide ' + id, 'owner ' + id, id % 2 == 1, (int) id, small(1), [small(2), null], last)
     }
 
     private static WideBean bean(long id, String last = 'last ' + id) {
         return new WideBean(id: id, name: 'bean ' + id, rest: [small(1), null], count: null, last: last)
+    }
+
+    static class GrowingBean extends WideBean {
+        List<WideBean> list
+
+        @Override
+        String getName() {
+            list.add(bean(3))
+            return 'growing'
+        }
     }
 
     static class ExtendedBean extends WideBean {
