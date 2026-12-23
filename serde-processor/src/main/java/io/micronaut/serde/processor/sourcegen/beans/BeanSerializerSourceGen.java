@@ -34,6 +34,8 @@ import io.micronaut.serde.config.annotation.SerdeConfig;
 import io.micronaut.serde.exceptions.SerdeException;
 import io.micronaut.serde.processor.sourcegen.SerdeInclusionSourceGen;
 import io.micronaut.serde.processor.sourcegen.SerdeSourceGenClassNaming;
+import io.micronaut.serde.processor.sourcegen.SerdeSourceGenElements;
+import io.micronaut.serde.processor.sourcegen.SerdeSourceGenKeys;
 import io.micronaut.serde.processor.sourcegen.SerdeSourceGenNames;
 import io.micronaut.serde.processor.sourcegen.SerdeSourceGenRecursion;
 import io.micronaut.serde.util.GeneratedSerdeExceptionUtil;
@@ -81,8 +83,6 @@ public final class BeanSerializerSourceGen {
     private static final TypeDef STRING_TYPE = TypeDef.of(String.class);
     private static final ClassTypeDef KEYS_TYPE = ClassTypeDef.of(Keys.class);
     private static final ClassTypeDef KEY_DESCRIPTOR_TYPE = ClassTypeDef.of(KeyDescriptor.class);
-    private static final int SERIALIZE_CHUNK_THRESHOLD = 64;
-    private static final int SERIALIZE_CHUNK_SIZE = 32;
     private static final ClassTypeDef KEYS_AWARE_ENCODER_TYPE = ClassTypeDef.of(KeysAwareEncoder.class);
 
     private static final Method SERIALIZE_METHOD = ReflectionUtils.getRequiredMethod(
@@ -117,8 +117,6 @@ public final class BeanSerializerSourceGen {
     private static final Method KEYS_CREATE_WITH_METADATA_METHOD = ReflectionUtils.getRequiredMethod(Keys.class, "createWithMetadata", KeyDescriptor[].class);
     private static final Method KEY_DESCRIPTOR_CREATE_METHOD = ReflectionUtils.getRequiredMethod(KeyDescriptor.class, "create", String.class, String[].class);
     private static final Method ENCODE_OBJECT_METHOD = ReflectionUtils.getRequiredMethod(Encoder.class, "encodeObject", Argument.class);
-    private static final Method KEYS_AWARE_ENCODER_OF_METHOD = ReflectionUtils.getRequiredMethod(KeysAwareEncoder.class, "of", Encoder.class);
-    private static final Method ENCODE_KEY_KEYS_METHOD = ReflectionUtils.getRequiredMethod(KeysAwareEncoder.class, "encodeKey", Keys.class, int.class);
     private static final Method ENCODE_STRING_METHOD = ReflectionUtils.getRequiredMethod(Encoder.class, "encodeString", String.class);
     private static final Method ENCODE_BOOLEAN_METHOD = ReflectionUtils.getRequiredMethod(Encoder.class, "encodeBoolean", boolean.class);
     private static final Method ENCODE_BYTE_METHOD = ReflectionUtils.getRequiredMethod(Encoder.class, "encodeByte", byte.class);
@@ -206,6 +204,7 @@ public final class BeanSerializerSourceGen {
         if (inclusionAware) {
             fields.addAll(SerdeInclusionSourceGen.fields());
         }
+        BeanSerdeShape serializedShape = beanSerdeShape;
         ClassDef.ClassDefBuilder classDefBuilder = ClassDef.builder(SerdeSourceGenClassNaming.generatedSerializerClassName(element))
             .addModifiers(Modifier.PUBLIC, Modifier.FINAL)
             .addAnnotation(Prototype.class)
@@ -217,10 +216,22 @@ public final class BeanSerializerSourceGen {
             .addSuperinterface(TypeDef.parameterized(Serializer.class, beanTypeDef))
             .addSuperinterface(TypeDef.parameterized(ObjectSerializer.class, beanTypeDef))
             .addSuperinterface(TypeDef.of(GeneratedSerde.class))
+            .addSuperinterface(SerdeSourceGenElements.superinterface(beanTypeDef))
             .addFields(fields)
             .addMethod(generateCreateSpecificMethod(beanTypeDef))
             .addMethod(generateSerializeMethod(beanTypeDef))
             .addMethod(generateSerializeIntoMethod(beanTypeDef, serializerClassTypeDef, beanSerdeShape, argumentFieldNames, serializerFieldNames))
+            .addMethod(SerdeSourceGenElements.serializeElementsMethod(beanTypeDef, (aThis, encoder, context, type, value) -> serializeProperties(
+                aThis,
+                serializerClassTypeDef,
+                encoder,
+                context,
+                type,
+                value,
+                serializedShape,
+                argumentFieldNames,
+                serializerFieldNames
+            )))
             .addMethods(generateSerializeChunkMethods(beanTypeDef, serializerClassTypeDef, beanSerdeShape, argumentFieldNames, serializerFieldNames));
         if (constructorRequired) {
             classDefBuilder.addMethod(generateConstructor(
@@ -354,50 +365,73 @@ public final class BeanSerializerSourceGen {
                 VariableDef.MethodParameter context = methodParameters.get(1);
                 VariableDef.MethodParameter type = methodParameters.get(2);
                 VariableDef.MethodParameter value = methodParameters.get(3);
-                if (beanSerdeShape.serializationProperties().isEmpty()) {
-                    return StatementDef.multi(serializeIntoStatements(
-                        aThis,
-                        serializerClassTypeDef,
-                        encoder,
-                        encoder,
-                        context,
-                        type,
-                        value,
-                        beanSerdeShape,
-                        argumentFieldNames,
-                        serializerFieldNames,
-                        0,
-                        0
-                    ));
-                }
-                int size = beanSerdeShape.serializationProperties().size();
-                if (size > SERIALIZE_CHUNK_THRESHOLD) {
-                    return KEYS_AWARE_ENCODER_TYPE.invokeStatic(KEYS_AWARE_ENCODER_OF_METHOD, encoder)
-                        .newLocal(KEYS_AWARE_ENCODER_LOCAL, keysAwareEncoder -> {
-                            List<StatementDef> chunkCalls = new ArrayList<>();
-                            for (int from = 0; from < size; from += SERIALIZE_CHUNK_SIZE) {
-                                chunkCalls.add(aThis.invoke(serializeChunkMethodName(from), TypeDef.VOID, encoder, keysAwareEncoder, context, type, value));
-                            }
-                            return StatementDef.multi(chunkCalls);
-                        });
-                }
-                return KEYS_AWARE_ENCODER_TYPE.invokeStatic(KEYS_AWARE_ENCODER_OF_METHOD, encoder)
-                    .newLocal(KEYS_AWARE_ENCODER_LOCAL, keysAwareEncoder -> StatementDef.multi(serializeIntoStatements(
-                            aThis,
-                            serializerClassTypeDef,
-                            encoder,
-                            keysAwareEncoder,
-                            context,
-                            type,
-                            value,
-                            beanSerdeShape,
-                            argumentFieldNames,
-                            serializerFieldNames,
-                            0,
-                            size
-                        ))
-                    );
+                return serializeProperties(
+                    aThis,
+                    serializerClassTypeDef,
+                    encoder,
+                    context,
+                    type,
+                    value,
+                    beanSerdeShape,
+                    argumentFieldNames,
+                    serializerFieldNames
+                );
             });
+    }
+
+    @SuppressWarnings("java:S107")
+    private StatementDef serializeProperties(VariableDef.This aThis,
+                                             ClassTypeDef serializerClassTypeDef,
+                                             VariableDef encoder,
+                                             VariableDef context,
+                                             VariableDef type,
+                                             VariableDef value,
+                                             BeanSerdeShape beanSerdeShape,
+                                             Map<String, String> argumentFieldNames,
+                                             Map<String, String> serializerFieldNames) {
+        if (beanSerdeShape.serializationProperties().isEmpty()) {
+            return StatementDef.multi(serializeIntoStatements(
+                aThis,
+                serializerClassTypeDef,
+                encoder,
+                encoder,
+                context,
+                type,
+                value,
+                beanSerdeShape,
+                argumentFieldNames,
+                serializerFieldNames,
+                0,
+                0
+            ));
+        }
+        int size = beanSerdeShape.serializationProperties().size();
+        if (size > SerdeSourceGenKeys.PROPERTIES_PER_METHOD) {
+            return SerdeSourceGenKeys.keysAwareEncoder(encoder)
+                .newLocal(KEYS_AWARE_ENCODER_LOCAL, keysAwareEncoder -> {
+                    List<StatementDef> chunkCalls = new ArrayList<>();
+                    for (int from = 0; from < size; from += SerdeSourceGenKeys.PROPERTIES_PER_METHOD) {
+                        chunkCalls.add(aThis.invoke(serializeChunkMethodName(from), TypeDef.VOID, encoder, keysAwareEncoder, context, type, value));
+                    }
+                    return StatementDef.multi(chunkCalls);
+                });
+        }
+        return SerdeSourceGenKeys.keysAwareEncoder(encoder)
+            .newLocal(KEYS_AWARE_ENCODER_LOCAL, keysAwareEncoder -> StatementDef.multi(serializeIntoStatements(
+                    aThis,
+                    serializerClassTypeDef,
+                    encoder,
+                    keysAwareEncoder,
+                    context,
+                    type,
+                    value,
+                    beanSerdeShape,
+                    argumentFieldNames,
+                    serializerFieldNames,
+                    0,
+                    size
+                ))
+            );
     }
 
     @SuppressWarnings("java:S107")
@@ -405,9 +439,9 @@ public final class BeanSerializerSourceGen {
                                                        ClassTypeDef serializerClassTypeDef,
                                                        VariableDef valueEncoder,
                                                        VariableDef keyEncoder,
-                                                       VariableDef.MethodParameter context,
-                                                       VariableDef.MethodParameter type,
-                                                       VariableDef.MethodParameter value,
+                                                       VariableDef context,
+                                                       VariableDef type,
+                                                       VariableDef value,
                                                        BeanSerdeShape beanSerdeShape,
                                                        Map<String, String> argumentFieldNames,
                                                        Map<String, String> serializerFieldNames,
@@ -434,9 +468,8 @@ public final class BeanSerializerSourceGen {
     }
 
     /**
-     * HotSpot does not JIT-compile a method of more than 8000 bytes of bytecode, and a generated
-     * property write takes about 70 bytes. The properties of a wide type are written by helper
-     * methods of {@value #SERIALIZE_CHUNK_SIZE} properties each, so every method stays compilable.
+     * The properties of a type with more than {@link SerdeSourceGenKeys#PROPERTIES_PER_METHOD} are written by helper
+     * methods of that many properties each, so that what the encoder does for them is inlined into every method.
      */
     @SuppressWarnings("java:S107")
     private List<MethodDef> generateSerializeChunkMethods(TypeDef beanTypeDef,
@@ -445,15 +478,19 @@ public final class BeanSerializerSourceGen {
                                                           Map<String, String> argumentFieldNames,
                                                           Map<String, String> serializerFieldNames) {
         int size = beanSerdeShape.serializationProperties().size();
-        if (size <= SERIALIZE_CHUNK_THRESHOLD) {
+        if (size <= SerdeSourceGenKeys.PROPERTIES_PER_METHOD) {
             return List.of();
         }
         List<MethodDef> methods = new ArrayList<>();
-        for (int from = 0; from < size; from += SERIALIZE_CHUNK_SIZE) {
+        for (int from = 0; from < size; from += SerdeSourceGenKeys.PROPERTIES_PER_METHOD) {
             int chunkFrom = from;
-            int chunkTo = Math.min(size, from + SERIALIZE_CHUNK_SIZE);
+            int chunkTo = Math.min(size, from + SerdeSourceGenKeys.PROPERTIES_PER_METHOD);
             methods.add(MethodDef.builder(serializeChunkMethodName(chunkFrom))
                 .addModifiers(Modifier.PRIVATE)
+                // A method that writes only scalars does not use the context
+                .addAnnotation(AnnotationDef.builder(SuppressWarnings.class)
+                    .addMember(GENERATED_VALUE_MEMBER, "UnusedVariable")
+                    .build())
                 .addParameter(ENCODER_LOCAL, TypeDef.of(Encoder.class))
                 .addParameter(KEYS_AWARE_ENCODER_LOCAL, KEYS_AWARE_ENCODER_TYPE)
                 .addParameter(CONTEXT_PARAMETER, TypeDef.of(Serializer.EncoderContext.class))
@@ -482,24 +519,14 @@ public final class BeanSerializerSourceGen {
         return "serializeProperties" + from;
     }
 
-    private StatementDef encodeKeyStatement(ClassTypeDef serializerClassTypeDef,
-                                            VariableDef encoder,
-                                            int index) {
-        return encoder.invoke(
-            ENCODE_KEY_KEYS_METHOD,
-            serializerClassTypeDef.getStaticField(KEYS_FIELD, KEYS_TYPE),
-            ExpressionDef.constant(index)
-        );
-    }
-
     @SuppressWarnings("java:S107")
     private StatementDef serializeProperty(VariableDef.This aThis,
                                            ClassTypeDef serializerClassTypeDef,
                                            VariableDef objectEncoder,
                                            VariableDef keyEncoder,
-                                           VariableDef.MethodParameter context,
-                                           VariableDef.MethodParameter type,
-                                           VariableDef.MethodParameter value,
+                                           VariableDef context,
+                                           VariableDef type,
+                                           VariableDef value,
                                            BeanSerdeShape.BeanProperty property,
                                            int index,
                                            Map<String, String> argumentFieldNames,
@@ -508,7 +535,13 @@ public final class BeanSerializerSourceGen {
         ClassElement propertyType = property.serializationType();
         Method scalarMethod = scalarEncoderMethod(propertyType);
         ExpressionDef propertyValue = readPropertyValue(value, property);
-        StatementDef encodeKey = encodeKeyStatement(serializerClassTypeDef, keyEncoder, index);
+        StatementDef encodeKey = SerdeSourceGenKeys.encodeKey(
+            objectEncoder,
+            keyEncoder,
+            serializerClassTypeDef.getStaticField(KEYS_FIELD, KEYS_TYPE),
+            serializerClassTypeDef.getStaticField(indexedName("KEY", index), STRING_TYPE),
+            index
+        );
         String valueLocalName = BeanSerdeSourceGenUtils.localName(VALUE_LOCAL_PREFIX, index);
         boolean primitive = propertyType.isPrimitive() && !propertyType.isArray();
         if (scalarMethod != null) {
@@ -589,7 +622,7 @@ public final class BeanSerializerSourceGen {
         ), type, argumentExpression);
     }
 
-    private ExpressionDef readPropertyValue(VariableDef.MethodParameter value, BeanSerdeShape.BeanProperty property) {
+    private ExpressionDef readPropertyValue(VariableDef value, BeanSerdeShape.BeanProperty property) {
         FieldElement readField = property.readField();
         if (readField != null) {
             return directFieldAccess(VALUE_PARAMETER, readField);
@@ -690,7 +723,7 @@ public final class BeanSerializerSourceGen {
     }
 
     private StatementDef wrapWithPropertyPath(StatementDef statement,
-                                              VariableDef.MethodParameter type,
+                                              VariableDef type,
                                               ExpressionDef argumentExpression) {
         return StatementDef.doTry(statement)
             .doCatch(ClassTypeDef.of(Throwable.class), exceptionVariable ->

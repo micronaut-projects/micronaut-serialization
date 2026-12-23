@@ -54,19 +54,24 @@ public abstract class JacksonEncoder extends LimitingStream implements KeysAware
     private SerializableString @Nullable [] currentSerializableValues;
     // Whether constant values can be written pre-encoded: the pre-encoded form only has the standard JSON escapes
     private final boolean preEncodedValues;
+    // Whether the name of a key is written as its pre-encoded form is, which is so for JSON with the standard escapes
+    private final boolean namesAsKeys;
 
     private JacksonEncoder(JacksonEncoder parent, RemainingLimits remainingLimits) {
         super(remainingLimits);
         this.generator = parent.generator;
         this.parent = parent;
         this.preEncodedValues = parent.preEncodedValues;
+        this.namesAsKeys = parent.namesAsKeys;
     }
 
     private JacksonEncoder(JsonGenerator generator, RemainingLimits remainingLimits) {
         super(remainingLimits);
         this.generator = generator;
         this.parent = null;
-        this.preEncodedValues = !(generator instanceof JsonGeneratorBase jsonGenerator) || hasStandardEscaping(jsonGenerator);
+        boolean json = generator instanceof JsonGeneratorBase;
+        this.namesAsKeys = generator instanceof JsonGeneratorBase jsonGenerator && hasStandardEscaping(jsonGenerator);
+        this.preEncodedValues = !json || namesAsKeys;
     }
 
     /**
@@ -165,6 +170,11 @@ public abstract class JacksonEncoder extends LimitingStream implements KeysAware
     @Override
     public final void encodeKey(String key) throws IOException {
         generator.writeName(key);
+    }
+
+    @Override
+    public final boolean requiresKeys() {
+        return !namesAsKeys;
     }
 
     @Override

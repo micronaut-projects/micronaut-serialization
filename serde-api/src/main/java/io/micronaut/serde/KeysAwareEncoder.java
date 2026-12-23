@@ -16,6 +16,7 @@
 package io.micronaut.serde;
 
 import io.micronaut.core.annotation.Internal;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 
@@ -36,6 +37,29 @@ public interface KeysAwareEncoder extends Encoder {
      */
     static KeysAwareEncoder of(Encoder encoder) {
         return KeysAwareSupport.encoder(encoder);
+    }
+
+    /**
+     * The encoder where it {@link #requiresKeys() has to be given the key set}, and {@code null} where
+     * {@link Encoder#encodeKey(String)} writes the same.
+     *
+     * @param encoder The encoder
+     * @return The keys-aware encoder, or {@code null} for an encoder that is given names
+     * @since 3.3
+     */
+    static @Nullable KeysAwareEncoder whereRequired(Encoder encoder) {
+        return encoder instanceof KeysAwareEncoder keysAwareEncoder && keysAwareEncoder.requiresKeys() ? keysAwareEncoder : null;
+    }
+
+    /**
+     * Whether this encoder has to be given the key set. An encoder that writes the same for the name of a key, and as
+     * fast for one that is a constant, returns {@code false}, so that generated code names the key.
+     *
+     * @return Whether the key set says more than the name of a key
+     * @since 3.3
+     */
+    default boolean requiresKeys() {
+        return true;
     }
 
     /**

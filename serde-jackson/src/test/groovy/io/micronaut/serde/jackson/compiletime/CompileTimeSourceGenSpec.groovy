@@ -861,7 +861,12 @@ class CompileTimeSourceGenSpec extends JsonCompileSpec {
             serializerSource.indexOf('public void serialize('),
             serializerSource.indexOf('public void serializeInto(')
         )
-        String serializeIntoMethodSource = serializerSource.substring(serializerSource.indexOf('public void serializeInto('))
+        // An enum has no method for the elements of a list
+        int serializeElementsStart = serializerSource.indexOf('public void serializeElements(')
+        String serializeIntoMethodSource = serializerSource.substring(
+            serializerSource.indexOf('public void serializeInto('),
+            serializeElementsStart == -1 ? serializerSource.length() : serializeElementsStart
+        )
         assert serializeMethodSource.contains("${valueType} value")
         assert !serializeMethodSource.contains("@Nullable ${valueType} value")
         assert !serializeMethodSource.contains('value == null')
@@ -952,9 +957,12 @@ class CompileTimeSourceGenSpec extends JsonCompileSpec {
 
     private static void assertKeysAwareSerializerSource(String serializerSource) {
         assert serializerSource.contains('private static final Keys KEYS = Keys.create(new String[]{')
-        assert serializerSource.contains('KeysAwareEncoder keysAwareEncoder = KeysAwareEncoder.of(encoder);')
-        assert serializerSource.contains('keysAwareEncoder.encodeKey(')
-        assert !serializerSource.contains('encoder.encodeKey(')
+        assert serializerSource.contains('KeysAwareEncoder keysAwareEncoder = KeysAwareEncoder.whereRequired(encoder);')
+        // Every key is written by its name, or from the key set for an encoder that has to be given it
+        int keys = serializerSource.count('Encoder.encodeKey(') - serializerSource.count('keysAwareEncoder.encodeKey(') + serializerSource.count(' encoder.encodeKey(')
+        assert keys > 0
+        assert serializerSource.count('keysAwareEncoder.encodeKey(') == keys
+        assert serializerSource.contains('public void serializeElements(')
     }
 
     private Object buildDeserializer(SerdeRegistry registry,

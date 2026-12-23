@@ -1,0 +1,218 @@
+/*
+ * Copyright 2017-2026 original authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.micronaut.serde.jackson.compiletime
+
+import io.micronaut.context.ApplicationContext
+import io.micronaut.core.type.Argument
+import io.micronaut.serde.KeysAwareEncoder
+import io.micronaut.serde.SerdeRegistry
+import io.micronaut.serde.Serializer
+import io.micronaut.serde.exceptions.SerdeException
+import io.micronaut.serde.jackson.JacksonEncoder
+import io.micronaut.serde.jackson.compiletime.SourceGenListShape.Small
+import io.micronaut.serde.jackson.compiletime.SourceGenListShape.Wide
+import io.micronaut.serde.jackson.compiletime.SourceGenListShape.WideBean
+import io.micronaut.serde.util.GeneratedElementsSerializer
+import spock.lang.AutoCleanup
+import spock.lang.Shared
+import spock.lang.Specification
+import tools.jackson.core.json.JsonFactory
+import tools.jackson.core.json.JsonWriteFeature
+
+/**
+ * A generated serializer also writes the elements of a list, in a loop of its own. It has to write, and to fail, as the
+ * runtime serializers do.
+ */
+class GeneratedListParitySpec extends Specification {
+
+    private static final List<String> INCLUSIONS = ['ALWAYS', 'NON_NULL', 'NON_ABSENT', 'NON_EMPTY', 'NON_DEFAULT', 'NEVER']
+
+    @Shared
+    @AutoCleanup
+    ApplicationContext generated = ApplicationContext.run()
+
+    @Shared
+    @AutoCleanup
+    ApplicationContext runtime = ApplicationContext.run('micronaut.serde.serialization.disable-generated-serializer': true)
+
+    void 'the serializer of a #type.simpleName writes the elements of a list only where it is generated'() {
+        expect:
+        serializer(generated, Argument.of(type)) instanceof GeneratedElementsSerializer
+        !(serializer(runtime, Argument.of(type)) instanceof GeneratedElementsSerializer)
+
+        where:
+        type << [Small, Wide, WideBean, SourceGenListShape]
+    }
+
+    void 'lists are written as the runtime serializers write them with the inclusion #inclusion'() {
+        given:
+        def generatedContext = ApplicationContext.run('micronaut.serde.serialization.inclusion': inclusion)
+        def runtimeContext = ApplicationContext.run('micronaut.serde.serialization.inclusion': inclusion,
+            'micronaut.serde.serialization.disable-generated-serializer': true)
+
+        expect:
+        shapes().each { shape ->
+            assert json(generatedContext, Argument.of(SourceGenListShape), shape) == json(runtimeContext, Argument.of(SourceGenListShape), shape)
+        }
+
+        cleanup:
+        generatedContext.close()
+        runtimeContext.close()
+
+        where:
+        inclusion << INCLUSIONS
+    }
+
+    void 'the elements of a #collection.class.simpleName are written as the runtime serializers write them'() {
+        given:
+        Argument type = Argument.of(Iterable, Small)
+
+        expect:
+        json(generated, type, collection) == json(runtime, type, collection)
+
+        where:
+        collection << [
+            [], List.of(), List.of(small(1)), List.of(small(1), small(2), small(3)), new ArrayList<>([small(1), null, small(2)]),
+            new LinkedList<>([null, small(1)]), new ArrayDeque<>([small(1), small(2)]), new LinkedHashSet<>([small(1), null]),
+            { [small(1), small(2)].iterator() } as Iterable
+        ]
+    }
+
+    void 'an element of a type that extends that of the list is written as the type of the list says'() {
+        given:
+        Argument type = Argument.listOf(WideBean)
+        def values = [new ExtendedBean(id: 1, name: 'a', added: 'b')]
+
+        expect:
+        json(generated, type, values) == json(runtime, type, values)
+    }
+
+    void 'the failure of #place has the path that the runtime serializers give it'() {
+        when:
+        Throwable expected = failure(runtime, type, value)
+        Throwable actual = failure(generated, type, value)
+
+        then:
+        expected instanceof SerdeException
+        actual.class == expected.class
+        actual.message == expected.message
+        actual.path.toString() == expected.path.toString()
+        actual.path.toString().contains(path)
+
+        where:
+        place                             | type                            | path   | value
+        'an element after a null'         | Argument.listOf(Small)          | '[2]'  | [small(1), null, small(2, 'fail')]
+        'an element of a set'             | Argument.of(Set, Small)         | '[1]'  | new LinkedHashSet<>([small(1), small(2, 'fail')])
+        'a property of the last method'   | Argument.listOf(Wide)           | '[1]'  | [wide(1), wide(2, 'fail')]
+        'a property of a bean'            | Argument.listOf(WideBean)       | '[1]'  | [bean(1), bean(2, 'fail')]
+        'an element of a list in a list'  | Argument.listOf(Wide)           | '[1]'  | [new Wide(1, 'a', true, 1, null, [null, small(3, 'fail')], null)]
+        'an object of an element'         | Argument.listOf(Wide)           | '[1]'  | [wide(1), new Wide(1, 'a', true, 1, small(3, 'fail'), null, null)]
+        'a list of an object'             | Argument.of(SourceGenListShape) | '[0]'  | new SourceGenListShape([small(1, 'fail')], null, null)
+    }
+
+    void 'a list that cannot be iterated fails as it does with the runtime serializers'() {
+        given:
+        Argument type = Argument.of(Iterable, Small)
+        Iterable<Small> values = {
+            [hasNext: { true }, next: { throw new IllegalArgumentException('no more') }] as Iterator
+        } as Iterable
+
+        when:
+        Throwable expected = failure(runtime, type, values)
+        Throwable actual = failure(generated, type, values)
+
+        then:
+        actual.class == expected.class
+        actual.message == expected.message
+    }
+
+    void 'keys are written from the key set where the factory escapes more than JSON has to, as Jackson does not escape prepared names'() {
+        given:
+        JsonFactory factory = JsonFactory.builder().configure(JsonWriteFeature.ESCAPE_NON_ASCII, escape).build()
+        Argument type = Argument.listOf(Wide)
+        def values = [new Wide(1, 'ö', true, 1, null, null, null)]
+
+        expect:
+        requiresKeys(factory) == escape
+        encoded(generated, factory, type, values) == encoded(runtime, factory, type, values)
+        encoded(generated, factory, type, values).contains(expected)
+
+        where:
+        escape | expected
+        false  | '"naïve":"ö"'
+        true   | '"naïve":"\\u00F6"'
+    }
+
+    private static boolean requiresKeys(JsonFactory factory) {
+        factory.createGenerator(new StringWriter()).withCloseable { generator ->
+            def encoder = JacksonEncoder.create(generator)
+            assert KeysAwareEncoder.whereRequired(encoder) == (encoder.requiresKeys() ? encoder : null)
+            return encoder.requiresKeys()
+        }
+    }
+
+    private static String encoded(ApplicationContext context, JsonFactory factory, Argument type, Object value) {
+        SerdeRegistry registry = context.getBean(SerdeRegistry)
+        def writer = new StringWriter()
+        factory.createGenerator(writer).withCloseable { generator ->
+            serializer(context, type).serialize(JacksonEncoder.create(generator), registry.newEncoderContext(Object), type, value)
+        }
+        return writer.toString()
+    }
+
+    private static String json(ApplicationContext context, Argument type, Object value) {
+        return encoded(context, new JsonFactory(), type, value)
+    }
+
+    private static Throwable failure(ApplicationContext context, Argument type, Object value) {
+        try {
+            json(context, type, value)
+        } catch (Exception e) {
+            return e
+        }
+        throw new AssertionError('Expected a failure')
+    }
+
+    private static Serializer serializer(ApplicationContext context, Argument type) {
+        SerdeRegistry registry = context.getBean(SerdeRegistry)
+        return registry.findSerializer(type).createSpecific(registry.newEncoderContext(Object), type)
+    }
+
+    private static List<SourceGenListShape> shapes() {
+        return [
+            new SourceGenListShape(null, null, null),
+            new SourceGenListShape([], [] as Set, []),
+            new SourceGenListShape([small(1), null, small(0, ''), small(0, null)], [wide(1), wide(2, '')] as LinkedHashSet, [bean(1), null, bean(0, null)]),
+            new SourceGenListShape([null], [new Wide(0, '', false, 0, small(0, null), [], null)] as Set, [new WideBean()])
+        ]
+    }
+
+    private static Small small(int id, String name = 'small ' + id) {
+        return new Small(id, name)
+    }
+
+    private static Wide wide(long id, String last = 'last ' + id) {
+        return new Wide(id, 'wide ' + id, id % 2 == 1, (int) id, small(1), [small(2), null], last)
+    }
+
+    private static WideBean bean(long id, String last = 'last ' + id) {
+        return new WideBean(id: id, name: 'bean ' + id, rest: [small(1), null], count: null, last: last)
+    }
+
+    static class ExtendedBean extends WideBean {
+        String added
+    }
+}

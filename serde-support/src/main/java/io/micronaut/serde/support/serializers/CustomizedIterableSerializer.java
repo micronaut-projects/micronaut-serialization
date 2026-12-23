@@ -21,6 +21,7 @@ import io.micronaut.serde.Encoder;
 import io.micronaut.serde.Serializer;
 import io.micronaut.serde.exceptions.SerdeException;
 import io.micronaut.serde.exceptions.path.ReferencePath;
+import io.micronaut.serde.util.GeneratedElementsSerializer;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
@@ -39,17 +40,23 @@ final class CustomizedIterableSerializer<T> extends AbstractIterableSerializer<T
 
     private final Argument<T> generic;
     private final Serializer<? super T> componentSerializer;
+    private final @Nullable GeneratedElementsSerializer<? super T> elementsSerializer;
 
+    @SuppressWarnings("unchecked")
     CustomizedIterableSerializer(Argument<T> generic, Serializer<? super T> componentSerializer) {
         this.generic = generic;
         this.componentSerializer = componentSerializer;
+        this.elementsSerializer = componentSerializer instanceof GeneratedElementsSerializer<?> generated
+            ? (GeneratedElementsSerializer<? super T>) generated : null;
     }
 
     @Override
     public void serialize(Encoder encoder, EncoderContext context, Argument<? extends Iterable<T>> type, Iterable<T> value)
         throws IOException {
         try (Encoder array = encoder.encodeArray(type)) {
-            if (isDirectIndexedList(value)) {
+            if (elementsSerializer != null) {
+                elementsSerializer.serializeElements(array, context, type, generic, value);
+            } else if (isDirectIndexedList(value)) {
                 serializeIndexedList(array, context, type, (List<T>) value);
             } else {
                 serializeIterable(array, context, type, value);
