@@ -1,0 +1,14 @@
+# Jakarta JSON-P TCK Evidence
+
+- Commit: f4392cf78b3eeb620d26bb577524bad46e4baa0c
+- Project version: 3.3.0-SNAPSHOT
+- JSON-P API baseline: 2.1.3
+- JSON-B API baseline: 3.0.4
+- JSON-P TCK: 2.1.1
+- JSON-B TCK: 3.0.4
+- Workflow: https://github.com/micronaut-projects/micronaut-serialization/actions/runs/51319360016
+- Sanitized JUnit XML: junit-xml/
+- Tests: 179
+- Failures: 0
+- Errors: 0
+- Skipped: 0
