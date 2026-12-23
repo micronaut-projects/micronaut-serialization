@@ -14,20 +14,18 @@ For Scala, set up the Micronaut compiler plugin as described in the https://micr
 ----
 dependencies {
     scalaCompilerPlugins "io.micronaut.scala:micronaut-inject-scala_3.9.0:1.0.0-M3" // <1>
-    compileOnly "io.micronaut.serde:micronaut-serde-processor:{version}" // <2>
-    runtimeOnly "io.micronaut.scala:micronaut-runtime-scala:1.0.0-M3" // <3>
-}
-
-configurations.named("compileClasspath") {
-    attributes {
-        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, Usage.JAVA_RUNTIME)) // <4>
+    compileOnly("io.micronaut.serde:micronaut-serde-processor:{version}") { // <2>
+        attributes {
+            attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, Usage.JAVA_RUNTIME)) // <3>
+        }
     }
+    runtimeOnly "io.micronaut.scala:micronaut-runtime-scala:1.0.0-M3" // <4>
 }
 ----
 <1> The compiler plugin. The suffix of its name is the full Scala version of the application.
 <2> The plugin loads processors from the compile classpath instead of from an annotation processor path.
-<3> Reads and writes `Option`, Scala collections and enums.
-<4> `compileOnly` leaves out the runtime dependencies of a dependency, and the processor needs its own to run.
+<3> `compileOnly` leaves out the runtime dependencies of a dependency, and the processor needs its own to run. This asks for them for the processor only.
+<4> Reads and writes `Option`, Scala collections and enums.
 --
 
 You should then choose a combination of Annotation-based programming model and runtime implementation that you desire.
