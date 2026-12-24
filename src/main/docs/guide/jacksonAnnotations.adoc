@@ -171,7 +171,7 @@ For example, this release configuration uses `@JsonMerge` on a nested deployment
 
 snippet::example.ReleaseConfiguration[project-base="doc-examples/example", source="main"]
 
-[.lang-scala]
+[.multi-language-text.lang-scala]
 --
 NOTE: In Scala, declare a map to merge into as `java.util.Map`. A Scala `Map` is replaced instead of merged.
 --

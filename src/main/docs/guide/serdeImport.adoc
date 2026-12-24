@@ -16,7 +16,7 @@ To resolve this you can add ann:serde.annotation.SerdeImport[] to a central loca
 ----
 --
 
-[.lang-scala]
+[.multi-language-text.lang-scala]
 --
 [source,scala]
 ----

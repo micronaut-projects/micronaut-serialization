@@ -6,7 +6,7 @@ dependency:micronaut-serde-processor[groupId="io.micronaut.serde",scope="annotat
 
 NOTE: For Kotlin, add the `micronaut-serde-processor` dependency in https://docs.micronaut.io/4.4.3/guide/#kaptOrKsp[kapt or ksp scope], for Groovy add `micronaut-serde-processor` in compileOnly scope, and for Python add it to the `build` dependencies of `pyproject.toml` as shown above.
 
-[.lang-scala]
+[.multi-language-text.lang-scala]
 --
 For Scala, set up the Micronaut compiler plugin as described in the https://micronaut-projects.github.io/micronaut-scala/1.0.0-M3/guide/#buildTools[Micronaut Scala guide], and add the processor and the Scala runtime support. In Gradle:
 
