@@ -2,6 +2,7 @@ import { Requires } from "java:io.micronaut.context.annotation";
 import { Priority } from "java:jakarta.annotation";
 import { Singleton } from "java:jakarta.inject";
 import { JsonbAdapter } from "java:jakarta.json.bind.adapter";
+import { Integer } from "java:java.lang";
 import { Miles } from "./Miles";
 
 @Singleton
@@ -14,6 +15,6 @@ export class MilesAdapter implements JsonbAdapter<Miles, string> {
     }
 
     adaptFromJson(obj: string): Miles {
-        return new Miles(parseInt(obj.replace(" mi", "")));
+        return new Miles(Integer.parseInt(obj.replace(" mi", "")));
     }
 }

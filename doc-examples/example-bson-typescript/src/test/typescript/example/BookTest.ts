@@ -10,7 +10,9 @@ export class BookTest {
     testWriteReadBook(objectMapper: ObjectMapper): void {
         const result = objectMapper.writeValueAsString(new Book("The Stand", 50));
 
-        const book = objectMapper.readValue(result, Book)!;
+        Assertions.assertEquals('{"title": "The Stand", "qty": 50}', result);
+
+        const book = objectMapper.readValue('{"title":"The Stand","qty":50}', Book)!;
 
         Assertions.assertEquals("The Stand", book.title);
         Assertions.assertEquals(50, book.quantity);
