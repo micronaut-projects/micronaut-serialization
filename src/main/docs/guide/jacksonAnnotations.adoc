@@ -175,6 +175,9 @@ The update JSON can then include only the values that should change:
 
 snippet::example.JsonMergeExampleTest[project-base="doc-examples/example"]
 
+[.lang-typescript]
+NOTE: An object of a data class is copied when TypeScript passes it to Java, so use the updated object that `updateValue` returns: the one it was given does not change.
+
 In the nested object case, the update changes the deployment day but keeps the existing time zone.
 If the `deploymentWindow` property is not annotated with `@JsonMerge`, the incoming object replaces the current one and the absent time zone value is lost.
 In the map case, incoming labels update matching keys and add new keys while keys absent from the update remain in the map.

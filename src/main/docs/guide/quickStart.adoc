@@ -6,5 +6,8 @@ dependency:micronaut-serde-processor[groupId="io.micronaut.serde",scope="annotat
 
 NOTE: For Kotlin, add the `micronaut-serde-processor` dependency in https://docs.micronaut.io/4.4.3/guide/#kaptOrKsp[kapt or ksp scope], for Groovy add `micronaut-serde-processor` in compileOnly scope, and for Python add it to the `build` dependencies of `pyproject.toml` as shown above.
 
+[.lang-typescript]
+NOTE: For TypeScript, put `micronaut-serde-processor` on the classpath of the TypeScript compile tool instead, see https://docs.micronaut.io/latest/guide/#tsBuilding[Building an Application].
+
 You should then choose a combination of Annotation-based programming model and runtime implementation that you desire.
 
