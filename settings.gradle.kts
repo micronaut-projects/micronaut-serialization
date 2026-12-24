@@ -10,7 +10,7 @@ pluginManagement {
 }
 
 plugins {
-    id("io.micronaut.build.shared.settings") version "8.2.10"
+    id("io.micronaut.build.shared.settings") version "8.3.0"
 }
 
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
@@ -98,14 +98,4 @@ configure<io.micronaut.build.MicronautBuildSettingsExtension> {
     importMicronautCatalog("micronaut-reactor")
     importMicronautCatalog("micronaut-oracle-cloud")
     importMicronautCatalog("micronaut-validation")
-}
-
-dependencyResolutionManagement {
-    repositories {
-        maven {
-            name = providers.gradleProperty("mavenCentralMirrorName").get()
-            url = uri(providers.gradleProperty("mavenCentralMirrorUrl").get())
-        }
-        mavenCentral()
-    }
 }
