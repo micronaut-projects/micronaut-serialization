@@ -43,6 +43,6 @@ export class SchemaEvolutionTest {
     repeatedValuesSurviveTheRoundTrip(): void {
         const decoded = this.protobufMapper.readValue(this.protobufMapper.writeValueAsBytes(reading()), SensorReading)!;
 
-        Assertions.assertEquals("-71,-68,-74", decoded.signalStrengths.join());
+        Assertions.assertEquals("-71,-68,-74", decoded.signalStrengths!.join());
     }
 }

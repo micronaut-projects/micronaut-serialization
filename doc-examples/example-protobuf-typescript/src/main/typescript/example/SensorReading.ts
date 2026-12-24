@@ -10,7 +10,7 @@ export class SensorReading {
         @ProtoField(1) readonly deviceId: string,
         @ProtoField(2) readonly recordedAt: long,
         @ProtoField({ value: 3, type: ProtoType.SINT32 }) readonly temperatureMilliCelsius: int, // <1>
-        @ProtoField(4) readonly signalStrengths: int[],                                          // <2>
+        @ProtoField(4) readonly signalStrengths: int[] | null,                                   // <2>
         @ProtoField(5) readonly location: Coordinates | null,                                    // <3>
         @ProtoField(6) readonly batteryLow: boolean
     ) {
