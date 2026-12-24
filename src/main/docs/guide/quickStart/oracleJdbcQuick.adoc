@@ -1,0 +1,27 @@
+Oracle JDBC can use Micronaut Serialization to bind Java objects to native Oracle `JSON` columns and read them back. The driver supplies the parser and generator for Oracle's binary JSON format (OSON). Micronaut supplies the serializers and deserializers.
+
+Add the Oracle JDBC JSON module and an Oracle JDBC Thin driver version 23.6 or later. Enable the Micronaut Serialization annotation processor for your model classes as described in the <<quickStart,Quick Start>>.
+
+dependency:micronaut-serde-oracle-jdbc-json[groupId="io.micronaut.serde",scope="implementation"]
+
+For example, an application can store the following records:
+
+snippet::example.oracle.BookFixture[project="serde-oracle-jdbc-json", indent="0", tags="model"]
+
+Set the following connection property before calling `DriverManager.getConnection(url, properties)`. The driver discovers the `micronaut-serde` provider through `ServiceLoader` and uses Micronaut's standalone serialization configuration.
+
+snippet::example.oracle.OracleJsonProviderFunctionalTest[project="serde-oracle-jdbc-json", indent="0", tags="standalone"]
+
+For an application with custom serializer beans or serialization settings, configure the connection properties with the api:serde.oracle.jdbc.json.OracleJdbcJsonProviderConfiguration[] bean from its application context. For a connection pool, supply these properties when configuring the pool and keep the context running for the pool's lifetime.
+
+snippet::example.oracle.OracleJsonProviderFunctionalTest[project="serde-oracle-jdbc-json", indent="0", tags="managed"]
+
+Given an insert statement with one `JSON` parameter and a query that selects the same column, use the standard JDBC object methods:
+
+snippet::example.oracle.OracleJsonProviderFunctionalTest[project="serde-oracle-jdbc-json", indent="0", tags="jdbc"]
+
+The JDBC read method accepts a Java `Class`. To retain element type information for a collection, put the collection on a typed property such as `List<Book> books` in a serializable record. Applications that need a parameterized top-level target can use api:serde.oracle.jdbc.json.OracleJdbcJsonBinaryObjectMapper[] directly with a Micronaut `Argument`.
+
+NOTE: With Oracle JDBC Thin 23.26.4, `getObject(column, Book.class)` can throw a `NullPointerException` when the entire `JSON` column is SQL `NULL`.
+If you only need rows with books, use `WHERE payload IS NOT NULL`.
+To keep rows with missing books, check `payload IS NULL` in the query and call the typed getter only when a value is present.
