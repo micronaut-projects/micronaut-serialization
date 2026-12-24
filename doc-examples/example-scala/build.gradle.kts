@@ -8,4 +8,6 @@ dependencies {
     implementation(projects.micronautSerdeProperties)
     implementation(mn.micronaut.http.server.netty)
     implementation(mn.micronaut.http.client)
+    implementation(platform(libs.micronaut.oracle.cloud))
+    implementation(libs.oci.aidocument)
 }

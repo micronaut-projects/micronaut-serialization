@@ -30,7 +30,7 @@ micronaut-reactor = "4.3.0"
 micronaut-validation = "5.2.1"
 micronaut-gradle-plugin = "5.0.2"
 micronaut-sourcegen = "2.2.4"
-micronaut-scala = "1.0.0-M3"
+micronaut-scala = "1.0.0-M4"
 # The compiler plugin of Micronaut Scala is published once per Scala version, so this must be a version it supports
 scala = "3.9.0"
 # Only used by the YAML TCK parity suite. Ahead of the platform Jackson line because the YAML

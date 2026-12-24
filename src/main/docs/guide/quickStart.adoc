@@ -8,18 +8,18 @@ NOTE: For Kotlin, add the `micronaut-serde-processor` dependency in https://docs
 
 [.multi-language-text.lang-scala]
 --
-For Scala, set up the Micronaut compiler plugin as described in the https://micronaut-projects.github.io/micronaut-scala/1.0.0-M3/guide/#buildTools[Micronaut Scala guide], and add the processor and the Scala runtime support. In Gradle:
+For Scala, set up the Micronaut compiler plugin as described in the https://micronaut-projects.github.io/micronaut-scala/1.0.0-M4/guide/#buildTools[Micronaut Scala guide], and add the processor and the Scala runtime support. In Gradle:
 
 [source,groovy,subs="attributes+"]
 ----
 dependencies {
-    scalaCompilerPlugins "io.micronaut.scala:micronaut-inject-scala_3.9.0:1.0.0-M3" // <1>
+    scalaCompilerPlugins "io.micronaut.scala:micronaut-inject-scala_3.9.0:1.0.0-M4" // <1>
     compileOnly("io.micronaut.serde:micronaut-serde-processor:{version}") { // <2>
         attributes {
             attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, Usage.JAVA_RUNTIME)) // <3>
         }
     }
-    runtimeOnly "io.micronaut.scala:micronaut-runtime-scala:1.0.0-M3" // <4>
+    runtimeOnly "io.micronaut.scala:micronaut-runtime-scala:1.0.0-M4" // <4>
 }
 ----
 <1> The compiler plugin. The suffix of its name is the full Scala version of the application.
