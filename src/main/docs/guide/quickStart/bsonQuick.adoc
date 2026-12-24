@@ -24,4 +24,4 @@ NOTE: The third callout has no Scala counterpart: the constructor of a case clas
 
 Once you have a type that can be serialized and deserialized you can use the api:serde.ObjectMapper[] interface to do so:
 
-snippet::example.BookTest[project-base="doc-examples/example"]
+snippet::example.BookTest[project-base="doc-examples/example-bson"]
