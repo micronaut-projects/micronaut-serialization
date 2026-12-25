@@ -108,13 +108,3 @@ configure<io.micronaut.build.MicronautBuildSettingsExtension> {
     // until Micronaut Core 5.4.0 is released
     requiresDevelopmentVersion("micronaut-core", "claude/typescript-spike-tsc-api")
 }
-
-dependencyResolutionManagement {
-    repositories {
-        maven {
-            name = providers.gradleProperty("mavenCentralMirrorName").get()
-            url = uri(providers.gradleProperty("mavenCentralMirrorUrl").get())
-        }
-        mavenCentral()
-    }
-}
