@@ -1164,6 +1164,29 @@ class SerdeRegistryWatchSpec extends Specification {
         strategy << [ReloadStrategy.RELOAD, ReloadStrategy.RESTART]
     }
 
+    void "a restart forgets the lookup of an imported enum whose import the application took out"() {
+        given:
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        String introspection = BeanIntrospection.getIntrospection(WatchedImportedGenre).getClass().name
+        ClassLoader retired = WatchedImportedGenre.classLoader
+        ClassLoader next = new HidingLoader(retired, WatchedImports.package.name + '.')
+
+        when: 'the next generation no longer has the introspection, while the enum, as of a library, stays'
+        GeneratedSerdeEnumUtil.enumValueOf(WatchedImportedGenre, 'DRAMA', null)
+        Object lookup = enumLookup(WatchedImportedGenre)
+        context.publishEvent(new ClassChangeEvent(SerdeRegistryWatchSpec, [retired] as Set, next,
+            [new ClassChange(introspection, ClassChange.Kind.REMOVED)], ReloadStrategy.RESTART))
+
+        then: 'the introspection is found in the retired generation, and the lookup kept on the enum is forgotten'
+        !enumLookup(WatchedImportedGenre).is(lookup)
+
+        cleanup:
+        context.close()
+    }
+
     private static Object enumLookup(Class<?> type) {
         // the lookup kept on the class, read for the test only: nothing else exposes it
         def field = GeneratedSerdeEnumUtil.getDeclaredField('ENUM_LOOKUPS')

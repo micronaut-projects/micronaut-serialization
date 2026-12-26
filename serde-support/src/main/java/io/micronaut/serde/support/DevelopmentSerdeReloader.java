@@ -51,9 +51,11 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -165,14 +167,22 @@ final class DevelopmentSerdeReloader {
      * still hold the names it had before. A restart forgets them too: an enum of a library, which an application
      * imports with an introspection of its own, is loaded by a loader that outlives the restart, as is the lookup kept
      * on it, while the next application reads the names from the new introspection. An enum of the application is
-     * defined again by the new generation, which has no lookup to forget.
+     * defined again by the new generation, which has no lookup to forget. An introspection the change removed, as
+     * an import taken out does, is found through the loaders of the generations it retires, which still define it.
      *
      * @param change The class change
      */
     private static void invalidateEnumLookups(ClassChangeEvent change) {
         // the loader of the new generation sees the application's introspections, which the shared introspector, read
         // through the reloading thread's loader, may not
-        BeanIntrospector introspector = BeanIntrospector.forClassLoader(change.newLoader());
+        invalidateEnumLookups(change, change.newLoader());
+        for (ClassLoader retired : change.retiredLoaders()) {
+            invalidateEnumLookups(change, retired);
+        }
+    }
+
+    private static void invalidateEnumLookups(ClassChangeEvent change, ClassLoader loader) {
+        BeanIntrospector introspector = BeanIntrospector.forClassLoader(loader);
         for (BeanIntrospection<Object> introspection : introspector.findIntrospections(
             reference -> isChanged(reference, change) && reference.isPresent())) {
             if (introspection instanceof EnumBeanIntrospection<?>) {
@@ -273,8 +283,8 @@ final class DevelopmentSerdeReloader {
      * nested class by a name that starts with that of the class enclosing it, which the changed names include. A name
      * that only starts with a changed one matches as well, which rebuilds the registry when it was not needed, never
      * the reverse. Only the classes these types name are matched, not those these classes call in turn, and the types
-     * of the platform are skipped. The anonymous classes are read by the names the compiler numbers them with, without
-     * initializing the enum to reach its constants.
+     * of the platform are skipped. The classes of the constants are taken from the constants, whatever a compiler
+     * names them. A class file holds names in modified UTF-8, which the names are encoded in.
      *
      * @param type The enum
      * @param typeNames The names of the changed classes and of the classes enclosing them
@@ -283,7 +293,7 @@ final class DevelopmentSerdeReloader {
     private static boolean namesChangedClass(Class<?> type, Set<String> typeNames) {
         List<byte[]> internalNames = new ArrayList<>(typeNames.size());
         for (String typeName : typeNames) {
-            internalNames.add(typeName.replace('.', '/').getBytes(StandardCharsets.UTF_8));
+            internalNames.add(modifiedUtf8(typeName.replace('.', '/')));
         }
         for (Class<?> supertype : ClassUtils.resolveHierarchy(type)) {
             ClassLoader loader = supertype.getClassLoader();
@@ -291,19 +301,29 @@ final class DevelopmentSerdeReloader {
                 return true;
             }
         }
-        ClassLoader loader = type.getClassLoader();
-        if (loader != null) {
-            for (int i = 1; ; i++) {
-                byte[] classFile = readClassFile(type.getName() + '$' + i, loader);
-                if (classFile == null) {
-                    return false;
-                }
-                if (namesAny(classFile, internalNames)) {
+        Object[] constants = type.getEnumConstants();
+        if (constants != null) {
+            for (Object constant : constants) {
+                Class<?> body = constant.getClass();
+                ClassLoader loader = body.getClassLoader();
+                if (body != type && loader != null && namesAny(readClassFile(body.getName(), loader), internalNames)) {
                     return true;
                 }
             }
         }
         return false;
+    }
+
+    private static byte[] modifiedUtf8(String name) {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream(name.length() + 2);
+        try (DataOutputStream out = new DataOutputStream(bytes)) {
+            out.writeUTF(name);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        byte[] encoded = bytes.toByteArray();
+        // after the two bytes of the length that writeUTF puts first
+        return Arrays.copyOfRange(encoded, 2, encoded.length);
     }
 
     private static boolean namesAny(byte @Nullable [] classFile, List<byte[]> internalNames) {
