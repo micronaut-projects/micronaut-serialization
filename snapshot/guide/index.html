@@ -64,19 +64,21 @@
                                 
                                 <div class="toc-item" style="margin-left:0"><a href="#coercion"><strong>9</strong><span>Type Coercion</span></a></div>
                                 
-                                <div class="toc-item" style="margin-left:0"><a href="#builders"><strong>10</strong><span>Builders</span></a></div>
+                                <div class="toc-item" style="margin-left:0"><a href="#wholeFloats"><strong>10</strong><span>Whole Floating-Point Numbers as Integers</span></a></div>
                                 
-                                <div class="toc-item" style="margin-left:0"><a href="#serdes"><strong>11</strong><span>Custom Serializers &amp; Deserializers</span></a></div>
+                                <div class="toc-item" style="margin-left:0"><a href="#builders"><strong>11</strong><span>Builders</span></a></div>
                                 
-                                <div class="toc-item" style="margin-left:0"><a href="#serdeImport"><strong>12</strong><span>Enabling Serialization of External Classes</span></a></div>
+                                <div class="toc-item" style="margin-left:0"><a href="#serdes"><strong>12</strong><span>Custom Serializers &amp; Deserializers</span></a></div>
                                 
-                                <div class="toc-item" style="margin-left:0"><a href="#keys"><strong>13</strong><span>Custom Key Converters</span></a></div>
+                                <div class="toc-item" style="margin-left:0"><a href="#serdeImport"><strong>13</strong><span>Enabling Serialization of External Classes</span></a></div>
                                 
-                                <div class="toc-item" style="margin-left:0"><a href="#devReload"><strong>14</strong><span>Development Mode Reloading</span></a></div>
+                                <div class="toc-item" style="margin-left:0"><a href="#keys"><strong>14</strong><span>Custom Key Converters</span></a></div>
                                 
-                                <div class="toc-item" style="margin-left:0"><a href="#breaks"><strong>15</strong><span>Breaking Changes</span></a></div>
+                                <div class="toc-item" style="margin-left:0"><a href="#devReload"><strong>15</strong><span>Development Mode Reloading</span></a></div>
                                 
-                                <div class="toc-item" style="margin-left:0"><a href="#repository"><strong>16</strong><span>Repository</span></a></div>
+                                <div class="toc-item" style="margin-left:0"><a href="#breaks"><strong>16</strong><span>Breaking Changes</span></a></div>
+                                
+                                <div class="toc-item" style="margin-left:0"><a href="#repository"><strong>17</strong><span>Repository</span></a></div>
                                 
                             </div>
                         </div>
@@ -155,19 +157,21 @@
         
         <div class="toc-item" style="margin-left:0px" id="toc-item-coercion"><a href="#coercion"><strong>9</strong><span>Type Coercion</span></a></div>
         
-        <div class="toc-item" style="margin-left:0px" id="toc-item-builders"><a href="#builders"><strong>10</strong><span>Builders</span></a></div>
+        <div class="toc-item" style="margin-left:0px" id="toc-item-wholeFloats"><a href="#wholeFloats"><strong>10</strong><span>Whole Floating-Point Numbers as Integers</span></a></div>
         
-        <div class="toc-item" style="margin-left:0px" id="toc-item-serdes"><a href="#serdes"><strong>11</strong><span>Custom Serializers &amp; Deserializers</span></a></div>
+        <div class="toc-item" style="margin-left:0px" id="toc-item-builders"><a href="#builders"><strong>11</strong><span>Builders</span></a></div>
         
-        <div class="toc-item" style="margin-left:0px" id="toc-item-serdeImport"><a href="#serdeImport"><strong>12</strong><span>Enabling Serialization of External Classes</span></a></div>
+        <div class="toc-item" style="margin-left:0px" id="toc-item-serdes"><a href="#serdes"><strong>12</strong><span>Custom Serializers &amp; Deserializers</span></a></div>
         
-        <div class="toc-item" style="margin-left:0px" id="toc-item-keys"><a href="#keys"><strong>13</strong><span>Custom Key Converters</span></a></div>
+        <div class="toc-item" style="margin-left:0px" id="toc-item-serdeImport"><a href="#serdeImport"><strong>13</strong><span>Enabling Serialization of External Classes</span></a></div>
         
-        <div class="toc-item" style="margin-left:0px" id="toc-item-devReload"><a href="#devReload"><strong>14</strong><span>Development Mode Reloading</span></a></div>
+        <div class="toc-item" style="margin-left:0px" id="toc-item-keys"><a href="#keys"><strong>14</strong><span>Custom Key Converters</span></a></div>
         
-        <div class="toc-item" style="margin-left:0px" id="toc-item-breaks"><a href="#breaks"><strong>15</strong><span>Breaking Changes</span></a></div>
+        <div class="toc-item" style="margin-left:0px" id="toc-item-devReload"><a href="#devReload"><strong>15</strong><span>Development Mode Reloading</span></a></div>
         
-        <div class="toc-item" style="margin-left:0px" id="toc-item-repository"><a href="#repository"><strong>16</strong><span>Repository</span></a></div>
+        <div class="toc-item" style="margin-left:0px" id="toc-item-breaks"><a href="#breaks"><strong>16</strong><span>Breaking Changes</span></a></div>
+        
+        <div class="toc-item" style="margin-left:0px" id="toc-item-repository"><a href="#repository"><strong>17</strong><span>Repository</span></a></div>
         
         </div>
     </div>
@@ -8774,7 +8778,191 @@ if ((integerShapes &amp; shape.bit()) == 0) {
 </div>
 </div>
 
-<h1 id="builders"><a class="anchor" href="#builders"></a>10 Builders</h1>
+<h1 id="wholeFloats"><a class="anchor" href="#wholeFloats"></a>10 Whole Floating-Point Numbers as Integers</h1>
+
+<div class='contribute-btn'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-serialization/edit/3.3.x/src/main/docs/guide/wholeFloats.adoc"'>
+        <i class='fa fa-pencil-square-o'></i> Improve this doc
+    </button>
+</div>
+
+
+<div class="paragraph">
+<p>A <code>double</code> or a <code>float</code> that holds a whole number is written with a fraction, as Java prints it:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-json hljs" data-lang="json">{"accessToken": "…", "expiresIn": 900.0}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>A client that reads the property into an integer type may refuse <code>900.0</code>, and JavaScript writes the same number as <code>900</code>. To write whole floating-point values as integers, enable <code>write-whole-floats-as-integers</code>:</p>
+</div>
+<div class="openblock">
+<div class="content">
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">micronaut.serde.serialization.write-whole-floats-as-integers=true</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">micronaut:
+  serde:
+    serialization:
+      write-whole-floats-as-integers: true</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[micronaut.serde.serialization]
+write-whole-floats-as-integers = true</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-groovy-config hljs" data-lang="groovy-config">micronaut {
+  serde {
+    serialization {
+      writeWholeFloatsAsIntegers = true
+    }
+  }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-hocon hljs" data-lang="hocon">{
+  micronaut {
+    serde {
+      serialization {
+        write-whole-floats-as-integers = true
+      }
+    }
+  }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-json-config hljs" data-lang="json-config">{
+  "micronaut": {
+    "serde": {
+      "serialization": {
+        "write-whole-floats-as-integers": true
+      }
+    }
+  }
+}</code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-json hljs" data-lang="json">{"accessToken": "…", "expiresIn": 900}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The setting is off by default. It corresponds to the feature <a href="../api/io/micronaut/serde/config/SerializationConfiguration.Feature.html">Feature</a> <code>WRITE_WHOLE_FLOATS_AS_INTEGERS</code>.</p>
+</div>
+<div class="sect2">
+<h3 id="_what_is_written">What Is Written</h3>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 50%;">
+<col style="width: 50%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Value</th>
+<th class="tableblock halign-left valign-top">Written as</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A whole number of magnitude at most 2<sup>53</sup>, such as <code>900.0</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>900</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Negative zero</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>0</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A fraction, such as <code>0.5</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>0.5</code>, unchanged</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A larger whole number, such as <code>1.0E20</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>1.0E20</code>, unchanged</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>NaN</code> and the infinities</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">unchanged</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>2<sup>53</sup> is the range in which every whole number is a <code>double</code>. The setting applies to <code>double</code>, <code>Double</code>, <code>float</code> and <code>Float</code>, to <code>double[]</code> and <code>float[]</code>, to <code>OptionalDouble</code>, to a <code>Number</code> or an <code>Object</code> that holds a <code>Double</code> or a <code>Float</code>, to the elements of collections and arrays of these, and to the keys and the values of maps. A map can hold <code>0.0</code> and <code>-0.0</code> as two keys, so a negative zero that is a key keeps its spelling, <code>-0.0</code>. A <code>BigDecimal</code> is written with the scale it has.</p>
+</div>
+<div class="paragraph">
+<p>A property with a pattern or a string shape, for example <code>@JsonFormat(pattern = "0.00")</code> or <code>@JsonFormat(shape = JsonFormat.Shape.STRING)</code>, keeps its format.</p>
+</div>
+<div class="paragraph">
+<p>Reading is unchanged: <code>900</code> is read into a <code>double</code> property with or without the setting.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_a_property">A Property</h3>
+<div class="paragraph">
+<p>The shape of <a href="https://fasterxml.github.io/jackson-annotations/javadoc/2.12/com/fasterxml/jackson/annotation/JsonFormat.html">@JsonFormat</a> decides for one property, whatever the setting is:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">@Serdeable
+record Tokens(
+    String accessToken,
+    @JsonFormat(shape = JsonFormat.Shape.NUMBER_INT) double expiresIn, <i class="conum" data-value="1"></i><b>(1)</b>
+    @JsonFormat(shape = JsonFormat.Shape.NUMBER_FLOAT) double ratio    <i class="conum" data-value="2"></i><b>(2)</b>
+) { }</code></pre>
+</div>
+</div>
+<div class="colist arabic">
+<table>
+<tr>
+<td><i class="conum" data-value="1"></i><b>1</b></td>
+<td><code>NUMBER_INT</code> writes a whole value as an integer: <code>900</code>. A fraction is written as it is, not rounded.</td>
+</tr>
+<tr>
+<td><i class="conum" data-value="2"></i><b>2</b></td>
+<td><code>NUMBER_FLOAT</code> keeps the fraction of a whole value, <code>1.0</code>, when the setting is on.</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p>The shape applies to a floating-point property, to the elements of an array or a collection, to the values of a map, to an <code>OptionalDouble</code> and to a <code>Number</code> or <code>Object</code> property. Jackson Databind does not act on these two shapes for a floating-point property.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_a_bean">A Bean</h3>
+<div class="paragraph">
+<p><code>WRITE_WHOLE_FLOATS_AS_INTEGERS</code> is a format feature like <code>WRITE_SORTED_MAP_ENTRIES</code>: the <code>featuresWith</code> and <code>featuresWithout</code> members of the annotation metadata of <code>SerdeConfig</code> switch it for a bean or for a property, and a bean that enables it passes it on to the beans it holds. <code>JsonFormat.Feature</code> of Jackson has no constant for the feature, so <code>@JsonFormat(with = …)</code> cannot name it. A build tool or an annotation mapper that sets the members names it as a string.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_generated_serializers_and_other_formats">Generated Serializers and Other Formats</h3>
+<div class="paragraph">
+<p>A bean is written by the runtime serializer, not by its generated serializer, wherever the feature is on.</p>
+</div>
+<div class="paragraph">
+<p>The feature acts before the format. In a binary format that writes each value with its type it changes the type of what is stored: with BSON a whole <code>double</code> is written as an <code>int64</code>. A property with <code>@BsonRepresentation</code> is not affected.</p>
+</div>
+<div class="paragraph">
+<p>It does not apply to Protocol Buffers, where the encoding of a field follows its declared type: a <code>double</code> field stays a <code>double</code> on the wire. An encoder says whether its format takes an integer for a floating-point value: the encoders of JSON, YAML, XML, BSON and the other formats of Micronaut Serialization that write a number as text or with its own type answer <code>true</code> from <code>allowsWholeFloatsAsIntegers()</code>. The default of <a href="../api/io/micronaut/serde/Encoder.html">Encoder</a> is <code>false</code>, so the feature does not apply to a custom encoder until it answers <code>true</code>, and an encoder that forwards to another answers what that encoder answers.</p>
+</div>
+</div>
+
+<h1 id="builders"><a class="anchor" href="#builders"></a>11 Builders</h1>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-serialization/edit/3.3.x/src/main/docs/guide/builders.adoc"'>
@@ -9219,7 +9407,7 @@ the builder, which keeps the values a builder assigns itself, such as a Lombok <
 </table>
 </div>
 
-<h1 id="serdes"><a class="anchor" href="#serdes"></a>11 Custom Serializers & Deserializers</h1>
+<h1 id="serdes"><a class="anchor" href="#serdes"></a>12 Custom Serializers & Deserializers</h1>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-serialization/edit/3.3.x/src/main/docs/guide/serdes.adoc"'>
@@ -9946,7 +10134,7 @@ class Place {
 </div>
 </div>
 
-<h1 id="serdeImport"><a class="anchor" href="#serdeImport"></a>12 Enabling Serialization of External Classes</h1>
+<h1 id="serdeImport"><a class="anchor" href="#serdeImport"></a>13 Enabling Serialization of External Classes</h1>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-serialization/edit/3.3.x/src/main/docs/guide/serdeImport.adoc"'>
@@ -10178,7 +10366,7 @@ class Application {
 </table>
 </div>
 
-<h1 id="keys"><a class="anchor" href="#keys"></a>13 Custom Key Converters</h1>
+<h1 id="keys"><a class="anchor" href="#keys"></a>14 Custom Key Converters</h1>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-serialization/edit/3.3.x/src/main/docs/guide/keys.adoc"'>
@@ -10396,7 +10584,7 @@ class Feature {
 </table>
 </div>
 
-<h1 id="devReload"><a class="anchor" href="#devReload"></a>14 Development Mode Reloading</h1>
+<h1 id="devReload"><a class="anchor" href="#devReload"></a>15 Development Mode Reloading</h1>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-serialization/edit/3.3.x/src/main/docs/guide/devReload.adoc"'>
@@ -10467,7 +10655,7 @@ class Feature {
 </div>
 </div>
 
-<h1 id="breaks"><a class="anchor" href="#breaks"></a>15 Breaking Changes</h1>
+<h1 id="breaks"><a class="anchor" href="#breaks"></a>16 Breaking Changes</h1>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-serialization/edit/3.3.x/src/main/docs/guide/breaks.adoc"'>
@@ -10701,7 +10889,7 @@ The internal constructor <code>OracleJdbcJsonTextObjectMapper(SerdeRegistry regi
 </div>
 </div>
 
-<h1 id="repository"><a class="anchor" href="#repository"></a>16 Repository</h1>
+<h1 id="repository"><a class="anchor" href="#repository"></a>17 Repository</h1>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-serialization/edit/3.3.x/src/main/docs/guide/repository.adoc"'>

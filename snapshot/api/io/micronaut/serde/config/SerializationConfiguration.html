@@ -72,6 +72,7 @@ loadScripts(document, 'script');</script>
 <li><a href="#writeDatesWithZoneId()" tabindex="0">writeDatesWithZoneId()</a></li>
 <li><a href="#writeSingleElemArraysUnwrapped()" tabindex="0">writeSingleElemArraysUnwrapped()</a></li>
 <li><a href="#writeSortedMapEntries()" tabindex="0">writeSortedMapEntries()</a></li>
+<li><a href="#writeWholeFloatsAsIntegers()" tabindex="0">writeWholeFloatsAsIntegers()</a></li>
 <li><a href="#disableGeneratedSerializer()" tabindex="0">disableGeneratedSerializer()</a></li>
 <li><a href="#features()" tabindex="0">features()</a></li>
 <li><a href="#features(io.micronaut.serde.config.SerializationConfiguration)" tabindex="0">features(SerializationConfiguration)</a></li>
@@ -185,6 +186,12 @@ loadScripts(document, 'script');</script>
 <div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab5"><code><a href="#writeSortedMapEntries()" class="member-name-link">writeSortedMapEntries</a>()</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab5">
 <div class="block">Determines whether map entries should be written sorted by key.</div>
+</div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab5"><code>default boolean</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab5"><code><a href="#writeWholeFloatsAsIntegers()" class="member-name-link">writeWholeFloatsAsIntegers</a>()</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab5">
+<div class="block">Determines whether a <code>double</code> or a <code>float</code> that holds a whole number is written as an integer:
+<code>900.0</code> as <code>900</code>.</div>
 </div>
 </div>
 </div>
@@ -340,6 +347,29 @@ loadScripts(document, 'script');</script>
 <dd>true if map entries should be sorted</dd>
 <dt>Since:</dt>
 <dd>3.0</dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="writeWholeFloatsAsIntegers()">
+<h3>writeWholeFloatsAsIntegers</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="annotations">@Bindable(defaultValue="false")
+</span><span class="modifiers">default</span>&nbsp;<span class="return-type">boolean</span>&nbsp;<span class="element-name">writeWholeFloatsAsIntegers</span>()</div>
+<div class="block">Determines whether a <code>double</code> or a <code>float</code> that holds a whole number is written as an integer:
+<code>900.0</code> as <code>900</code>.</div>
+<dl class="notes">
+<dt>Returns:</dt>
+<dd>true if whole floating-point values should be written as integers</dd>
+<dt>Since:</dt>
+<dd>3.3</dd>
+<dt>See Also:</dt>
+<dd>
+<ul class="tag-list-long">
+<li><a href="SerializationConfiguration.Feature.html#WRITE_WHOLE_FLOATS_AS_INTEGERS"><code>SerializationConfiguration.Feature.WRITE_WHOLE_FLOATS_AS_INTEGERS</code></a></li>
+</ul>
+</dd>
 </dl>
 </div>
 </section>

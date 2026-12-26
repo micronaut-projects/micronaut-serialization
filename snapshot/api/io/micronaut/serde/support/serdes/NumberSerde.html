@@ -61,6 +61,7 @@ loadScripts(document, 'script');</script>
 <li><a href="#encodeNumber(io.micronaut.serde.Encoder,java.lang.Number)" tabindex="0">encodeNumber(Encoder, Number)</a></li>
 <li><a href="#createSpecific(io.micronaut.serde.Deserializer.DecoderContext,io.micronaut.core.type.Argument)" tabindex="0">createSpecific(Deserializer.DecoderContext, Argument)</a></li>
 <li><a href="#createSpecific(io.micronaut.serde.Deserializer.DecoderContext,io.micronaut.core.type.Argument,io.micronaut.serde.FormatConfiguration)" tabindex="0">createSpecific(Deserializer.DecoderContext, Argument, FormatConfiguration)</a></li>
+<li><a href="#writesFloatingPoint()" tabindex="0">writesFloatingPoint()</a></li>
 <li><a href="#createSpecific(io.micronaut.serde.Serializer.EncoderContext,io.micronaut.core.type.Argument)" tabindex="0">createSpecific(Serializer.EncoderContext, Argument)</a></li>
 <li><a href="#createSpecific(io.micronaut.serde.Serializer.EncoderContext,io.micronaut.core.type.Argument,io.micronaut.serde.FormatConfiguration)" tabindex="0">createSpecific(Serializer.EncoderContext, Argument, FormatConfiguration)</a></li>
 </ol>
@@ -146,6 +147,12 @@ extends <a href="../../FormattedSerde.html" title="interface in io.micronaut.ser
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab5">
 <div class="block">Encode the given number.</div>
 </div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab5"><code>default boolean</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab5"><code><a href="#writesFloatingPoint()" class="member-name-link">writesFloatingPoint</a>()</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab5">
+<div class="block">Whether this serde writes <code>double</code> or <code>float</code> values, which
+<a href="../../config/SerializationConfiguration.Feature.html#WRITE_WHOLE_FLOATS_AS_INTEGERS"><code>SerializationConfiguration.Feature.WRITE_WHOLE_FLOATS_AS_INTEGERS</code></a> applies to.</div>
+</div>
 </div>
 </div>
 </div>
@@ -230,6 +237,22 @@ extends <a href="../../FormattedSerde.html" title="interface in io.micronaut.ser
 <dd>The more specific deserializer</dd>
 <dt>Throws:</dt>
 <dd><code><a href="../../exceptions/SerdeException.html" title="class in io.micronaut.serde.exceptions">SerdeException</a></code> - If the deserializer cannot be selected</dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="writesFloatingPoint()">
+<h3>writesFloatingPoint</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">default</span>&nbsp;<span class="return-type">boolean</span>&nbsp;<span class="element-name">writesFloatingPoint</span>()</div>
+<div class="block">Whether this serde writes <code>double</code> or <code>float</code> values, which
+<a href="../../config/SerializationConfiguration.Feature.html#WRITE_WHOLE_FLOATS_AS_INTEGERS"><code>SerializationConfiguration.Feature.WRITE_WHOLE_FLOATS_AS_INTEGERS</code></a> applies to.</div>
+<dl class="notes">
+<dt>Returns:</dt>
+<dd>Whether the values written can be floating-point values</dd>
+<dt>Since:</dt>
+<dd>3.3.0</dd>
 </dl>
 </div>
 </section>

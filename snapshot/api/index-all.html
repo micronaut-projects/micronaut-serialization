@@ -273,6 +273,34 @@ loadScripts(document, 'script');</script>
 <dd>
 <div class="block">The precalculated bit set of <a href="io/micronaut/serde/config/CoercionPolicy.Shape.html" title="enum class in io.micronaut.serde.config"><code>CoercionPolicy.Shape</code></a>s that may be read as the given target type.</div>
 </dd>
+<dt><a href="io/micronaut/serde/bson/BsonWriterEncoder.html#allowsWholeFloatsAsIntegers()" class="member-name-link">allowsWholeFloatsAsIntegers()</a> - Method in class io.micronaut.serde.bson.<a href="io/micronaut/serde/bson/BsonWriterEncoder.html" title="class in io.micronaut.serde.bson">BsonWriterEncoder</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/serde/Encoder.html#allowsWholeFloatsAsIntegers()" class="member-name-link">allowsWholeFloatsAsIntegers()</a> - Method in interface io.micronaut.serde.<a href="io/micronaut/serde/Encoder.html" title="interface in io.micronaut.serde">Encoder</a></dt>
+<dd>
+<div class="block">Whether a <code>double</code> or a <code>float</code> that holds a whole number can be written with
+<a href="io/micronaut/serde/Encoder.html#encodeLong(long)"><code>Encoder.encodeLong(long)</code></a> and still be read as the same value, which
+<a href="io/micronaut/serde/config/SerializationConfiguration.Feature.html#WRITE_WHOLE_FLOATS_AS_INTEGERS"><code>SerializationConfiguration.Feature.WRITE_WHOLE_FLOATS_AS_INTEGERS</code></a> relies
+on.</div>
+</dd>
+<dt><a href="io/micronaut/serde/jackson/JacksonEncoder.html#allowsWholeFloatsAsIntegers()" class="member-name-link">allowsWholeFloatsAsIntegers()</a> - Method in class io.micronaut.serde.jackson.<a href="io/micronaut/serde/jackson/JacksonEncoder.html" title="class in io.micronaut.serde.jackson">JacksonEncoder</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/serde/oracle/jdbc/json/OracleJdbcJsonGeneratorEncoder.html#allowsWholeFloatsAsIntegers()" class="member-name-link">allowsWholeFloatsAsIntegers()</a> - Method in class io.micronaut.serde.oracle.jdbc.json.<a href="io/micronaut/serde/oracle/jdbc/json/OracleJdbcJsonGeneratorEncoder.html" title="class in io.micronaut.serde.oracle.jdbc.json">OracleJdbcJsonGeneratorEncoder</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/serde/protobuf/ProtobufEncoder.html#allowsWholeFloatsAsIntegers()" class="member-name-link">allowsWholeFloatsAsIntegers()</a> - Method in class io.micronaut.serde.protobuf.<a href="io/micronaut/serde/protobuf/ProtobufEncoder.html" title="class in io.micronaut.serde.protobuf">ProtobufEncoder</a></dt>
+<dd>
+<div class="block">The wire type of a field follows its declared type: a <code>double</code> field written as a varint is skipped
+by a reader of the schema.</div>
+</dd>
+<dt><a href="io/micronaut/serde/support/util/JsonNodeEncoder.html#allowsWholeFloatsAsIntegers()" class="member-name-link">allowsWholeFloatsAsIntegers()</a> - Method in class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/JsonNodeEncoder.html" title="class in io.micronaut.serde.support.util">JsonNodeEncoder</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/serde/WrappedEncoder.html#allowsWholeFloatsAsIntegers()" class="member-name-link">allowsWholeFloatsAsIntegers()</a> - Method in interface io.micronaut.serde.<a href="io/micronaut/serde/WrappedEncoder.html" title="interface in io.micronaut.serde">WrappedEncoder</a></dt>
+<dd>
+<div class="block">A wrapper writes through the wrapped encoder, so it answers what that encoder answers.</div>
+</dd>
+<dt><a href="io/micronaut/serde/xml/XmlStaxEncoder.html#allowsWholeFloatsAsIntegers()" class="member-name-link">allowsWholeFloatsAsIntegers()</a> - Method in class io.micronaut.serde.xml.<a href="io/micronaut/serde/xml/XmlStaxEncoder.html" title="class in io.micronaut.serde.xml">XmlStaxEncoder</a></dt>
+<dd>&nbsp;</dd>
+<dt><a href="io/micronaut/serde/yaml/YamlEncoder.html#allowsWholeFloatsAsIntegers()" class="member-name-link">allowsWholeFloatsAsIntegers()</a> - Method in class io.micronaut.serde.yaml.<a href="io/micronaut/serde/yaml/YamlEncoder.html" title="class in io.micronaut.serde.yaml">YamlEncoder</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/AllTypesBean.html" class="type-name-link" title="class in io.micronaut.serde">AllTypesBean</a> - Class in <a href="io/micronaut/serde/package-summary.html">io.micronaut.serde</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/serde/xml/tck/AllTypesBean.html" class="type-name-link" title="class in io.micronaut.serde.xml.tck">AllTypesBean</a> - Class in <a href="io/micronaut/serde/xml/tck/package-summary.html">io.micronaut.serde.xml.tck</a></dt>
@@ -1242,6 +1270,10 @@ ensuring no tabs are used for indentation.</div>
 <dt><a href="io/micronaut/serde/support/util/JsonNodeEncoder.html#create(io.micronaut.serde.LimitingStream.RemainingLimits)" class="member-name-link">create(LimitingStream.RemainingLimits)</a> - Static method in class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/JsonNodeEncoder.html" title="class in io.micronaut.serde.support.util">JsonNodeEncoder</a></dt>
 <dd>
 <div class="block">Creates a new instance.</div>
+</dd>
+<dt><a href="io/micronaut/serde/support/util/JsonNodeEncoder.html#create(io.micronaut.serde.LimitingStream.RemainingLimits,io.micronaut.serde.Encoder)" class="member-name-link">create(LimitingStream.RemainingLimits, Encoder)</a> - Static method in class io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/JsonNodeEncoder.html" title="class in io.micronaut.serde.support.util">JsonNodeEncoder</a></dt>
+<dd>
+<div class="block">Creates a new instance that buffers what is then written to another encoder.</div>
 </dd>
 <dt><a href="io/micronaut/serde/support/util/ContextBoundSerdes.SerializerFactory.html#create(io.micronaut.serde.Serializer.EncoderContext)" class="member-name-link">create(Serializer.EncoderContext)</a> - Method in interface io.micronaut.serde.support.util.<a href="io/micronaut/serde/support/util/ContextBoundSerdes.SerializerFactory.html" title="interface in io.micronaut.serde.support.util">ContextBoundSerdes.SerializerFactory</a></dt>
 <dd>&nbsp;</dd>
@@ -11462,6 +11494,11 @@ and appends a property path segment, with the message the runtime object seriali
 <dd>
 <div class="block">Serialize map entries ordered by key.</div>
 </dd>
+<dt><a href="io/micronaut/serde/config/SerializationConfiguration.Feature.html#WRITE_WHOLE_FLOATS_AS_INTEGERS" class="member-name-link">WRITE_WHOLE_FLOATS_AS_INTEGERS</a> - Enum constant in enum class io.micronaut.serde.config.<a href="io/micronaut/serde/config/SerializationConfiguration.Feature.html" title="enum class in io.micronaut.serde.config">SerializationConfiguration.Feature</a></dt>
+<dd>
+<div class="block">Write a <code>double</code> or a <code>float</code> that holds a whole number as an integer: <code>900.0</code> as
+<code>900</code>.</div>
+</dd>
 <dt><a href="io/micronaut/serde/protobuf/wire/ProtoOutput.html#writeByte(byte)" class="member-name-link">writeByte(byte)</a> - Method in class io.micronaut.serde.protobuf.wire.<a href="io/micronaut/serde/protobuf/wire/ProtoOutput.html" title="class in io.micronaut.serde.protobuf.wire">ProtoOutput</a></dt>
 <dd>
 <div class="block">Write a single byte with no tag or length prefix.</div>
@@ -11519,6 +11556,11 @@ and appends a property path segment, with the message the runtime object seriali
 <dt><a href="io/micronaut/serde/protobuf/wire/ProtoOutput.html#writeRaw(io.micronaut.serde.protobuf.wire.ProtoOutput)" class="member-name-link">writeRaw(ProtoOutput)</a> - Method in class io.micronaut.serde.protobuf.wire.<a href="io/micronaut/serde/protobuf/wire/ProtoOutput.html" title="class in io.micronaut.serde.protobuf.wire">ProtoOutput</a></dt>
 <dd>
 <div class="block">Append the contents of another output verbatim.</div>
+</dd>
+<dt><a href="io/micronaut/serde/support/serdes/NumberSerde.html#writesFloatingPoint()" class="member-name-link">writesFloatingPoint()</a> - Method in interface io.micronaut.serde.support.serdes.<a href="io/micronaut/serde/support/serdes/NumberSerde.html" title="interface in io.micronaut.serde.support.serdes">NumberSerde</a></dt>
+<dd>
+<div class="block">Whether this serde writes <code>double</code> or <code>float</code> values, which
+<a href="io/micronaut/serde/config/SerializationConfiguration.Feature.html#WRITE_WHOLE_FLOATS_AS_INTEGERS"><code>SerializationConfiguration.Feature.WRITE_WHOLE_FLOATS_AS_INTEGERS</code></a> applies to.</div>
 </dd>
 <dt><a href="io/micronaut/serde/config/SerializationConfiguration.html#writeSingleElemArraysUnwrapped()" class="member-name-link">writeSingleElemArraysUnwrapped()</a> - Method in interface io.micronaut.serde.config.<a href="io/micronaut/serde/config/SerializationConfiguration.html" title="interface in io.micronaut.serde.config">SerializationConfiguration</a></dt>
 <dd>
@@ -11739,6 +11781,11 @@ and appends a property path segment, with the message the runtime object seriali
 <dt><a href="io/micronaut/serde/protobuf/wire/ProtoOutput.html#writeVarint(long)" class="member-name-link">writeVarint(long)</a> - Method in class io.micronaut.serde.protobuf.wire.<a href="io/micronaut/serde/protobuf/wire/ProtoOutput.html" title="class in io.micronaut.serde.protobuf.wire">ProtoOutput</a></dt>
 <dd>
 <div class="block">Write an unsigned variable-width integer.</div>
+</dd>
+<dt><a href="io/micronaut/serde/config/SerializationConfiguration.html#writeWholeFloatsAsIntegers()" class="member-name-link">writeWholeFloatsAsIntegers()</a> - Method in interface io.micronaut.serde.config.<a href="io/micronaut/serde/config/SerializationConfiguration.html" title="interface in io.micronaut.serde.config">SerializationConfiguration</a></dt>
+<dd>
+<div class="block">Determines whether a <code>double</code> or a <code>float</code> that holds a whole number is written as an integer:
+<code>900.0</code> as <code>900</code>.</div>
 </dd>
 </dl>
 <h2 class="title" id="I:X">X</h2>

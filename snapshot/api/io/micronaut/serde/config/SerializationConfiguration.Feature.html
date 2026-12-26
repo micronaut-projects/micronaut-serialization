@@ -65,6 +65,7 @@ loadScripts(document, 'script');</script>
 <li><a href="#WRITE_SINGLE_ELEM_ARRAYS_UNWRAPPED" tabindex="0">WRITE_SINGLE_ELEM_ARRAYS_UNWRAPPED</a></li>
 <li><a href="#WRITE_SORTED_MAP_ENTRIES" tabindex="0">WRITE_SORTED_MAP_ENTRIES</a></li>
 <li><a href="#DISABLE_GENERATED_SERIALIZER" tabindex="0">DISABLE_GENERATED_SERIALIZER</a></li>
+<li><a href="#WRITE_WHOLE_FLOATS_AS_INTEGERS" tabindex="0">WRITE_WHOLE_FLOATS_AS_INTEGERS</a></li>
 </ol>
 </li>
 <li><a href="#method-detail" tabindex="0">Method Details</a>
@@ -143,6 +144,11 @@ loadScripts(document, 'script');</script>
 <div class="col-first even-row-color"><code><a href="#WRITE_SORTED_MAP_ENTRIES" class="member-name-link">WRITE_SORTED_MAP_ENTRIES</a></code></div>
 <div class="col-last even-row-color">
 <div class="block">Serialize map entries ordered by key.</div>
+</div>
+<div class="col-first odd-row-color"><code><a href="#WRITE_WHOLE_FLOATS_AS_INTEGERS" class="member-name-link">WRITE_WHOLE_FLOATS_AS_INTEGERS</a></code></div>
+<div class="col-last odd-row-color">
+<div class="block">Write a <code>double</code> or a <code>float</code> that holds a whole number as an integer: <code>900.0</code> as
+<code>900</code>.</div>
 </div>
 </div>
 </section>
@@ -231,6 +237,22 @@ the order they are declared.</div>
 <div class="horizontal-scroll">
 <div class="member-signature"><span class="modifiers">public static final</span>&nbsp;<span class="return-type"><a href="SerializationConfiguration.Feature.html" title="enum class in io.micronaut.serde.config">SerializationConfiguration.Feature</a></span>&nbsp;<span class="element-name">DISABLE_GENERATED_SERIALIZER</span></div>
 <div class="block">Disable generated serializers and use the runtime serializer.</div>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="WRITE_WHOLE_FLOATS_AS_INTEGERS">
+<h3>WRITE_WHOLE_FLOATS_AS_INTEGERS</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public static final</span>&nbsp;<span class="return-type"><a href="SerializationConfiguration.Feature.html" title="enum class in io.micronaut.serde.config">SerializationConfiguration.Feature</a></span>&nbsp;<span class="element-name">WRITE_WHOLE_FLOATS_AS_INTEGERS</span></div>
+<div class="block">Write a <code>double</code> or a <code>float</code> that holds a whole number as an integer: <code>900.0</code> as
+<code>900</code>. It applies to a value of magnitude at most 2<sup>53</sup>, the range in which every whole
+number is a <code>double</code>. A fraction, <code>NaN</code>, an infinity and a larger value are written as they
+are without the feature, and so is a <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/math/BigDecimal.html" title="class or interface in java.math" class="external-link"><code>BigDecimal</code></a>. Negative zero is written as <code>0</code>.</div>
+<dl class="notes">
+<dt>Since:</dt>
+<dd>3.3</dd>
+</dl>
 </div>
 </section>
 </li>
