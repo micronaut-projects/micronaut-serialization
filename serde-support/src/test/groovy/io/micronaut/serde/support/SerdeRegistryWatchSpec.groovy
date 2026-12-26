@@ -53,6 +53,8 @@ import io.micronaut.serde.support.watch.RuntimeRegistryHolder
 import io.micronaut.serde.support.watch.SupplierHolder
 import io.micronaut.serde.support.watch.WatchedGenre
 import io.micronaut.serde.support.watch.WatchedImportedGenre
+import io.micronaut.serde.support.watch.WatchedTitle
+import io.micronaut.serde.support.watch.WatchedTitles
 import io.micronaut.serde.support.watch.WatchedValue
 import io.micronaut.serde.support.watch.WrappedConsumer
 import io.micronaut.serde.exceptions.SerdeException
@@ -726,6 +728,34 @@ class SerdeRegistryWatchSpec extends Specification {
         context.close()
     }
 
+    void "a method body redefined in a class that the value method of an enum calls rebuilds the registry"() {
+        given:
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true, 'serde.watch.holder': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        Argument<WatchedTitle> type = Argument.of(WatchedTitle)
+        MapperHolder holder = context.getBean(MapperHolder)
+
+        expect: 'the value method leaves the value to a helper class, and the mapper is warmed'
+        new String(holder.mapper.writeValueAsBytes(WatchedTitle.DRAFT)) == '"v1-draft"'
+        holder.mapper.readValue('"v1-draft"', type) == WatchedTitle.DRAFT
+
+        when: 'only the helper class is redefined in place'
+        WatchedTitles.redefine('v2-')
+        context.publishEvent(classChange([] as Set, [new ClassChange(WatchedTitles.name, ClassChange.Kind.MODIFIED)], ReloadStrategy.RELOAD))
+        MapperHolder recreated = context.getBean(MapperHolder)
+
+        then: 'the enum is found by the class it refers to, and the new mapper reads back what the new body writes'
+        !recreated.is(holder)
+        new String(recreated.mapper.writeValueAsBytes(WatchedTitle.FINAL)) == '"v2-final"'
+        recreated.mapper.readValue('"v2-final"', type) == WatchedTitle.FINAL
+
+        cleanup:
+        WatchedTitles.redefine('v1-')
+        context.close()
+    }
+
     void "a change of what the serdes are built from keeps a running server up, and the beans that hold a mapper through a provider that the server needs are kept"() {
         given: "an application serving JSON: the JSON codec holds the mapper through a provider, and the server received the codecs"
         ApplicationContext context = serving()
@@ -991,7 +1021,7 @@ class SerdeRegistryWatchSpec extends Specification {
         devMode << [false, true]
     }
 
-    void "a class change in place forgets the lookup of an enum whose introspection it redefines, and a restart does not"() {
+    void "a class change forgets the lookup of an enum whose introspection it redefines, in place or at a restart"() {
         given:
         ApplicationContext context = ApplicationContext.builder()
             .properties('micronaut.dev.enabled': true)
@@ -1009,18 +1039,19 @@ class SerdeRegistryWatchSpec extends Specification {
         read == WatchedGenre.MYSTERY
         resolved == WatchedGenre.SCI_FI
 
-        when: 'the application restarts: its classes are not redefined in place'
-        context.publishEvent(classChange([] as Set, [new ClassChange(introspection, ClassChange.Kind.MODIFIED)], ReloadStrategy.RESTART))
-
-        then:
-        enumLookup(WatchedGenre).is(lookup)
-
         when: 'the introspection of the enum is redefined in place, as an edit of a serialized name does'
         context.publishEvent(classChange([] as Set, [new ClassChange(introspection, ClassChange.Kind.MODIFIED)], ReloadStrategy.RELOAD))
 
         then: 'the next lookup is built again from the current metadata'
         !enumLookup(WatchedGenre).is(lookup)
         GeneratedSerdeEnumUtil.enumValueOf(WatchedGenre, 'SCI_FI', null) == WatchedGenre.SCI_FI
+
+        when: 'the application restarts with a new introspection, while the class of the enum, here as in a library, stays'
+        Object rebuilt = enumLookup(WatchedGenre)
+        context.publishEvent(classChange([] as Set, [new ClassChange(introspection, ClassChange.Kind.MODIFIED)], ReloadStrategy.RESTART))
+
+        then: 'the lookup kept on the class is forgotten too'
+        !enumLookup(WatchedGenre).is(rebuilt)
 
         cleanup:
         context.close()
@@ -1058,7 +1089,7 @@ class SerdeRegistryWatchSpec extends Specification {
         context.close()
     }
 
-    void "a class change in place forgets the lookup of an imported enum, whose introspection another package names"() {
+    void "a class change forgets the lookup of an imported enum, whose introspection another package names (#strategy)"() {
         given:
         ApplicationContext context = ApplicationContext.builder()
             .properties('micronaut.dev.enabled': true)
@@ -1072,13 +1103,16 @@ class SerdeRegistryWatchSpec extends Specification {
         when:
         GeneratedSerdeEnumUtil.enumValueOf(WatchedImportedGenre, 'DRAMA', null)
         Object lookup = enumLookup(WatchedImportedGenre)
-        context.publishEvent(classChange([] as Set, [new ClassChange(introspection, ClassChange.Kind.MODIFIED)], ReloadStrategy.RELOAD))
+        context.publishEvent(classChange([] as Set, [new ClassChange(introspection, ClassChange.Kind.MODIFIED)], strategy))
 
-        then:
+        then: 'an enum of a library, imported by the application, outlives a restart, and with it the lookup kept on it'
         !enumLookup(WatchedImportedGenre).is(lookup)
 
         cleanup:
         context.close()
+
+        where:
+        strategy << [ReloadStrategy.RELOAD, ReloadStrategy.RESTART]
     }
 
     private static Object enumLookup(Class<?> type) {

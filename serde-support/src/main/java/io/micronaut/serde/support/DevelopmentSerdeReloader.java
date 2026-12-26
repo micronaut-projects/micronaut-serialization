@@ -51,7 +51,11 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
@@ -135,9 +139,7 @@ final class DevelopmentSerdeReloader {
     }
 
     private void onClassChange(ClassChangeEvent change) {
-        if (change.strategy() != ReloadStrategy.RESTART) {
-            invalidateEnumLookups(change);
-        }
+        invalidateEnumLookups(change);
         if (affectsSerdes(change)) {
             rebuild("serializable classes changed");
         }
@@ -160,7 +162,10 @@ final class DevelopmentSerdeReloader {
     /**
      * Forgets the serialized names that generated enum deserializers look values up by, for each enum that a reload
      * redefines in place, itself or its introspection: the class stays the same, so the lookup kept on it would
-     * still hold the names it had before.
+     * still hold the names it had before. A restart forgets them too: an enum of a library, which an application
+     * imports with an introspection of its own, is loaded by a loader that outlives the restart, as is the lookup kept
+     * on it, while the next application reads the names from the new introspection. An enum of the application is
+     * defined again by the new generation, which has no lookup to forget.
      *
      * @param change The class change
      */
@@ -221,13 +226,14 @@ final class DevelopmentSerdeReloader {
     }
 
     /**
-     * Whether a changed class is, or is in the hierarchy of, an enum whose deserializer caches the values of its
-     * constants: one serialized by the value of a {@code @JsonValue} method or property, which the runtime enum serde
-     * reads once per deserializer, unless an explicit creator reads it back, which the serde prefers. The value method
-     * may be a default method of an interface the enum implements, so the hierarchy is matched, as the context matches
-     * it for a bean definition. Only enum introspections are loaded, which the generated references are themselves,
-     * through the loader of the new generation, which sees the application's enums where the reloading thread's
-     * loader may not.
+     * Whether a changed class is, is in the hierarchy of, or is named by, an enum whose deserializer caches the values
+     * of its constants: one serialized by the value of a {@code @JsonValue} method or property, which the runtime enum
+     * serde reads once per deserializer, unless an explicit creator reads it back, which the serde prefers. The value
+     * method may be a default method of an interface the enum implements, so the hierarchy is matched, as the context
+     * matches it for a bean definition, and it may leave the value to a helper class, so a class that the enum or a
+     * type of its hierarchy names is matched too (see {@link #namesChangedClass(Class, Set)}). Only enum
+     * introspections are loaded, which the generated references are themselves, through the loader of the new
+     * generation, which sees the application's enums where the reloading thread's loader may not.
      *
      * @param typeNames The names of the changed classes and of the classes enclosing them
      * @param loader The loader of the new generation
@@ -241,7 +247,7 @@ final class DevelopmentSerdeReloader {
             if (introspection instanceof EnumBeanIntrospection<?>
                 && !readByCreator(introspection)
                 && hasValueMember(introspection)
-                && inHierarchy(introspection.getBeanType(), typeNames)) {
+                && (inHierarchy(introspection.getBeanType(), typeNames) || namesChangedClass(introspection.getBeanType(), typeNames))) {
                 return true;
             }
         }
@@ -251,6 +257,57 @@ final class DevelopmentSerdeReloader {
     private static boolean inHierarchy(Class<?> type, Set<String> typeNames) {
         for (Class<?> supertype : ClassUtils.resolveHierarchy(type)) {
             if (typeNames.contains(supertype.getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether the class file of the enum, or of a type of its hierarchy, names a changed class, as a value method that
+     * calls a helper class does: redefining the helper alone changes what the method returns. The names are matched in
+     * the bytes of the class files, the constant pool holding each class a class refers to by its internal name, and a
+     * nested class by a name that starts with that of the class enclosing it, which the changed names include. A name
+     * that only starts with a changed one matches as well, which rebuilds the registry when it was not needed, never
+     * the reverse. Only the classes these types name are matched, not those these classes call in turn, and the types
+     * of the platform are skipped.
+     *
+     * @param type The enum
+     * @param typeNames The names of the changed classes and of the classes enclosing them
+     * @return Whether the enum or a type of its hierarchy names a changed class
+     */
+    private static boolean namesChangedClass(Class<?> type, Set<String> typeNames) {
+        List<byte[]> internalNames = new ArrayList<>(typeNames.size());
+        for (String typeName : typeNames) {
+            internalNames.add(typeName.replace('.', '/').getBytes(StandardCharsets.UTF_8));
+        }
+        for (Class<?> supertype : ClassUtils.resolveHierarchy(type)) {
+            ClassLoader loader = supertype.getClassLoader();
+            if (loader == null) {
+                continue;
+            }
+            byte[] classFile = readClassFile(supertype, loader);
+            for (byte[] internalName : internalNames) {
+                if (contains(classFile, internalName)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static byte[] readClassFile(Class<?> type, ClassLoader loader) {
+        try (InputStream stream = loader.getResourceAsStream(type.getName().replace('.', '/') + ".class")) {
+            return stream == null ? new byte[0] : stream.readAllBytes();
+        } catch (IOException e) {
+            LOG.debug("Could not read the class file of {}", type.getName(), e);
+            return new byte[0];
+        }
+    }
+
+    private static boolean contains(byte[] bytes, byte[] part) {
+        for (int i = 0; i <= bytes.length - part.length; i++) {
+            if (Arrays.equals(bytes, i, i + part.length, part, 0, part.length)) {
                 return true;
             }
         }

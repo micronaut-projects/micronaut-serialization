@@ -6,7 +6,7 @@ The serde registry, and the object mappers built from it, are rebuilt when:
 
 * a bean of type api:serde.Serializer[] or api:serde.Deserializer[] is added or removed, for example a custom serde registered at runtime or a class with a custom serde that is reloaded
 * a reload changes the generated introspection of a serializable type, or retires the classloader of the application classes
-* an enum serialized by a `@JsonValue` method or property, or an interface it implements, or a class nested in it such as a constant with a body, is redefined in place, whichever of its methods changed: the reload names the changed class, not the method, and the deserializer of the enum looks its constants up by the values they had when it was created. An enum read back by an explicit `@JsonCreator` is the exception: its deserializer calls the creator, and keeps no values
+* an enum serialized by a `@JsonValue` method or property, or an interface it implements, or a class nested in it such as a constant with a body, is redefined in place, whichever of its methods changed: the reload names the changed class, not the method, and the deserializer of the enum looks its constants up by the values they had when it was created. So is a class that such an enum, or an interface it implements, refers to, such as a helper class its value method calls. A class that is only reached through another class is not followed: an edit there is seen once the registry is next rebuilt, or after a restart. An enum read back by an explicit `@JsonCreator` is the exception: its deserializer calls the creator, and keeps no values
 
 A method body redefined in place in any other class changes nothing the registry was built from, so it triggers no rebuild: the next serialization calls the new code.
 
@@ -14,7 +14,7 @@ A registry created during startup, before development mode starts watching the d
 
 A registry is also checked as soon as it is created: one that a definition registered while it was being built makes stale, such as a primary pre-instantiate callback registered while the registry resolves another, is built again from the current definitions before any mapper receives it.
 
-When a reload redefines an enum, or its introspection, in place, the serialized names that the generated enum deserializers look its values up by are read again from the enum's current metadata.
+When a reload redefines an enum, or its introspection, the serialized names that the generated enum deserializers look its values up by are read again from the enum's current metadata. This includes a restart, since an enum of a library that the application imports with `@SerdeImport` stays loaded across it, while the application's introspection of it, such as one with a mix-in, may change.
 
 A change applied by restarting the application needs no rebuild: the new application context creates a new registry.
 
