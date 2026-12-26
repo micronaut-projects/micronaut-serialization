@@ -276,9 +276,10 @@ final class DevelopmentSerdeReloader {
      * or method it uses, and the names of the changed classes are matched whole: neither a class whose name only
      * starts with that of a changed one, nor a class nested beside a changed one, in the class that encloses both, nor
      * a class that only a string literal names, is matched. The nested classes are those that the class file of the
-     * enum refers to, whatever a compiler names them, so that the enum is not initialized. Only the classes these types name are matched, not those these
-     * classes call in turn, and the types of the platform are skipped. A class file that its loader does not expose,
-     * or that cannot be read, counts as naming a changed class.
+     * enum refers to, whatever a compiler names them, so that the enum is not initialized. Only the classes these types
+     * name are matched, not those these classes call in turn, and the types of the platform are skipped. A class file
+     * that its loader does not expose, that cannot be read, or that the parent of the loader that defined the class
+     * also has, so that which of them the loader exposes is not known, counts as naming a changed class.
      *
      * @param type The enum
      * @param classNames The names of the changed classes
@@ -564,10 +565,19 @@ final class DevelopmentSerdeReloader {
         /**
          * @param className The binary name of the class
          * @param loader The loader that defines it
-         * @return The constant pool, or {@code null} if the loader does not expose the class file or it cannot be read
+         * @return The constant pool, or {@code null} if the loader does not expose the class file, it cannot be read, or
+         * it may not be the one the class was defined from
          */
         static @Nullable ConstantPool read(String className, ClassLoader loader) {
-            try (InputStream stream = loader.getResourceAsStream(className.replace('.', '/') + ".class")) {
+            String path = className.replace('.', '/') + ".class";
+            ClassLoader parent = loader.getParent();
+            if (parent != null && parent.getResource(path) != null) {
+                // the loader defined the class itself although its parent has a class file of the name, as a
+                // child-first loader does, so the class file it exposes, which may be its parent's, is not known to be
+                // the one it defined the class from
+                return null;
+            }
+            try (InputStream stream = loader.getResourceAsStream(path)) {
                 return stream == null ? null : parse(new DataInputStream(new BufferedInputStream(stream)));
             } catch (IOException e) {
                 LOG.debug("Could not read the class file of {}", className, e);

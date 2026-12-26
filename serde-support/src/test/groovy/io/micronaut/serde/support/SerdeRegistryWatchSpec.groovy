@@ -789,6 +789,27 @@ class SerdeRegistryWatchSpec extends Specification {
         context.close()
     }
 
+    void "a class change rebuilds the registry when a child-first loader defines a value enum whose class file its parent also has"() {
+        given:
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        SerdeRegistry registry = context.getBean(SerdeRegistry)
+        // defines the enum itself, while the class file it exposes, through its parent first, may be another version
+        ClassLoader generation = new ChildFirstLoader(WatchedLabel.classLoader, WatchedLabel.simpleName)
+
+        when: 'a class that the enum the parent has does not name is redefined in place'
+        context.publishEvent(new ClassChangeEvent(SerdeRegistryWatchSpec, [] as Set, generation,
+            [new ClassChange('abelFormat', ClassChange.Kind.MODIFIED)], ReloadStrategy.RELOAD))
+
+        then: 'what the enum the child defined names is unknown'
+        !context.getBean(SerdeRegistry).is(registry)
+
+        cleanup:
+        context.close()
+    }
+
     void "a class change rebuilds the registry when the class file of a value enum cannot be read, since what it names is unknown"() {
         given:
         ApplicationContext context = ApplicationContext.builder()
