@@ -322,6 +322,11 @@ public class YamlEncoder extends LimitingStream implements Encoder {
     }
 
     @Override
+    public boolean allowsWholeFloatsAsIntegers() {
+        return true;
+    }
+
+    @Override
     public void encodeDouble(double value) throws IOException {
         emitScalar(nonFinite(value).orElseGet(() -> Double.toString(value)), ScalarStyle.PLAIN);
     }
@@ -465,6 +470,11 @@ public class YamlEncoder extends LimitingStream implements Encoder {
         @Override
         public void encodeFloat(float value) throws IOException {
             YamlEncoder.this.encodeFloat(value);
+        }
+
+        @Override
+        public boolean allowsWholeFloatsAsIntegers() {
+            return YamlEncoder.this.allowsWholeFloatsAsIntegers();
         }
 
         @Override

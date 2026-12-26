@@ -768,6 +768,11 @@ public class MicronautJsonbProvider extends JsonbProvider {
         }
 
         @Override
+        public boolean writeWholeFloatsAsIntegers() {
+            return delegate.writeWholeFloatsAsIntegers();
+        }
+
+        @Override
         public boolean disableGeneratedSerializer() {
             return forceDisableGeneratedSerializer || delegate.disableGeneratedSerializer();
         }
