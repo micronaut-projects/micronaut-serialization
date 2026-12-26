@@ -6,5 +6,27 @@ dependency:micronaut-serde-processor[groupId="io.micronaut.serde",scope="annotat
 
 NOTE: For Kotlin, add the `micronaut-serde-processor` dependency in https://docs.micronaut.io/4.4.3/guide/#kaptOrKsp[kapt or ksp scope], for Groovy add `micronaut-serde-processor` in compileOnly scope, and for Python add it to the `build` dependencies of `pyproject.toml` as shown above.
 
+[.multi-language-text.lang-scala]
+--
+For Scala, set up the Micronaut compiler plugin as described in the https://micronaut-projects.github.io/micronaut-scala/1.0.0-M4/guide/#buildTools[Micronaut Scala guide], and add the processor and the Scala runtime support. In Gradle:
+
+[source,groovy,subs="attributes+"]
+----
+dependencies {
+    scalaCompilerPlugins "io.micronaut.scala:micronaut-inject-scala_3.9.0:1.0.0-M4" // <1>
+    compileOnly("io.micronaut.serde:micronaut-serde-processor:{version}") { // <2>
+        attributes {
+            attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, Usage.JAVA_RUNTIME)) // <3>
+        }
+    }
+    runtimeOnly "io.micronaut.scala:micronaut-runtime-scala:1.0.0-M4" // <4>
+}
+----
+<1> The compiler plugin. The suffix of its name is the full Scala version of the application.
+<2> The plugin loads processors from the compile classpath instead of from an annotation processor path.
+<3> `compileOnly` leaves out the runtime dependencies of a dependency, and the processor needs its own to run. This asks for them for the processor only.
+<4> Reads and writes `Option`, Scala collections and enums.
+--
+
 You should then choose a combination of Annotation-based programming model and runtime implementation that you desire.
 

@@ -15,6 +15,11 @@ snippet::example.PointSerde[project-base="doc-examples/example", source="main"]
 <5> The `value` can be `null` and the decoder should handle whether `null` is allowed
 <6> The api:serde.Encoder[] interface is used to start encoding an array with the `encodeArray` method using `try-with-resources`.
 
+[.multi-language-text.lang-scala]
+--
+In Scala, `Using.resource` takes the place of `try-with-resources`.
+--
+
 You can now serialize and deserialize classes of type `Point`:
 
 snippet::example.PointTest[project-base="doc-examples/example"]
@@ -51,4 +56,9 @@ snippet::example.Place[project-base="doc-examples/example", source="main"]
 
 <1> `@Serializable(using=..)` indicates to use the `ReversePointSerde` to serialize the coordinates
 <2> `@Serializable(using=..)` indicates to use the `ReversePointSerde` to deserialize the coordinates
+
+[.multi-language-text.lang-scala]
+--
+NOTE: `using` is a keyword in a Scala 3 argument list, so write the annotation member in backticks.
+--
 

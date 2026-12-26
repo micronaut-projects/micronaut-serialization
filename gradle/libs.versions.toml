@@ -30,6 +30,9 @@ micronaut-reactor = "4.3.0"
 micronaut-validation = "5.2.1"
 micronaut-gradle-plugin = "5.0.2"
 micronaut-sourcegen = "2.2.4"
+micronaut-scala = "1.0.0-M4"
+# The compiler plugin of Micronaut Scala is published once per Scala version, so this must be a version it supports
+scala = "3.9.0"
 # Only used by the YAML TCK parity suite. Ahead of the platform Jackson line because the YAML
 # schema selection the parity suite needs (YAMLSchema.CORE) arrived in 3.2.0.
 jackson-dataformat-yaml = "3.3.0"
@@ -58,6 +61,9 @@ micronaut-sourcegen-generator-kotlin = { module = "io.micronaut.sourcegen:micron
 micronaut-sourcegen-generator-java = { module = "io.micronaut.sourcegen:micronaut-sourcegen-generator-java", version.ref = "micronaut-sourcegen" }
 micronaut-sourcegen-generator = { module = "io.micronaut.sourcegen:micronaut-sourcegen-generator", version.ref = "micronaut-sourcegen" }
 micronaut-sourcegen-model = { module = "io.micronaut.sourcegen:micronaut-sourcegen-model", version.ref = "micronaut-sourcegen" }
+
+micronaut-runtime-scala = { module = "io.micronaut.scala:micronaut-runtime-scala", version.ref = "micronaut-scala" }
+scala3-library = { module = "org.scala-lang:scala3-library_3", version.ref = "scala" }
 
 managed-bson = { module = "org.mongodb:bson", version.ref = "managed-bson" }
 managed-jackson-dataformat-cbor = { module = "tools.jackson.dataformat:jackson-dataformat-cbor", version.ref = "managed-jackson-dataformat-cbor" }
