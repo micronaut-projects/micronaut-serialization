@@ -284,7 +284,8 @@ final class DevelopmentSerdeReloader {
      * that only starts with a changed one matches as well, which rebuilds the registry when it was not needed, never
      * the reverse. Only the classes these types name are matched, not those these classes call in turn, and the types
      * of the platform are skipped. The classes of the constants are taken from the constants, whatever a compiler
-     * names them. A class file holds names in modified UTF-8, which the names are encoded in.
+     * names them. A class file holds names in modified UTF-8, which the names are encoded in. A class file that its
+     * loader does not expose counts as naming a changed class.
      *
      * @param type The enum
      * @param typeNames The names of the changed classes and of the classes enclosing them
@@ -327,11 +328,14 @@ final class DevelopmentSerdeReloader {
     }
 
     private static boolean namesAny(byte @Nullable [] classFile, List<byte[]> internalNames) {
-        if (classFile != null) {
-            for (byte[] internalName : internalNames) {
-                if (contains(classFile, internalName)) {
-                    return true;
-                }
+        if (classFile == null) {
+            // a loader that defines the class without exposing its class file, as one defining classes from memory
+            // may: what it names is unknown, so the registry is rebuilt rather than left with values that may be stale
+            return true;
+        }
+        for (byte[] internalName : internalNames) {
+            if (contains(classFile, internalName)) {
+                return true;
             }
         }
         return false;

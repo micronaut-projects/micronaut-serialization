@@ -786,6 +786,33 @@ class SerdeRegistryWatchSpec extends Specification {
         context.close()
     }
 
+    void "a class change rebuilds the registry when the class file of a value enum cannot be read, since what it names is unknown"() {
+        given:
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        SerdeRegistry registry = context.getBean(SerdeRegistry)
+        String marker = WatchedTitle.simpleName
+        ClassLoader generation = new ChildFirstLoader(WatchedTitle.classLoader, marker) {
+            @Override
+            URL getResource(String name) {
+                // defines the enum, from the bytes of its source, without exposing its class file
+                return name.contains(marker) && name.endsWith('.class') ? null : super.getResource(name)
+            }
+        }
+
+        when: 'a class the enum does not name is redefined in place'
+        context.publishEvent(new ClassChangeEvent(SerdeRegistryWatchSpec, [] as Set, generation,
+            [new ClassChange(WatchedTitle.package.name + '.WatchedUnrelated', ClassChange.Kind.MODIFIED)], ReloadStrategy.RELOAD))
+
+        then:
+        !context.getBean(SerdeRegistry).is(registry)
+
+        cleanup:
+        context.close()
+    }
+
     void "a generated class redefined in the package of a value enum, whose name starts with a dollar sign, leaves the registry as it is"() {
         given:
         ApplicationContext context = ApplicationContext.builder()
