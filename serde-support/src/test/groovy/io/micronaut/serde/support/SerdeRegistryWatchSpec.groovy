@@ -52,12 +52,13 @@ import io.micronaut.serde.support.watch.ProviderPrototypeOwner
 import io.micronaut.serde.support.watch.RuntimeRegistryHolder
 import io.micronaut.serde.support.watch.SupplierHolder
 import io.micronaut.serde.support.watch.WatchedGenre
-import io.micronaut.serde.support.watch.WatchedImportedGenre
+import io.micronaut.serde.support.watch.WatchedLabel
 import io.micronaut.serde.support.watch.WatchedOuter
 import io.micronaut.serde.support.watch.WatchedStage
 import io.micronaut.serde.support.watch.WatchedStages
 import io.micronaut.serde.support.watch.WatchedTitle
 import io.micronaut.serde.support.watch.WatchedTitles
+import io.micronaut.serde.support.watch.WatchedImportedGenre
 import io.micronaut.serde.support.watch.WatchedValue
 import io.micronaut.serde.support.watch.WrappedConsumer
 import io.micronaut.serde.exceptions.SerdeException
@@ -814,6 +815,28 @@ class SerdeRegistryWatchSpec extends Specification {
         context.close()
     }
 
+    void "a class redefined that a value enum names only in a string literal leaves the registry as it is"() {
+        given:
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        SerdeRegistry registry = context.getBean(SerdeRegistry)
+
+        expect: 'the literal reads like the descriptor of the class'
+        new String(context.getBean(ObjectMapper).writeValueAsBytes(WatchedLabel.PLAIN)) == '"PLAIN"'
+
+        when: 'the class is redefined in place'
+        context.publishEvent(classChange([] as Set,
+            [new ClassChange(WatchedLabel.package.name + '.WatchedLabelText', ClassChange.Kind.MODIFIED)], ReloadStrategy.RELOAD))
+
+        then: 'the enum does not use it'
+        context.getBean(SerdeRegistry).is(registry)
+
+        cleanup:
+        context.close()
+    }
+
     void "a class redefined whose name only starts the name of a value enum leaves the registry as it is"() {
         given:
         ApplicationContext context = ApplicationContext.builder()
@@ -1136,7 +1159,7 @@ class SerdeRegistryWatchSpec extends Specification {
         devMode << [false, true]
     }
 
-    void "a class change forgets the lookup of an enum whose introspection it redefines, in place or at a restart"() {
+    void "a class change in place forgets the lookup of an enum whose introspection it redefines, and a restart does not"() {
         given:
         ApplicationContext context = ApplicationContext.builder()
             .properties('micronaut.dev.enabled': true)
@@ -1154,19 +1177,18 @@ class SerdeRegistryWatchSpec extends Specification {
         read == WatchedGenre.MYSTERY
         resolved == WatchedGenre.SCI_FI
 
+        when: 'the application restarts: its classes are not redefined in place'
+        context.publishEvent(classChange([] as Set, [new ClassChange(introspection, ClassChange.Kind.MODIFIED)], ReloadStrategy.RESTART))
+
+        then:
+        enumLookup(WatchedGenre).is(lookup)
+
         when: 'the introspection of the enum is redefined in place, as an edit of a serialized name does'
         context.publishEvent(classChange([] as Set, [new ClassChange(introspection, ClassChange.Kind.MODIFIED)], ReloadStrategy.RELOAD))
 
         then: 'the next lookup is built again from the current metadata'
         !enumLookup(WatchedGenre).is(lookup)
         GeneratedSerdeEnumUtil.enumValueOf(WatchedGenre, 'SCI_FI', null) == WatchedGenre.SCI_FI
-
-        when: 'the application restarts with a new introspection, while the class of the enum, here as in a library, stays'
-        Object rebuilt = enumLookup(WatchedGenre)
-        context.publishEvent(classChange([] as Set, [new ClassChange(introspection, ClassChange.Kind.MODIFIED)], ReloadStrategy.RESTART))
-
-        then: 'the lookup kept on the class is forgotten too'
-        !enumLookup(WatchedGenre).is(rebuilt)
 
         cleanup:
         context.close()
@@ -1204,7 +1226,7 @@ class SerdeRegistryWatchSpec extends Specification {
         context.close()
     }
 
-    void "a class change forgets the lookup of an imported enum, whose introspection another package names (#strategy)"() {
+    void "a class change in place forgets the lookup of an imported enum, whose introspection another package names"() {
         given:
         ApplicationContext context = ApplicationContext.builder()
             .properties('micronaut.dev.enabled': true)
@@ -1218,66 +1240,9 @@ class SerdeRegistryWatchSpec extends Specification {
         when:
         GeneratedSerdeEnumUtil.enumValueOf(WatchedImportedGenre, 'DRAMA', null)
         Object lookup = enumLookup(WatchedImportedGenre)
-        context.publishEvent(classChange([] as Set, [new ClassChange(introspection, ClassChange.Kind.MODIFIED)], strategy))
+        context.publishEvent(classChange([] as Set, [new ClassChange(introspection, ClassChange.Kind.MODIFIED)], ReloadStrategy.RELOAD))
 
-        then: 'an enum of a library, imported by the application, outlives a restart, and with it the lookup kept on it'
-        !enumLookup(WatchedImportedGenre).is(lookup)
-
-        cleanup:
-        context.close()
-
-        where:
-        strategy << [ReloadStrategy.RELOAD, ReloadStrategy.RESTART]
-    }
-
-    void "the lookup of an imported enum that the stopping context builds again after a restart is forgotten by the next registry"() {
-        given:
-        ApplicationContext context = ApplicationContext.builder()
-            .properties('micronaut.dev.enabled': true)
-            .beanDependencyTrackingEnabled(true)
-            .start()
-        String introspection = BeanIntrospection.getIntrospection(WatchedImportedGenre).getClass().name
-        // the next generation defines its own classes, so the enum, of the test's loader, outlives the restart
-        ClassLoader next = new HidingLoader(WatchedImportedGenre.classLoader, 'NoSuchClass')
-
-        when: 'the restart is announced, and the stopping application reads the enum again, as a shutdown hook may'
-        context.publishEvent(new ClassChangeEvent(SerdeRegistryWatchSpec, [] as Set, next,
-            [new ClassChange(introspection, ClassChange.Kind.MODIFIED)], ReloadStrategy.RESTART))
-        GeneratedSerdeEnumUtil.enumValueOf(WatchedImportedGenre, 'DRAMA', null)
-        Object rebuilt = enumLookup(WatchedImportedGenre)
-        context.close()
-
-        then: 'stopping leaves it'
-        enumLookup(WatchedImportedGenre).is(rebuilt)
-
-        when: 'the next context creates its registry, which any deserializer comes from, with no reloader of its own yet'
-        ApplicationContext nextContext = ApplicationContext.run()
-        nextContext.getBean(SerdeRegistry)
-
-        then: 'the lookup the stopping context built is forgotten before the registry serves'
-        !enumLookup(WatchedImportedGenre).is(rebuilt)
-
-        cleanup:
-        nextContext?.close()
-    }
-
-    void "a restart forgets the lookup of an imported enum whose import the application took out"() {
-        given:
-        ApplicationContext context = ApplicationContext.builder()
-            .properties('micronaut.dev.enabled': true)
-            .beanDependencyTrackingEnabled(true)
-            .start()
-        String introspection = BeanIntrospection.getIntrospection(WatchedImportedGenre).getClass().name
-        ClassLoader retired = WatchedImportedGenre.classLoader
-        ClassLoader next = new HidingLoader(retired, WatchedImports.package.name + '.')
-
-        when: 'the next generation no longer has the introspection, while the enum, as of a library, stays'
-        GeneratedSerdeEnumUtil.enumValueOf(WatchedImportedGenre, 'DRAMA', null)
-        Object lookup = enumLookup(WatchedImportedGenre)
-        context.publishEvent(new ClassChangeEvent(SerdeRegistryWatchSpec, [retired] as Set, next,
-            [new ClassChange(introspection, ClassChange.Kind.REMOVED)], ReloadStrategy.RESTART))
-
-        then: 'the introspection is found in the retired generation, and the lookup kept on the enum is forgotten'
+        then:
         !enumLookup(WatchedImportedGenre).is(lookup)
 
         cleanup:

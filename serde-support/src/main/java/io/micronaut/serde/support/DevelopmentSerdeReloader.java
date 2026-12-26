@@ -63,7 +63,6 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Rebuilds the serde registry, and the object mappers made from it, when what they were built from
@@ -113,14 +112,6 @@ final class DevelopmentSerdeReloader {
     private static final Logger LOG = LoggerFactory.getLogger(DevelopmentSerdeReloader.class);
     private static final String INTROSPECTION_SUFFIX = "$Introspection";
 
-    /**
-     * The enums whose lookups a restart forgot that outlive it, as enums of a library do, forgotten again whenever a
-     * registry is created: the stopping context, which receives the change before it stops, may read them again
-     * meanwhile, building their lookups from its own introspections. It holds no class of a generation, and stays
-     * empty outside development mode.
-     */
-    private static final Set<Class<?>> FORGOTTEN_AT_RESTART = ConcurrentHashMap.newKeySet();
-
     private final BeanContext beanContext;
 
     /**
@@ -149,13 +140,8 @@ final class DevelopmentSerdeReloader {
     }
 
     private void onClassChange(ClassChangeEvent change) {
-        List<Class<?>> forgotten = invalidateEnumLookups(change);
-        if (change.strategy() == ReloadStrategy.RESTART) {
-            for (Class<?> enumType : forgotten) {
-                if (!change.isStaleType(enumType) && enumType.getClassLoader() != change.newLoader()) {
-                    FORGOTTEN_AT_RESTART.add(enumType);
-                }
-            }
+        if (change.strategy() != ReloadStrategy.RESTART) {
+            invalidateEnumLookups(change);
         }
         if (affectsSerdes(change)) {
             rebuild("serializable classes changed");
@@ -179,52 +165,19 @@ final class DevelopmentSerdeReloader {
     /**
      * Forgets the serialized names that generated enum deserializers look values up by, for each enum that a reload
      * redefines in place, itself or its introspection: the class stays the same, so the lookup kept on it would
-     * still hold the names it had before. A restart forgets them too: an enum of a library, which an application
-     * imports with an introspection of its own, is loaded by a loader that outlives the restart, as is the lookup kept
-     * on it, while the next application reads the names from the new introspection. An enum of the application is
-     * defined again by the new generation, which has no lookup to forget. An introspection the change removed, as
-     * an import taken out does, is found through the loaders of the generations it retires, which still define it.
-     *
-     * <p>The context that a restart stops receives the change before it stops, and may read such an enum again while
-     * it stops, building the lookup again from the introspection it has: those enums are forgotten once more when a
-     * registry is created, see {@link #forgetEnumLookupsOfRestarts()}.</p>
+     * still hold the names it had before.
      *
      * @param change The class change
-     * @return The enums whose lookups were forgotten
      */
-    private static List<Class<?>> invalidateEnumLookups(ClassChangeEvent change) {
-        List<Class<?>> forgotten = new ArrayList<>();
+    private static void invalidateEnumLookups(ClassChangeEvent change) {
         // the loader of the new generation sees the application's introspections, which the shared introspector, read
         // through the reloading thread's loader, may not
-        invalidateEnumLookups(change, change.newLoader(), forgotten);
-        for (ClassLoader retired : change.retiredLoaders()) {
-            invalidateEnumLookups(change, retired, forgotten);
-        }
-        return forgotten;
-    }
-
-    private static void invalidateEnumLookups(ClassChangeEvent change, ClassLoader loader, List<Class<?>> forgotten) {
-        BeanIntrospector introspector = BeanIntrospector.forClassLoader(loader);
+        BeanIntrospector introspector = BeanIntrospector.forClassLoader(change.newLoader());
         for (BeanIntrospection<Object> introspection : introspector.findIntrospections(
             reference -> isChanged(reference, change) && reference.isPresent())) {
             if (introspection instanceof EnumBeanIntrospection<?>) {
-                Class<Object> enumType = introspection.getBeanType();
-                GeneratedSerdeEnumUtil.invalidate(enumType);
-                forgotten.add(enumType);
+                GeneratedSerdeEnumUtil.invalidate(introspection.getBeanType());
             }
-        }
-    }
-
-    /**
-     * Forgets once more the lookups of the enums that a restart forgot and that outlive it, which the stopping context
-     * may have built again from its own introspections. A registry calls it when it is created, before it creates any
-     * deserializer, so the next context, whose beans may read such an enum as early as they start, reads the names of
-     * its own introspections. The enums are kept, rather than forgotten once, since a registry the stopping context
-     * creates calls it too; forgetting a lookup is always safe, and the next read builds it again.
-     */
-    static void forgetEnumLookupsOfRestarts() {
-        for (Class<?> enumType : FORGOTTEN_AT_RESTART) {
-            GeneratedSerdeEnumUtil.invalidate(enumType);
         }
     }
 
@@ -319,10 +272,11 @@ final class DevelopmentSerdeReloader {
      * Whether the class file of the enum, of a class nested in it, such as a constant with a body that overrides the
      * value method, or of a type of its hierarchy, names a changed class, as a value method that calls a helper class
      * does: redefining the helper alone changes what the method returns. The constant pools of the class files are
-     * read, which hold each class a class refers to by its internal name, alone or in a descriptor, and the names of
-     * the changed classes are matched whole: neither a class whose name only starts with that of a changed one nor
-     * a class nested beside a changed one, in the class that encloses both, is matched. The nested classes are those that the class file of the enum refers to, whatever a compiler names
-     * them, so that the enum is not initialized. Only the classes these types name are matched, not those these
+     * read, which hold each class a class uses by its internal name, in a class entry or in the descriptor of a field
+     * or method it uses, and the names of the changed classes are matched whole: neither a class whose name only
+     * starts with that of a changed one, nor a class nested beside a changed one, in the class that encloses both, nor
+     * a class that only a string literal names, is matched. The nested classes are those that the class file of the
+     * enum refers to, whatever a compiler names them, so that the enum is not initialized. Only the classes these types name are matched, not those these
      * classes call in turn, and the types of the platform are skipped. A class file that its loader does not expose,
      * or that cannot be read, counts as naming a changed class.
      *
@@ -596,13 +550,14 @@ final class DevelopmentSerdeReloader {
     }
 
     /**
-     * The strings of the constant pool of a class file, decoded from the modified UTF-8 it holds them in, and the
-     * names of the classes it refers to, as internal names.
+     * What the constant pool of a class file refers to: the names of the classes it refers to, as internal names, and
+     * the descriptors of the fields and methods it uses and of the method types it holds, decoded from the modified
+     * UTF-8 the class file holds them in. Other strings of the pool, such as string literals, are left out.
      *
-     * @param strings The strings
-     * @param classNames The names of the classes referred to
+     * @param classNames The names of the classes referred to, an array class by its descriptor
+     * @param descriptors The descriptors of the fields, methods and method types referred to
      */
-    private record ConstantPool(List<String> strings, List<String> classNames) {
+    private record ConstantPool(List<String> classNames, List<String> descriptors) {
 
         private static final int MAGIC = 0xCAFEBABE;
 
@@ -629,16 +584,24 @@ final class DevelopmentSerdeReloader {
             int count = in.readUnsignedShort();
             String[] utf8 = new String[count];
             int[] classNameIndexes = new int[count];
+            int[] descriptorIndexes = new int[count];
             int classes = 0;
+            int descriptors = 0;
             int index = 1;
             while (index < count) {
                 int tag = in.readUnsignedByte();
                 switch (tag) {
                     case 1 -> utf8[index] = in.readUTF();
                     case 7 -> classNameIndexes[classes++] = in.readUnsignedShort();
-                    case 8, 16, 19, 20 -> in.skipNBytes(2);
+                    case 12 -> {
+                        // the name of the field or method, then its descriptor
+                        in.skipNBytes(2);
+                        descriptorIndexes[descriptors++] = in.readUnsignedShort();
+                    }
+                    case 16 -> descriptorIndexes[descriptors++] = in.readUnsignedShort();
+                    case 8, 19, 20 -> in.skipNBytes(2);
                     case 15 -> in.skipNBytes(3);
-                    case 3, 4, 9, 10, 11, 12, 17, 18 -> in.skipNBytes(4);
+                    case 3, 4, 9, 10, 11, 17, 18 -> in.skipNBytes(4);
                     case 5, 6 -> in.skipNBytes(8);
                     default -> {
                         return null;
@@ -647,39 +610,46 @@ final class DevelopmentSerdeReloader {
                 // a long or a double takes two entries
                 index += tag == 5 || tag == 6 ? 2 : 1;
             }
-            List<String> strings = new ArrayList<>(count);
-            for (String string : utf8) {
-                if (string != null) {
-                    strings.add(string);
-                }
-            }
-            List<String> classNames = new ArrayList<>(classes);
-            for (int i = 0; i < classes; i++) {
-                int nameIndex = classNameIndexes[i];
-                // a malformed class file is one that cannot be read
-                if (nameIndex <= 0 || nameIndex >= count || utf8[nameIndex] == null) {
-                    return null;
-                }
-                classNames.add(utf8[nameIndex]);
-            }
-            return new ConstantPool(strings, classNames);
+            List<String> classNames = strings(utf8, classNameIndexes, classes);
+            List<String> descriptorStrings = strings(utf8, descriptorIndexes, descriptors);
+            return classNames == null || descriptorStrings == null ? null : new ConstantPool(classNames, descriptorStrings);
         }
 
         /**
-         * Whether the class refers to one of the classes: by a class entry, which holds the name, or by a descriptor
-         * or a signature, which holds it after an {@code L} and before a semicolon or the type arguments.
+         * @return The strings at the indexes, or {@code null} if one of them is not a string of the pool, as in a
+         * malformed class file, which is one that cannot be read
+         */
+        private static @Nullable List<String> strings(String[] utf8, int[] indexes, int length) {
+            List<String> strings = new ArrayList<>(length);
+            for (int i = 0; i < length; i++) {
+                int index = indexes[i];
+                if (index <= 0 || index >= utf8.length || utf8[index] == null) {
+                    return null;
+                }
+                strings.add(utf8[index]);
+            }
+            return strings;
+        }
+
+        /**
+         * Whether the class refers to one of the classes: by a class entry, which holds the name, or the descriptor of
+         * an array of it, or by the descriptor of a field, a method or a method type, which holds the name after an
+         * {@code L} and before a semicolon. A class that is used, called, created, cast to or read from is referred to
+         * so; one that only a generic signature or a string literal names is not.
          *
          * @param internalNames The internal names of classes
          * @return Whether the class refers to one of them
          */
         boolean names(List<String> internalNames) {
             for (String internalName : internalNames) {
-                if (classNames.contains(internalName)) {
-                    return true;
+                String reference = 'L' + internalName + ';';
+                for (String className : classNames) {
+                    if (className.equals(internalName) || (className.startsWith("[") && className.contains(reference))) {
+                        return true;
+                    }
                 }
-                String reference = 'L' + internalName;
-                for (String string : strings) {
-                    if (string.contains(reference + ';') || string.contains(reference + '<')) {
+                for (String descriptor : descriptors) {
+                    if (descriptor.contains(reference)) {
                         return true;
                     }
                 }
