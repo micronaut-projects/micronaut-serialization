@@ -1191,22 +1191,37 @@ class SerdeRegistryWatchSpec extends Specification {
         strategy << [ReloadStrategy.RELOAD, ReloadStrategy.RESTART]
     }
 
-    void "the lookup of an imported enum that the stopping context builds again after a restart is forgotten when the context stops"() {
+    void "the lookup of an imported enum that the stopping context builds again after a restart is forgotten by the next context"() {
         given:
         ApplicationContext context = ApplicationContext.builder()
             .properties('micronaut.dev.enabled': true)
             .beanDependencyTrackingEnabled(true)
             .start()
         String introspection = BeanIntrospection.getIntrospection(WatchedImportedGenre).getClass().name
+        // the next generation defines its own classes, so the enum, of the test's loader, outlives the restart
+        ClassLoader next = new HidingLoader(WatchedImportedGenre.classLoader, 'NoSuchClass')
 
         when: 'the restart is announced, and the stopping application reads the enum again, as a shutdown hook may'
-        context.publishEvent(classChange([] as Set, [new ClassChange(introspection, ClassChange.Kind.MODIFIED)], ReloadStrategy.RESTART))
+        context.publishEvent(new ClassChangeEvent(SerdeRegistryWatchSpec, [] as Set, next,
+            [new ClassChange(introspection, ClassChange.Kind.MODIFIED)], ReloadStrategy.RESTART))
         GeneratedSerdeEnumUtil.enumValueOf(WatchedImportedGenre, 'DRAMA', null)
         Object rebuilt = enumLookup(WatchedImportedGenre)
         context.close()
 
-        then: 'the lookup it built is forgotten once it has stopped'
+        then: 'stopping leaves it'
+        enumLookup(WatchedImportedGenre).is(rebuilt)
+
+        when: 'the next context starts'
+        ApplicationContext nextContext = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+
+        then: 'the lookup the stopping context built is forgotten'
         !enumLookup(WatchedImportedGenre).is(rebuilt)
+
+        cleanup:
+        nextContext?.close()
     }
 
     void "a restart forgets the lookup of an imported enum whose import the application took out"() {
