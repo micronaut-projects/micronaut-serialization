@@ -136,6 +136,11 @@ public final class OracleJdbcJsonGeneratorEncoder extends LimitingStream impleme
     }
 
     @Override
+    public boolean allowsWholeFloatsAsIntegers() {
+        return true;
+    }
+
+    @Override
     public void encodeDouble(double value) {
         jsonGenerator.write(value);
         postEncodeValue();

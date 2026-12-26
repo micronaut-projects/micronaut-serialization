@@ -37,8 +37,11 @@ import java.util.Map;
  * in-memory {@link io.micronaut.json.tree.JsonNode}.
  */
 public abstract class JsonNodeEncoder extends LimitingStream implements Encoder {
-    private JsonNodeEncoder(RemainingLimits remainingLimits) {
+    private final boolean allowsWholeFloatsAsIntegers;
+
+    private JsonNodeEncoder(RemainingLimits remainingLimits, boolean allowsWholeFloatsAsIntegers) {
         super(remainingLimits);
+        this.allowsWholeFloatsAsIntegers = allowsWholeFloatsAsIntegers;
     }
 
     /**
@@ -58,7 +61,20 @@ public abstract class JsonNodeEncoder extends LimitingStream implements Encoder 
      */
     @Internal
     public static JsonNodeEncoder create(RemainingLimits limits) {
-        return new Outer(limits);
+        return new Outer(limits, true);
+    }
+
+    /**
+     * Creates a new instance that buffers what is then written to another encoder.
+     *
+     * @param limits The limits
+     * @param target The encoder the buffered value is written to
+     * @return The {@link JsonNodeEncoder}
+     * @since 3.3.0
+     */
+    @Internal
+    public static JsonNodeEncoder create(RemainingLimits limits, Encoder target) {
+        return new Outer(limits, target.allowsWholeFloatsAsIntegers());
     }
 
     /**
@@ -109,6 +125,11 @@ public abstract class JsonNodeEncoder extends LimitingStream implements Encoder 
     }
 
     @Override
+    public boolean allowsWholeFloatsAsIntegers() {
+        return allowsWholeFloatsAsIntegers;
+    }
+
+    @Override
     public void encodeDouble(double value) {
         encodeValue(JsonNode.createNumberNode(value));
     }
@@ -136,12 +157,12 @@ public abstract class JsonNodeEncoder extends LimitingStream implements Encoder 
 
     @Override
     public Encoder encodeArray(Argument<?> type) throws SerdeException {
-        return new Array(this, childLimits());
+        return new Array(this, childLimits(), allowsWholeFloatsAsIntegers);
     }
 
     @Override
     public Encoder encodeObject(Argument<?> type) throws SerdeException {
-        return new Obj(this, childLimits());
+        return new Obj(this, childLimits(), allowsWholeFloatsAsIntegers);
     }
 
     /**
@@ -159,8 +180,8 @@ public abstract class JsonNodeEncoder extends LimitingStream implements Encoder 
         @Nullable
         private String currentKey;
 
-        Obj(JsonNodeEncoder target, RemainingLimits remainingLimits) {
-            super(remainingLimits);
+        Obj(JsonNodeEncoder target, RemainingLimits remainingLimits, boolean allowsWholeFloatsAsIntegers) {
+            super(remainingLimits, allowsWholeFloatsAsIntegers);
             this.target = target;
         }
 
@@ -191,8 +212,8 @@ public abstract class JsonNodeEncoder extends LimitingStream implements Encoder 
         private final JsonNodeEncoder target;
         private final List<JsonNode> nodes = new ArrayList<>();
 
-        Array(JsonNodeEncoder target, RemainingLimits remainingLimits) {
-            super(remainingLimits);
+        Array(JsonNodeEncoder target, RemainingLimits remainingLimits, boolean allowsWholeFloatsAsIntegers) {
+            super(remainingLimits, allowsWholeFloatsAsIntegers);
             this.target = target;
         }
 
@@ -216,8 +237,8 @@ public abstract class JsonNodeEncoder extends LimitingStream implements Encoder 
         @Nullable
         JsonNode result;
 
-        Outer(RemainingLimits remainingLimits) {
-            super(remainingLimits);
+        Outer(RemainingLimits remainingLimits, boolean allowsWholeFloatsAsIntegers) {
+            super(remainingLimits, allowsWholeFloatsAsIntegers);
         }
 
         @Override
