@@ -655,10 +655,12 @@ final class DevelopmentSerdeReloader {
             }
             List<String> classNames = new ArrayList<>(classes);
             for (int i = 0; i < classes; i++) {
-                String className = utf8[classNameIndexes[i]];
-                if (className != null) {
-                    classNames.add(className);
+                int nameIndex = classNameIndexes[i];
+                // a malformed class file is one that cannot be read
+                if (nameIndex <= 0 || nameIndex >= count || utf8[nameIndex] == null) {
+                    return null;
                 }
+                classNames.add(utf8[nameIndex]);
             }
             return new ConstantPool(strings, classNames);
         }
