@@ -22,12 +22,13 @@ import io.micronaut.serde.Decoder;
 import io.micronaut.serde.Encoder;
 import io.micronaut.serde.support.SerdeRegistrar;
 import io.micronaut.serde.support.util.DecoderValueKind;
+import io.micronaut.serde.util.BuiltInScalarSerializer;
 
 import java.io.IOException;
 import java.util.Arrays;
 
 @Internal
-final class FloatSerde implements SerdeRegistrar<Float>, NumberSerde<Float>, DecoderValueKind.Provider {
+final class FloatSerde implements SerdeRegistrar<Float>, NumberSerde<Float>, DecoderValueKind.Provider, BuiltInScalarSerializer {
 
     @Override
     public Float deserialize(Decoder decoder,
@@ -51,6 +52,11 @@ final class FloatSerde implements SerdeRegistrar<Float>, NumberSerde<Float>, Dec
                           EncoderContext context,
                           Argument<? extends Float> type, Float value) throws IOException {
         encoder.encodeFloat(value);
+    }
+
+    @Override
+    public boolean writesFloatingPoint() {
+        return true;
     }
 
     @Override

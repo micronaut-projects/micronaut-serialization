@@ -24,6 +24,7 @@ import io.micronaut.serde.SerdeRegistry
 import io.micronaut.serde.Serializer
 import io.micronaut.serde.exceptions.SerdeException
 import io.micronaut.serde.jackson.JacksonEncoder
+import io.micronaut.serde.jackson.compiletime.SourceGenListShape.Measure
 import io.micronaut.serde.jackson.compiletime.SourceGenListShape.Small
 import io.micronaut.serde.jackson.compiletime.SourceGenListShape.Wide
 import io.micronaut.serde.jackson.compiletime.SourceGenListShape.WideBean
@@ -79,6 +80,28 @@ class GeneratedListParitySpec extends Specification {
 
         where:
         inclusion << INCLUSIONS
+    }
+
+    void 'whole floats of a list are written as the runtime serializers write them with the feature #features'() {
+        given:
+        def generatedContext = ApplicationContext.run(features)
+        def runtimeContext = ApplicationContext.run(features + ['micronaut.serde.serialization.disable-generated-serializer': true])
+        Argument type = Argument.listOf(Measure)
+        def values = [new Measure(900d, 1.5d, 2f, 'a'), null, new Measure(-0d, 7d, 2.5f, null)]
+
+        expect:
+        serializer(generatedContext, Argument.of(Measure)) instanceof GeneratedElementsSerializer
+        json(generatedContext, type, values) == json(runtimeContext, type, values)
+        json(generatedContext, type, values).startsWith(expected)
+
+        cleanup:
+        generatedContext.close()
+        runtimeContext.close()
+
+        where:
+        features                                                               | expected
+        [:]                                                                    | '[{"value":900.0,"boxed":1.5,"single":2.0,'
+        ['micronaut.serde.serialization.write-whole-floats-as-integers': true] | '[{"value":900,"boxed":1.5,"single":2,'
     }
 
     void 'the elements of a #collection.class.simpleName are written as the runtime serializers write them'() {

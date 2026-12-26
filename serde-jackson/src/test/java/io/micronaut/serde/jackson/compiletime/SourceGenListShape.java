@@ -56,6 +56,16 @@ public record SourceGenListShape(@Nullable List<@Nullable Small> small,
     }
 
     /**
+     * @param value  A primitive that is written as an integer where that is asked for
+     * @param boxed  The same as an object
+     * @param single A primitive of the other type that is
+     * @param text   Text
+     */
+    @SerdeableGenerated
+    public record Measure(double value, @Nullable Double boxed, float single, @Nullable String text) {
+    }
+
+    /**
      * @param id     A primitive
      * @param text   Text with a name that is escaped where an encoder is told to
      * @param owner  Text with a name that is escaped where an apostrophe is the quote
