@@ -53,6 +53,7 @@ import io.micronaut.serde.support.watch.RuntimeRegistryHolder
 import io.micronaut.serde.support.watch.SupplierHolder
 import io.micronaut.serde.support.watch.WatchedGenre
 import io.micronaut.serde.support.watch.WatchedImportedGenre
+import io.micronaut.serde.support.watch.WatchedOuter
 import io.micronaut.serde.support.watch.WatchedStage
 import io.micronaut.serde.support.watch.WatchedStages
 import io.micronaut.serde.support.watch.WatchedTitle
@@ -824,6 +825,25 @@ class SerdeRegistryWatchSpec extends Specification {
         when: 'the name of every value enum of the package starts with it'
         context.publishEvent(classChange([] as Set,
             [new ClassChange(WatchedTitle.package.name + '.Watched', ClassChange.Kind.MODIFIED)], ReloadStrategy.RELOAD))
+
+        then:
+        context.getBean(SerdeRegistry).is(registry)
+
+        cleanup:
+        context.close()
+    }
+
+    void "a class redefined beside a nested value enum, in the class enclosing both, leaves the registry as it is"() {
+        given:
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        SerdeRegistry registry = context.getBean(SerdeRegistry)
+
+        when: 'the enum does not refer to the class beside it'
+        context.publishEvent(classChange([] as Set,
+            [new ClassChange(WatchedOuter.Service.name, ClassChange.Kind.MODIFIED)], ReloadStrategy.RELOAD))
 
         then:
         context.getBean(SerdeRegistry).is(registry)

@@ -257,12 +257,14 @@ final class DevelopmentSerdeReloader {
         if (!change.retiredLoaders().isEmpty()) {
             return true;
         }
+        Set<String> changedClasses = new HashSet<>();
         Set<String> changedTypes = new HashSet<>();
         for (ClassChange classChange : change.changes()) {
             String className = classChange.className();
             if (className.endsWith(INTROSPECTION_SUFFIX)) {
                 return true;
             }
+            changedClasses.add(className);
             changedTypes.add(className);
             // an enum constant with a body is a class nested in the enum, which may override the value method; a
             // dollar sign that starts the simple name, as in a generated class, encloses nothing
@@ -271,7 +273,7 @@ final class DevelopmentSerdeReloader {
                 changedTypes.add(className.substring(0, i));
             }
         }
-        return !changedTypes.isEmpty() && cachesEnumValues(changedTypes, change.newLoader());
+        return !changedTypes.isEmpty() && cachesEnumValues(changedTypes, changedClasses, change.newLoader());
     }
 
     /**
@@ -285,10 +287,11 @@ final class DevelopmentSerdeReloader {
      * generation, which sees the application's enums where the reloading thread's loader may not.
      *
      * @param typeNames The names of the changed classes and of the classes enclosing them
+     * @param classNames The names of the changed classes alone
      * @param loader The loader of the new generation
      * @return Whether a deserializer created before the change may hold values the new bodies no longer return
      */
-    private static boolean cachesEnumValues(Set<String> typeNames, ClassLoader loader) {
+    private static boolean cachesEnumValues(Set<String> typeNames, Set<String> classNames, ClassLoader loader) {
         Collection<BeanIntrospection<Object>> introspections = BeanIntrospector.forClassLoader(loader).findIntrospections(
             reference -> (reference instanceof EnumBeanIntrospection<?> || typeNames.contains(reference.getName())) && reference.isPresent()
         );
@@ -296,7 +299,7 @@ final class DevelopmentSerdeReloader {
             if (introspection instanceof EnumBeanIntrospection<?>
                 && !readByCreator(introspection)
                 && hasValueMember(introspection)
-                && (inHierarchy(introspection.getBeanType(), typeNames) || namesChangedClass(introspection.getBeanType(), typeNames))) {
+                && (inHierarchy(introspection.getBeanType(), typeNames) || namesChangedClass(introspection.getBeanType(), classNames))) {
                 return true;
             }
         }
@@ -316,21 +319,21 @@ final class DevelopmentSerdeReloader {
      * Whether the class file of the enum, of a class nested in it, such as a constant with a body that overrides the
      * value method, or of a type of its hierarchy, names a changed class, as a value method that calls a helper class
      * does: redefining the helper alone changes what the method returns. The constant pools of the class files are
-     * read, which hold each class a class refers to by its internal name, alone or in a descriptor, and a nested
-     * class by a name that starts with that of the class enclosing it, which the changed names include. Whole names
-     * are matched, so a class whose name only starts with that of a changed one is not. The nested classes are those that the class file of the enum refers to, whatever a compiler names
+     * read, which hold each class a class refers to by its internal name, alone or in a descriptor, and the names of
+     * the changed classes are matched whole: neither a class whose name only starts with that of a changed one nor
+     * a class nested beside a changed one, in the class that encloses both, is matched. The nested classes are those that the class file of the enum refers to, whatever a compiler names
      * them, so that the enum is not initialized. Only the classes these types name are matched, not those these
      * classes call in turn, and the types of the platform are skipped. A class file that its loader does not expose,
      * or that cannot be read, counts as naming a changed class.
      *
      * @param type The enum
-     * @param typeNames The names of the changed classes and of the classes enclosing them
+     * @param classNames The names of the changed classes
      * @return Whether the enum, a class nested in it or a type of its hierarchy names a changed class
      */
-    private static boolean namesChangedClass(Class<?> type, Set<String> typeNames) {
-        List<String> internalNames = new ArrayList<>(typeNames.size());
-        for (String typeName : typeNames) {
-            internalNames.add(typeName.replace('.', '/'));
+    private static boolean namesChangedClass(Class<?> type, Set<String> classNames) {
+        List<String> internalNames = new ArrayList<>(classNames.size());
+        for (String className : classNames) {
+            internalNames.add(className.replace('.', '/'));
         }
         String nestedPrefix = type.getName().replace('.', '/') + '$';
         Set<String> nested = new LinkedHashSet<>();
@@ -661,24 +664,20 @@ final class DevelopmentSerdeReloader {
         }
 
         /**
-         * Whether the class refers to one of the classes, or to a class nested in one: by a class entry, the name of
-         * the class or of a class nested in it, or by a descriptor or a signature, which holds the name after an
-         * {@code L} and before a semicolon, a dollar sign or the type arguments.
+         * Whether the class refers to one of the classes: by a class entry, which holds the name, or by a descriptor
+         * or a signature, which holds it after an {@code L} and before a semicolon or the type arguments.
          *
          * @param internalNames The internal names of classes
          * @return Whether the class refers to one of them
          */
         boolean names(List<String> internalNames) {
             for (String internalName : internalNames) {
-                String nested = internalName + '$';
-                for (String className : classNames) {
-                    if (className.equals(internalName) || className.startsWith(nested)) {
-                        return true;
-                    }
+                if (classNames.contains(internalName)) {
+                    return true;
                 }
                 String reference = 'L' + internalName;
                 for (String string : strings) {
-                    if (string.contains(reference + ';') || string.contains(reference + '$') || string.contains(reference + '<')) {
+                    if (string.contains(reference + ';') || string.contains(reference + '<')) {
                         return true;
                     }
                 }
