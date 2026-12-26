@@ -220,327 +220,338 @@ loadScripts(document, 'script');</script>
 <div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Utility class for buffering and parsing JSON to support <code>JsonMapper.createReactiveParser(java.util.function.Consumer, boolean)</code>.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/util/BuiltInStringDeserializer.html" title="interface in io.micronaut.serde.util">BuiltInStringDeserializer</a></div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/util/BuiltInScalarSerializer.html" title="interface in io.micronaut.serde.util">BuiltInScalarSerializer</a></div>
 <div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
+<div class="block">Marks the serializers of the scalar types that Micronaut Serialization registers itself, which write the value
+with the method of the encoder for its type: the primitive types and their wrappers, <code>String</code>,
+<code>BigInteger</code> and <code>BigDecimal</code>.</div>
+</div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/util/BuiltInStringDeserializer.html" title="interface in io.micronaut.serde.util">BuiltInStringDeserializer</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
 <div class="block">Marks the string deserializer Micronaut Serialization registers itself, which returns the string of the input
 unchanged.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/tck/tests/ByteArrayWriteValueAsStringTest.html" title="class in io.micronaut.serde.tck.tests">ByteArrayWriteValueAsStringTest</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/tck/tests/bytebuffer/ByteBufferDuplicatedTest.html" title="class in io.micronaut.serde.tck.tests.bytebuffer">ByteBufferDuplicatedTest</a></div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/tck/tests/ByteArrayWriteValueAsStringTest.html" title="class in io.micronaut.serde.tck.tests">ByteArrayWriteValueAsStringTest</a></div>
 <div class="col-last odd-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/tck/tests/bytebuffer/ByteBufferNativeTest.html" title="class in io.micronaut.serde.tck.tests.bytebuffer">ByteBufferNativeTest</a></div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/tck/tests/bytebuffer/ByteBufferDuplicatedTest.html" title="class in io.micronaut.serde.tck.tests.bytebuffer">ByteBufferDuplicatedTest</a></div>
 <div class="col-last even-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/support/serdes/ByteBufferSerde.html" title="class in io.micronaut.serde.support.serdes">ByteBufferSerde</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/tck/tests/bytebuffer/ByteBufferNativeTest.html" title="class in io.micronaut.serde.tck.tests.bytebuffer">ByteBufferNativeTest</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/support/serdes/ByteBufferSerde.html" title="class in io.micronaut.serde.support.serdes">ByteBufferSerde</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block"><a href="io/micronaut/serde/Serde.html" title="interface in io.micronaut.serde"><code>Serde</code></a> implementation of <a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/nio/ByteBuffer.html" title="class or interface in java.nio" class="external-link"><code>ByteBuffer</code></a>.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/tck/tests/bytebuffer/ByteBufferSlicedTest.html" title="class in io.micronaut.serde.tck.tests.bytebuffer">ByteBufferSlicedTest</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/tck/tests/bytebuffer/ByteBufferTest.html" title="class in io.micronaut.serde.tck.tests.bytebuffer">ByteBufferTest</a></div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/tck/tests/bytebuffer/ByteBufferSlicedTest.html" title="class in io.micronaut.serde.tck.tests.bytebuffer">ByteBufferSlicedTest</a></div>
 <div class="col-last odd-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/cbor/CborMediaTypes.html" title="class in io.micronaut.serde.cbor">CborMediaTypes</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/tck/tests/bytebuffer/ByteBufferTest.html" title="class in io.micronaut.serde.tck.tests.bytebuffer">ByteBufferTest</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/cbor/CborMediaTypes.html" title="class in io.micronaut.serde.cbor">CborMediaTypes</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Media type constants for CBOR.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/cbor/body/CborMessageHandler.html" title="class in io.micronaut.serde.cbor.body">CborMessageHandler&lt;T&gt;</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/cbor/body/CborMessageHandler.html" title="class in io.micronaut.serde.cbor.body">CborMessageHandler&lt;T&gt;</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">HTTP message body handler for CBOR using Micronaut Serialization.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab6"><a href="io/micronaut/serde/cbor/body/CborMessageHandler.ConsumesCbor.html" title="annotation interface in io.micronaut.serde.cbor.body">CborMessageHandler.ConsumesCbor</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab6">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab6"><a href="io/micronaut/serde/cbor/body/CborMessageHandler.ConsumesCbor.html" title="annotation interface in io.micronaut.serde.cbor.body">CborMessageHandler.ConsumesCbor</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab6">
 <div class="block">A <code>Consumes</code> annotation for CBOR.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab6"><a href="io/micronaut/serde/cbor/body/CborMessageHandler.ProducesCbor.html" title="annotation interface in io.micronaut.serde.cbor.body">CborMessageHandler.ProducesCbor</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab6">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab6"><a href="io/micronaut/serde/cbor/body/CborMessageHandler.ProducesCbor.html" title="annotation interface in io.micronaut.serde.cbor.body">CborMessageHandler.ProducesCbor</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab6">
 <div class="block">A <code>Produces</code> annotation for CBOR.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/cbor/CborObjectMapper.html" title="class in io.micronaut.serde.cbor">CborObjectMapper</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/cbor/CborObjectMapper.html" title="class in io.micronaut.serde.cbor">CborObjectMapper</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block"><a href="io/micronaut/serde/ObjectMapper.html" title="interface in io.micronaut.serde"><code>ObjectMapper</code></a> implementation that encodes and decodes CBOR using Jackson's streaming
 CBOR factory together with Micronaut Serialization serializers and deserializers.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/jackson/outerinterface/ClassCommandBroken.html" title="interface in io.micronaut.serde.jackson.outerinterface">ClassCommandBroken</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">&nbsp;</div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/jackson/outerinterface/ClassCommandBroken.PrintCommand.html" title="class in io.micronaut.serde.jackson.outerinterface">ClassCommandBroken.PrintCommand</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/jackson/outerinterface/ClassCommandBrokenToo.html" title="interface in io.micronaut.serde.jackson.outerinterface">ClassCommandBrokenToo</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">&nbsp;</div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/jackson/outerinterface/ClassCommandBrokenToo.PrintCommand.html" title="class in io.micronaut.serde.jackson.outerinterface">ClassCommandBrokenToo.PrintCommand</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/jackson/outerinterface/ClassCommandWorking.html" title="interface in io.micronaut.serde.jackson.outerinterface">ClassCommandWorking</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">&nbsp;</div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/jackson/outerinterface/ClassCommandWorking.PrintCommand.html" title="class in io.micronaut.serde.jackson.outerinterface">ClassCommandWorking.PrintCommand</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/serde/jackson/tst/ClassificationAndStats.html" title="class in io.micronaut.serde.jackson.tst">ClassificationAndStats&lt;T&gt;</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab4">&nbsp;</div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/serde/jackson/tst/ClassificationVars.html" title="class in io.micronaut.serde.jackson.tst">ClassificationVars</a></div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/jackson/outerinterface/ClassCommandBroken.html" title="interface in io.micronaut.serde.jackson.outerinterface">ClassCommandBroken</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab1">&nbsp;</div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/jackson/outerinterface/ClassCommandBroken.PrintCommand.html" title="class in io.micronaut.serde.jackson.outerinterface">ClassCommandBroken.PrintCommand</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/jackson/outerinterface/ClassCommandBrokenToo.html" title="interface in io.micronaut.serde.jackson.outerinterface">ClassCommandBrokenToo</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab1">&nbsp;</div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/jackson/outerinterface/ClassCommandBrokenToo.PrintCommand.html" title="class in io.micronaut.serde.jackson.outerinterface">ClassCommandBrokenToo.PrintCommand</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/jackson/outerinterface/ClassCommandWorking.html" title="interface in io.micronaut.serde.jackson.outerinterface">ClassCommandWorking</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab1">&nbsp;</div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/jackson/outerinterface/ClassCommandWorking.PrintCommand.html" title="class in io.micronaut.serde.jackson.outerinterface">ClassCommandWorking.PrintCommand</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/serde/jackson/tst/ClassificationAndStats.html" title="class in io.micronaut.serde.jackson.tst">ClassificationAndStats&lt;T&gt;</a></div>
 <div class="col-last even-row-color all-classes-table all-classes-table-tab4">&nbsp;</div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/bson/custom/CodecBsonDecoder.html" title="class in io.micronaut.serde.bson.custom">CodecBsonDecoder&lt;T&gt;</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/serde/jackson/tst/ClassificationVars.html" title="class in io.micronaut.serde.jackson.tst">ClassificationVars</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab4">&nbsp;</div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/bson/custom/CodecBsonDecoder.html" title="class in io.micronaut.serde.bson.custom">CodecBsonDecoder&lt;T&gt;</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Serializer/deserializer implemented by <code>Codec</code>.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab3"><a href="io/micronaut/serde/config/CoercionMode.html" title="enum class in io.micronaut.serde.config">CoercionMode</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab3">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab3"><a href="io/micronaut/serde/config/CoercionMode.html" title="enum class in io.micronaut.serde.config">CoercionMode</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab3">
 <div class="block">The baseline for the scalar coercions a decoder performs.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/config/CoercionPolicy.html" title="class in io.micronaut.serde.config">CoercionPolicy</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/config/CoercionPolicy.html" title="class in io.micronaut.serde.config">CoercionPolicy</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">The scalar coercions a <a href="io/micronaut/serde/Decoder.html" title="interface in io.micronaut.serde"><code>Decoder</code></a> is allowed to perform, resolved once from the
 <a href="io/micronaut/serde/config/DeserializationConfiguration.html" title="interface in io.micronaut.serde.config"><code>DeserializationConfiguration</code></a> and then passed to every decoder that is created, in the
 same way as <a href="io/micronaut/serde/LimitingStream.RemainingLimits.html" title="class in io.micronaut.serde"><code>LimitingStream.RemainingLimits</code></a>.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab3"><a href="io/micronaut/serde/config/CoercionPolicy.Coercion.html" title="enum class in io.micronaut.serde.config">CoercionPolicy.Coercion</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab3">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab3"><a href="io/micronaut/serde/config/CoercionPolicy.Coercion.html" title="enum class in io.micronaut.serde.config">CoercionPolicy.Coercion</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab3">
 <div class="block">A single coercion a decoder may perform when the JSON shape does not match the requested
 type.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab3"><a href="io/micronaut/serde/config/CoercionPolicy.Shape.html" title="enum class in io.micronaut.serde.config">CoercionPolicy.Shape</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab3">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab3"><a href="io/micronaut/serde/config/CoercionPolicy.Shape.html" title="enum class in io.micronaut.serde.config">CoercionPolicy.Shape</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab3">
 <div class="block">The shape of a value in the document, as far as coercion is concerned.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab3"><a href="io/micronaut/serde/config/CoercionPolicy.Target.html" title="enum class in io.micronaut.serde.config">CoercionPolicy.Target</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab3">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab3"><a href="io/micronaut/serde/config/CoercionPolicy.Target.html" title="enum class in io.micronaut.serde.config">CoercionPolicy.Target</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab3">
 <div class="block">The type a decoder is reading a value as.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/exceptions/path/CollectionItemReferencePath.html" title="interface in io.micronaut.serde.exceptions.path">CollectionItemReferencePath</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/exceptions/path/CollectionItemReferencePath.html" title="interface in io.micronaut.serde.exceptions.path">CollectionItemReferencePath</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
 <div class="block">Represents a reference path to a specific item within a collection.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/serde/toon/tck/CollectionsBean.html" title="class in io.micronaut.serde.toon.tck">CollectionsBean</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab4">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/serde/toon/tck/CollectionsBean.html" title="class in io.micronaut.serde.toon.tck">CollectionsBean</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab4">
 <div class="block">A bean holding collections, used to exercise TOON sequences, tabular arrays and nested mappings.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/serde/yaml/tck/CollectionsBean.html" title="class in io.micronaut.serde.yaml.tck">CollectionsBean</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab4">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/serde/yaml/tck/CollectionsBean.html" title="class in io.micronaut.serde.yaml.tck">CollectionsBean</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab4">
 <div class="block">A bean holding collections, used to exercise YAML sequences and nested mappings.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/ConstructorArgs.html" title="class in io.micronaut.serde">ConstructorArgs</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/serde/toon/tck/ContactsBean.html" title="class in io.micronaut.serde.toon.tck">ContactsBean</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab4">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/ConstructorArgs.html" title="class in io.micronaut.serde">ConstructorArgs</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/serde/toon/tck/ContactsBean.html" title="class in io.micronaut.serde.toon.tck">ContactsBean</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab4">
 <div class="block">A record whose two fields have the same object type, which encodes as keyed-tabular.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/support/util/ContextBoundSerdes.html" title="class in io.micronaut.serde.support.util">ContextBoundSerdes</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/support/util/ContextBoundSerdes.html" title="class in io.micronaut.serde.support.util">ContextBoundSerdes</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Tracks the serde beans created with the context of a document, such as a user serde taking
 <code>@Parameter EncoderContext</code>, while a serde is specialized, so that the serdes of a bean that are kept
 between documents are specialized again for each document when they contain one.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/support/util/ContextBoundSerdes.DeserializerFactory.html" title="interface in io.micronaut.serde.support.util">ContextBoundSerdes.DeserializerFactory&lt;T&gt;</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/support/util/ContextBoundSerdes.DeserializerFactory.html" title="interface in io.micronaut.serde.support.util">ContextBoundSerdes.DeserializerFactory&lt;T&gt;</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
 <div class="block">Creates a specific deserializer for each context.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/support/util/ContextBoundSerdes.SerializerFactory.html" title="interface in io.micronaut.serde.support.util">ContextBoundSerdes.SerializerFactory&lt;T&gt;</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/support/util/ContextBoundSerdes.SerializerFactory.html" title="interface in io.micronaut.serde.support.util">ContextBoundSerdes.SerializerFactory&lt;T&gt;</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
 <div class="block">Creates a specific serializer for each context.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/support/deserializers/collect/CoreCollectionsDeserializers.html" title="class in io.micronaut.serde.support.deserializers.collect">CoreCollectionsDeserializers</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/support/deserializers/collect/CoreCollectionsDeserializers.html" title="class in io.micronaut.serde.support.deserializers.collect">CoreCollectionsDeserializers</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Core collections deserializers.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/support/serializers/CoreSerializers.html" title="class in io.micronaut.serde.support.serializers">CoreSerializers</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/support/serializers/CoreSerializers.html" title="class in io.micronaut.serde.support.serializers">CoreSerializers</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Core serializers.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/xml/tck/CustomBean.html" title="class in io.micronaut.serde.xml.tck">CustomBean</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/util/CustomizableDeserializer.html" title="interface in io.micronaut.serde.util">CustomizableDeserializer&lt;T&gt;</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/xml/tck/CustomBean.html" title="class in io.micronaut.serde.xml.tck">CustomBean</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/util/CustomizableDeserializer.html" title="interface in io.micronaut.serde.util">CustomizableDeserializer&lt;T&gt;</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
 <div class="block">The type of deserializer that requires a specific implementation by calling <a href="io/micronaut/serde/Deserializer.html#createSpecific(io.micronaut.serde.Deserializer.DecoderContext,io.micronaut.core.type.Argument)"><code>Deserializer.createSpecific(DecoderContext, Argument)</code></a>.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/util/CustomizableSerializer.html" title="interface in io.micronaut.serde.util">CustomizableSerializer&lt;T&gt;</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/util/CustomizableSerializer.html" title="interface in io.micronaut.serde.util">CustomizableSerializer&lt;T&gt;</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
 <div class="block">The type of serializer that requires a specific implementation by calling <a href="io/micronaut/serde/Serializer.html#createSpecific(io.micronaut.serde.Serializer.EncoderContext,io.micronaut.core.type.Argument)"><code>Serializer.createSpecific(Serializer.EncoderContext, Argument)</code></a>.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/support/serdes/CustomizedObjectArrayDeserializer.html" title="class in io.micronaut.serde.support.serdes">CustomizedObjectArrayDeserializer</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
-<div class="block">Deserializer for object arrays.</div>
-</div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/support/serdes/CustomizedObjectArraySerializer.html" title="class in io.micronaut.serde.support.serdes">CustomizedObjectArraySerializer</a></div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/support/serdes/CustomizedObjectArrayDeserializer.html" title="class in io.micronaut.serde.support.serdes">CustomizedObjectArrayDeserializer</a></div>
 <div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Deserializer for object arrays.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/jackson/maps/CustomKey.html" title="class in io.micronaut.serde.jackson.maps">CustomKey</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/Decoder.html" title="interface in io.micronaut.serde">Decoder</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/support/serdes/CustomizedObjectArraySerializer.html" title="class in io.micronaut.serde.support.serdes">CustomizedObjectArraySerializer</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="block">Deserializer for object arrays.</div>
+</div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/jackson/maps/CustomKey.html" title="class in io.micronaut.serde.jackson.maps">CustomKey</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/Decoder.html" title="interface in io.micronaut.serde">Decoder</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
 <div class="block">Core interface for decoding values from a serialized format such as JSON.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab3"><a href="io/micronaut/serde/support/util/DecoderValueKind.html" title="enum class in io.micronaut.serde.support.util">DecoderValueKind</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab3">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab3"><a href="io/micronaut/serde/support/util/DecoderValueKind.html" title="enum class in io.micronaut.serde.support.util">DecoderValueKind</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab3">
 <div class="block">Internal marker for serdes that map directly to one scalar value method.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/support/util/DecoderValueKind.Provider.html" title="interface in io.micronaut.serde.support.util">DecoderValueKind.Provider</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/support/util/DecoderValueKind.Provider.html" title="interface in io.micronaut.serde.support.util">DecoderValueKind.Provider</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
 <div class="block">Internal marker for serdes that expose the direct scalar value kind.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/support/serdes/DefaultFormattedTemporalSerde.html" title="class in io.micronaut.serde.support.serdes">DefaultFormattedTemporalSerde&lt;T&gt;</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/support/serdes/DefaultFormattedTemporalSerde.html" title="class in io.micronaut.serde.support.serdes">DefaultFormattedTemporalSerde&lt;T&gt;</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Super class that can be used for the default date/time formatting.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/support/DefaultSerdeIntrospections.html" title="class in io.micronaut.serde.support">DefaultSerdeIntrospections</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/support/DefaultSerdeIntrospections.html" title="class in io.micronaut.serde.support">DefaultSerdeIntrospections</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Default implementation of the <a href="io/micronaut/serde/SerdeIntrospections.html" title="interface in io.micronaut.serde"><code>SerdeIntrospections</code></a> interface
 which looks up instrospections from <code>BeanIntrospector.SHARED</code>.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/support/DefaultSerdeRegistry.html" title="class in io.micronaut.serde.support">DefaultSerdeRegistry</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/support/DefaultSerdeRegistry.html" title="class in io.micronaut.serde.support">DefaultSerdeRegistry</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Default implementation of the <a href="io/micronaut/serde/SerdeRegistry.html" title="interface in io.micronaut.serde"><code>SerdeRegistry</code></a> interface.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/DelegatingDecoder.html" title="class in io.micronaut.serde">DelegatingDecoder</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/DelegatingDecoder.html" title="class in io.micronaut.serde">DelegatingDecoder</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Decoder that delegates to another decoder.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/processor/serde/DeserializableMapper.html" title="class in io.micronaut.serde.processor.serde">DeserializableMapper</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/processor/serde/DeserializableMapper.html" title="class in io.micronaut.serde.processor.serde">DeserializableMapper</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Maps <a href="io/micronaut/serde/annotation/Serdeable.Deserializable.html" title="annotation interface in io.micronaut.serde.annotation"><code>Serdeable.Deserializable</code></a> members to <a href="io/micronaut/serde/config/annotation/SerdeConfig.html" title="annotation interface in io.micronaut.serde.config.annotation"><code>SerdeConfig</code></a> metadata.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/config/DeserializationConfiguration.html" title="interface in io.micronaut.serde.config">DeserializationConfiguration</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/config/DeserializationConfiguration.html" title="interface in io.micronaut.serde.config">DeserializationConfiguration</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
 <div class="block">Configuration for deserialization.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab3"><a href="io/micronaut/serde/config/DeserializationConfiguration.Feature.html" title="enum class in io.micronaut.serde.config">DeserializationConfiguration.Feature</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab3">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab3"><a href="io/micronaut/serde/config/DeserializationConfiguration.Feature.html" title="enum class in io.micronaut.serde.config">DeserializationConfiguration.Feature</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab3">
 <div class="block">Deserialization format features.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/Deserializer.html" title="interface in io.micronaut.serde">Deserializer&lt;T&gt;</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/Deserializer.html" title="interface in io.micronaut.serde">Deserializer&lt;T&gt;</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
 <div class="block">Interface that represents a deserializer.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/Deserializer.DecoderContext.html" title="interface in io.micronaut.serde">Deserializer.DecoderContext</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/Deserializer.DecoderContext.html" title="interface in io.micronaut.serde">Deserializer.DecoderContext</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
 <div class="block">Context object passed to the <a href="io/micronaut/serde/Deserializer.html#deserialize(io.micronaut.serde.Decoder,io.micronaut.serde.Deserializer.DecoderContext,io.micronaut.core.type.Argument)"><code>Deserializer.deserialize(Decoder, io.micronaut.serde.Deserializer.DecoderContext, io.micronaut.core.type.Argument)</code></a> method along with the decoder.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/DeserializerLocator.html" title="interface in io.micronaut.serde">DeserializerLocator</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/DeserializerLocator.html" title="interface in io.micronaut.serde">DeserializerLocator</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
 <div class="block">Locator strategy interface for deserializers.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/support/DeserializerRegistrar.html" title="interface in io.micronaut.serde.support">DeserializerRegistrar&lt;T&gt;</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/support/DeserializerRegistrar.html" title="interface in io.micronaut.serde.support">DeserializerRegistrar&lt;T&gt;</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
 <div class="block">The registrar of <a href="io/micronaut/serde/Deserializer.html" title="interface in io.micronaut.serde"><code>Deserializer</code></a>.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/util/DocumentContextTracker.html" title="interface in io.micronaut.serde.util">DocumentContextTracker</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/util/DocumentContextTracker.html" title="interface in io.micronaut.serde.util">DocumentContextTracker</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
 <div class="block">Tracks whether a serde created with the context of a document keeps that context, so that it
 must not serve other documents.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/support/reference/DocumentIdReference.html" title="class in io.micronaut.serde.support.reference">DocumentIdReference&lt;B&gt;</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/support/reference/DocumentIdReference.html" title="class in io.micronaut.serde.support.reference">DocumentIdReference&lt;B&gt;</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">A bean registered under, or looked up by, its document-scoped identifier.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/support/reference/DocumentIdSerializationReference.html" title="class in io.micronaut.serde.support.reference">DocumentIdSerializationReference&lt;B&gt;</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/support/reference/DocumentIdSerializationReference.html" title="class in io.micronaut.serde.support.reference">DocumentIdSerializationReference&lt;B&gt;</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">A bean written under its document-scoped identifier.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/support/util/DocumentIdUtil.html" title="class in io.micronaut.serde.support.util">DocumentIdUtil</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/support/util/DocumentIdUtil.html" title="class in io.micronaut.serde.support.util">DocumentIdUtil</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Support for document-scoped identifiers: JAXB <code>@XmlID</code> and Jackson <code>@JsonIdentityInfo</code> properties
 share the <a href="io/micronaut/serde/config/annotation/SerdeConfig.SerManagedRef.Scope.html#DOCUMENT"><code>SerdeConfig.SerManagedRef.Scope.DOCUMENT</code></a> marker, one registry per document and the
 same reference serdes.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/util/DocumentSerdes.html" title="interface in io.micronaut.serde.util">DocumentSerdes</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/util/DocumentSerdes.html" title="interface in io.micronaut.serde.util">DocumentSerdes</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
 <div class="block">Serdes kept for the duration of one document by the encoder or decoder context of the document.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/util/DocumentSerdes.Delegating.html" title="interface in io.micronaut.serde.util">DocumentSerdes.Delegating</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/util/DocumentSerdes.Delegating.html" title="interface in io.micronaut.serde.util">DocumentSerdes.Delegating</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
 <div class="block">Document serdes kept by another context, such as the context a derived context delegates to.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/serde/Dummy.html" title="class in io.micronaut.serde">Dummy</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab4">&nbsp;</div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/serde/xml/tck/Dummy.html" title="class in io.micronaut.serde.xml.tck">Dummy</a></div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/serde/Dummy.html" title="class in io.micronaut.serde">Dummy</a></div>
 <div class="col-last even-row-color all-classes-table all-classes-table-tab4">&nbsp;</div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/Encoder.html" title="interface in io.micronaut.serde">Encoder</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/serde/xml/tck/Dummy.html" title="class in io.micronaut.serde.xml.tck">Dummy</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab4">&nbsp;</div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/Encoder.html" title="interface in io.micronaut.serde">Encoder</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
 <div class="block">Core interface for encoding a serialization format such as JSON.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/processor/sourcegen/enums/EnumDeserializerSourceGen.html" title="class in io.micronaut.serde.processor.sourcegen.enums">EnumDeserializerSourceGen</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/processor/sourcegen/enums/EnumDeserializerSourceGen.html" title="class in io.micronaut.serde.processor.sourcegen.enums">EnumDeserializerSourceGen</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Generates source deserializers for enum types.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/jackson/shape/EnumObjectShapeBean.html" title="class in io.micronaut.serde.jackson.shape">EnumObjectShapeBean</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab3"><a href="io/micronaut/serde/jackson/shape/EnumObjectShapeBean.Status.html" title="enum class in io.micronaut.serde.jackson.shape">EnumObjectShapeBean.Status</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab3">&nbsp;</div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/serde/processor/sourcegen/enums/EnumSerdeShape.html" title="class in io.micronaut.serde.processor.sourcegen.enums">EnumSerdeShape</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab4">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/jackson/shape/EnumObjectShapeBean.html" title="class in io.micronaut.serde.jackson.shape">EnumObjectShapeBean</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">&nbsp;</div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab3"><a href="io/micronaut/serde/jackson/shape/EnumObjectShapeBean.Status.html" title="enum class in io.micronaut.serde.jackson.shape">EnumObjectShapeBean.Status</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab3">&nbsp;</div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/serde/processor/sourcegen/enums/EnumSerdeShape.html" title="class in io.micronaut.serde.processor.sourcegen.enums">EnumSerdeShape</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab4">
 <div class="block">Shape model for enum-based source generation.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/serde/processor/sourcegen/enums/EnumSerdeShape.EnumConstant.html" title="class in io.micronaut.serde.processor.sourcegen.enums">EnumSerdeShape.EnumConstant</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab4">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/serde/processor/sourcegen/enums/EnumSerdeShape.EnumConstant.html" title="class in io.micronaut.serde.processor.sourcegen.enums">EnumSerdeShape.EnumConstant</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab4">
 <div class="block">Enum constant metadata used by source generation.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/processor/sourcegen/enums/EnumSerdeShapeResolver.html" title="class in io.micronaut.serde.processor.sourcegen.enums">EnumSerdeShapeResolver</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/processor/sourcegen/enums/EnumSerdeShapeResolver.html" title="class in io.micronaut.serde.processor.sourcegen.enums">EnumSerdeShapeResolver</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Resolves enum shapes eligible for source-generated serdes.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/processor/sourcegen/enums/EnumSerializerSourceGen.html" title="class in io.micronaut.serde.processor.sourcegen.enums">EnumSerializerSourceGen</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/processor/sourcegen/enums/EnumSerializerSourceGen.html" title="class in io.micronaut.serde.processor.sourcegen.enums">EnumSerializerSourceGen</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Generates source serializers for enum types.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/support/deserializers/ErrorCatchingDeserializer.html" title="class in io.micronaut.serde.support.deserializers">ErrorCatchingDeserializer&lt;T&gt;</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/support/deserializers/ErrorCatchingDeserializer.html" title="class in io.micronaut.serde.support.deserializers">ErrorCatchingDeserializer&lt;T&gt;</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">The error catching <a href="io/micronaut/serde/Deserializer.html" title="interface in io.micronaut.serde"><code>Deserializer</code></a>.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/support/serializers/ErrorCatchingSerializer.html" title="class in io.micronaut.serde.support.serializers">ErrorCatchingSerializer&lt;T&gt;</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/support/serializers/ErrorCatchingSerializer.html" title="class in io.micronaut.serde.support.serializers">ErrorCatchingSerializer&lt;T&gt;</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">The errors catching <a href="io/micronaut/serde/Serializer.html" title="interface in io.micronaut.serde"><code>Serializer</code></a>.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/support/util/ExactDecimalDecoder.html" title="interface in io.micronaut.serde.support.util">ExactDecimalDecoder</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/support/util/ExactDecimalDecoder.html" title="interface in io.micronaut.serde.support.util">ExactDecimalDecoder</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
 <div class="block">Optional internal decoder capability for reading a floating-point number token with the digits it was written with.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/serde/FormatConfiguration.html" title="class in io.micronaut.serde">FormatConfiguration</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab4">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab4"><a href="io/micronaut/serde/FormatConfiguration.html" title="class in io.micronaut.serde">FormatConfiguration</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab4">
 <div class="block">Configuration mapped from format metadata.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab3"><a href="io/micronaut/serde/FormatConfiguration.Shape.html" title="enum class in io.micronaut.serde">FormatConfiguration.Shape</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab3">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab3"><a href="io/micronaut/serde/FormatConfiguration.Shape.html" title="enum class in io.micronaut.serde">FormatConfiguration.Shape</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab3">
 <div class="block">Shape values supported by format metadata.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/FormattedDeserializer.html" title="interface in io.micronaut.serde">FormattedDeserializer&lt;T&gt;</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/FormattedDeserializer.html" title="interface in io.micronaut.serde">FormattedDeserializer&lt;T&gt;</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
 <div class="block">A deserializer that can react to format metadata.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/FormattedSerde.html" title="interface in io.micronaut.serde">FormattedSerde&lt;T&gt;</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/FormattedSerde.html" title="interface in io.micronaut.serde">FormattedSerde&lt;T&gt;</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
 <div class="block">Combined interface for a serializer and deserializer pair.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/FormattedSerializer.html" title="interface in io.micronaut.serde">FormattedSerializer&lt;T&gt;</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/FormattedSerializer.html" title="interface in io.micronaut.serde">FormattedSerializer&lt;T&gt;</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
 <div class="block">A serializer that can react to format metadata.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/util/GeneratedSerde.html" title="interface in io.micronaut.serde.util">GeneratedSerde</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab1">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab1"><a href="io/micronaut/serde/util/GeneratedSerde.html" title="interface in io.micronaut.serde.util">GeneratedSerde</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab1">
 <div class="block">Marks the serializers and deserializers generated at build time.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/util/GeneratedSerdeEnumUtil.html" title="class in io.micronaut.serde.util">GeneratedSerdeEnumUtil</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/util/GeneratedSerdeEnumUtil.html" title="class in io.micronaut.serde.util">GeneratedSerdeEnumUtil</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Enum helpers used by generated serdes.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/util/GeneratedSerdeExceptionUtil.html" title="class in io.micronaut.serde.util">GeneratedSerdeExceptionUtil</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/util/GeneratedSerdeExceptionUtil.html" title="class in io.micronaut.serde.util">GeneratedSerdeExceptionUtil</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Exception helpers used by generated serdes.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab3"><a href="io/micronaut/serde/util/GeneratedSerdeExceptionUtil.PropertyDispatchResult.html" title="enum class in io.micronaut.serde.util">GeneratedSerdeExceptionUtil.PropertyDispatchResult</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab3">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab3"><a href="io/micronaut/serde/util/GeneratedSerdeExceptionUtil.PropertyDispatchResult.html" title="enum class in io.micronaut.serde.util">GeneratedSerdeExceptionUtil.PropertyDispatchResult</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab3">
 <div class="block">Result of a generated deserializer property dispatch.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/util/GeneratedSerdeFallbackUtil.html" title="class in io.micronaut.serde.util">GeneratedSerdeFallbackUtil</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/util/GeneratedSerdeFallbackUtil.html" title="class in io.micronaut.serde.util">GeneratedSerdeFallbackUtil</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Fallback helpers used by generated serdes when a runtime object serde is required.</div>
 </div>
-<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/util/GeneratedSerdeInclusionUtil.html" title="class in io.micronaut.serde.util">GeneratedSerdeInclusionUtil</a></div>
-<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/util/GeneratedSerdeInclusionUtil.html" title="class in io.micronaut.serde.util">GeneratedSerdeInclusionUtil</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Inclusion helpers used by generated serializers so that the global
 <code>micronaut.serde.serialization.inclusion</code> setting is honored without falling back to the
 runtime object serializer for every simple shape.</div>
 </div>
-<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/util/GeneratedSerdeLazyUtil.html" title="class in io.micronaut.serde.util">GeneratedSerdeLazyUtil</a></div>
-<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/util/GeneratedSerdeLazyUtil.html" title="class in io.micronaut.serde.util">GeneratedSerdeLazyUtil</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
 <div class="block">Lazy property serdes used by generated serdes for properties whose type can refer back to the
 generated type, such as <code>List&lt;Self&gt;</code>.</div>
+</div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/util/GeneratedSerdeWholeFloatsUtil.html" title="class in io.micronaut.serde.util">GeneratedSerdeWholeFloatsUtil</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab2">
+<div class="block"><a href="io/micronaut/serde/config/SerializationConfiguration.Feature.html#WRITE_WHOLE_FLOATS_AS_INTEGERS"><code>SerializationConfiguration.Feature.WRITE_WHOLE_FLOATS_AS_INTEGERS</code></a> for the built-in and the generated
+serializers.</div>
 </div>
 <div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/support/serdes/GenericResourceSerde.html" title="class in io.micronaut.serde.support.serdes">GenericResourceSerde</a></div>
 <div class="col-last even-row-color all-classes-table all-classes-table-tab2">
@@ -1698,6 +1709,14 @@ for the serialization project.</div>
 <div class="col-last odd-row-color all-classes-table all-classes-table-tab3">
 <div class="block">The delimiter used to separate values within a TOON document, as defined
 by the specification.</div>
+</div>
+<div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/processor/sourcegen/SerdeWholeFloatsSourceGen.html" title="class in io.micronaut.serde.processor.sourcegen">SerdeWholeFloatsSourceGen</a></div>
+<div class="col-last even-row-color all-classes-table all-classes-table-tab2">
+<div class="block">Generates the code of <a href="io/micronaut/serde/config/SerializationConfiguration.Feature.html#WRITE_WHOLE_FLOATS_AS_INTEGERS"><code>SerializationConfiguration.Feature.WRITE_WHOLE_FLOATS_AS_INTEGERS</code></a> in a serializer.</div>
+</div>
+<div class="col-first odd-row-color all-classes-table all-classes-table-tab3"><a href="io/micronaut/serde/processor/sourcegen/SerdeWholeFloatsSourceGen.Mode.html" title="enum class in io.micronaut.serde.processor.sourcegen">SerdeWholeFloatsSourceGen.Mode</a></div>
+<div class="col-last odd-row-color all-classes-table all-classes-table-tab3">
+<div class="block">How a serializer learns whether the feature is on.</div>
 </div>
 <div class="col-first even-row-color all-classes-table all-classes-table-tab2"><a href="io/micronaut/serde/yaml/SerdeYamlConfiguration.html" title="class in io.micronaut.serde.yaml">SerdeYamlConfiguration</a></div>
 <div class="col-last even-row-color all-classes-table all-classes-table-tab2">

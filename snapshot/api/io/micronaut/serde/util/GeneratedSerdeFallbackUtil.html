@@ -59,6 +59,7 @@ loadScripts(document, 'script');</script>
 <ol class="toc-list">
 <li><a href="#withRuntimeObjectFallback(io.micronaut.serde.Deserializer,io.micronaut.serde.Deserializer.DecoderContext,io.micronaut.core.type.Argument)" tabindex="0">withRuntimeObjectFallback(Deserializer, Deserializer.DecoderContext, Argument)</a></li>
 <li><a href="#withRuntimeObjectFallback(io.micronaut.serde.Serializer,io.micronaut.serde.Serializer.EncoderContext,io.micronaut.core.type.Argument)" tabindex="0">withRuntimeObjectFallback(Serializer, Serializer.EncoderContext, Argument)</a></li>
+<li><a href="#withWholeFloatsRuntimeObjectFallback(io.micronaut.serde.Serializer,io.micronaut.serde.Serializer.EncoderContext,io.micronaut.core.type.Argument,boolean,int)" tabindex="0">withWholeFloatsRuntimeObjectFallback(Serializer, Serializer.EncoderContext, Argument, boolean, int)</a></li>
 <li><a href="#withRuntimeEnumFallback(io.micronaut.serde.Serializer,io.micronaut.serde.Serializer.EncoderContext,io.micronaut.core.type.Argument)" tabindex="0">withRuntimeEnumFallback(Serializer, Serializer.EncoderContext, Argument)</a></li>
 <li><a href="#withRuntimeEnumFallback(io.micronaut.serde.Deserializer,io.micronaut.serde.Deserializer.DecoderContext,io.micronaut.core.type.Argument)" tabindex="0">withRuntimeEnumFallback(Deserializer, Deserializer.DecoderContext, Argument)</a></li>
 <li><a href="#runtimeFormattedEnumSerializer(io.micronaut.serde.Serializer.EncoderContext,io.micronaut.core.type.Argument,io.micronaut.serde.FormatConfiguration)" tabindex="0">runtimeFormattedEnumSerializer(Serializer.EncoderContext, Argument, FormatConfiguration)</a></li>
@@ -143,6 +144,17 @@ loadScripts(document, 'script');</script>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4">
 <div class="block">Returns the generated serializer unless the active features require the runtime object serializer.</div>
 </div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code>static &lt;T&gt;&nbsp;<a href="../Serializer.html" title="interface in io.micronaut.serde">Serializer</a><wbr>&lt;T&gt;</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code><a href="#withWholeFloatsRuntimeObjectFallback(io.micronaut.serde.Serializer,io.micronaut.serde.Serializer.EncoderContext,io.micronaut.core.type.Argument,boolean,int)" class="member-name-link">withWholeFloatsRuntimeObjectFallback</a><wbr>(<a href="../Serializer.html" title="interface in io.micronaut.serde">Serializer</a>&lt;T&gt;&nbsp;generatedSerializer,
+ <a href="../Serializer.EncoderContext.html" title="interface in io.micronaut.serde">Serializer.EncoderContext</a>&nbsp;context,
+ io.micronaut.core.type.Argument&lt;?&gt;&nbsp;type,
+ boolean&nbsp;setsFeature,
+ int&nbsp;scalars)</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4">
+<div class="block">Returns the generated serializer unless the active features require the runtime object serializer, for a
+generated serializer that writes <a href="../config/SerializationConfiguration.Feature.html#WRITE_WHOLE_FLOATS_AS_INTEGERS"><code>SerializationConfiguration.Feature.WRITE_WHOLE_FLOATS_AS_INTEGERS</code></a>
+itself.</div>
+</div>
 </div>
 </div>
 </div>
@@ -204,6 +216,46 @@ loadScripts(document, 'script');</script>
 <dd><code><a href="../exceptions/SerdeException.html" title="class in io.micronaut.serde.exceptions">SerdeException</a></code> - If no serializer can be resolved</dd>
 <dt>Since:</dt>
 <dd>3.0</dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="withWholeFloatsRuntimeObjectFallback(io.micronaut.serde.Serializer,io.micronaut.serde.Serializer.EncoderContext,io.micronaut.core.type.Argument,boolean,int)">
+<h3>withWholeFloatsRuntimeObjectFallback</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public static</span>&nbsp;<span class="type-parameters">&lt;T&gt;</span>&nbsp;<span class="return-type"><a href="../Serializer.html" title="interface in io.micronaut.serde">Serializer</a>&lt;T&gt;</span>&nbsp;<span class="element-name">withWholeFloatsRuntimeObjectFallback</span><wbr><span class="parameters">(<a href="../Serializer.html" title="interface in io.micronaut.serde">Serializer</a>&lt;T&gt;&nbsp;generatedSerializer,
+ <a href="../Serializer.EncoderContext.html" title="interface in io.micronaut.serde">Serializer.EncoderContext</a>&nbsp;context,
+ io.micronaut.core.type.Argument&lt;?&gt;&nbsp;type,
+ boolean&nbsp;setsFeature,
+ int&nbsp;scalars)</span>
+                                                              throws <span class="exceptions"><a href="../exceptions/SerdeException.html" title="class in io.micronaut.serde.exceptions">SerdeException</a></span></div>
+<div class="block">Returns the generated serializer unless the active features require the runtime object serializer, for a
+generated serializer that writes <a href="../config/SerializationConfiguration.Feature.html#WRITE_WHOLE_FLOATS_AS_INTEGERS"><code>SerializationConfiguration.Feature.WRITE_WHOLE_FLOATS_AS_INTEGERS</code></a>
+itself. A serializer generated before the feature calls
+<a href="#withRuntimeObjectFallback(io.micronaut.serde.Serializer,io.micronaut.serde.Serializer.EncoderContext,io.micronaut.core.type.Argument)"><code>withRuntimeObjectFallback(Serializer, Serializer.EncoderContext, Argument)</code></a> and steps aside for it.
+
+<p>Where the feature is on in the context or the bean sets it, the runtime serializer wrote the bean before
+the generated serializers knew the feature, each property with the serializer the registry selects. There
+the generated serializer also steps aside when the application registered a serializer of its own for a
+scalar type that the generated serializer writes itself.</p></div>
+<dl class="notes">
+<dt>Type Parameters:</dt>
+<dd><span id="withWholeFloatsRuntimeObjectFallback(io.micronaut.serde.Serializer,io.micronaut.serde.Serializer.EncoderContext,io.micronaut.core.type.Argument,boolean,int)-type-param-T"><code>T</code> - The type the generated serializer writes</span></dd>
+<dt>Parameters:</dt>
+<dd><code>generatedSerializer</code> - The generated serializer</dd>
+<dd><code>context</code> - The encoder context</dd>
+<dd><code>type</code> - The target type</dd>
+<dd><code>setsFeature</code> - Whether the bean sets the feature, on or off</dd>
+<dd><code>scalars</code> - The scalar types of the properties the generated serializer writes itself, as
+                           <a href="GeneratedSerdeWholeFloatsUtil.html#hasBuiltInSerializers(io.micronaut.serde.Serializer.EncoderContext,int)"><code>GeneratedSerdeWholeFloatsUtil.hasBuiltInSerializers(Serializer.EncoderContext, int)</code></a>
+                           takes them</dd>
+<dt>Returns:</dt>
+<dd>The generated serializer or a runtime object serializer</dd>
+<dt>Throws:</dt>
+<dd><code><a href="../exceptions/SerdeException.html" title="class in io.micronaut.serde.exceptions">SerdeException</a></code> - If no serializer can be resolved</dd>
+<dt>Since:</dt>
+<dd>3.3.0</dd>
 </dl>
 </div>
 </section>

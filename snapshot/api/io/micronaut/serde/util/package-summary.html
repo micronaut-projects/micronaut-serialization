@@ -95,62 +95,73 @@ loadScripts(document, 'script');</script>
 <div class="col-last even-row-color class-summary class-summary-tab2">
 <div class="block">Common implementations for reading/writing byte arrays.</div>
 </div>
-<div class="col-first odd-row-color class-summary class-summary-tab1"><a href="BuiltInStringDeserializer.html" title="interface in io.micronaut.serde.util">BuiltInStringDeserializer</a></div>
+<div class="col-first odd-row-color class-summary class-summary-tab1"><a href="BuiltInScalarSerializer.html" title="interface in io.micronaut.serde.util">BuiltInScalarSerializer</a></div>
 <div class="col-last odd-row-color class-summary class-summary-tab1">
+<div class="block">Marks the serializers of the scalar types that Micronaut Serialization registers itself, which write the value
+with the method of the encoder for its type: the primitive types and their wrappers, <code>String</code>,
+<code>BigInteger</code> and <code>BigDecimal</code>.</div>
+</div>
+<div class="col-first even-row-color class-summary class-summary-tab1"><a href="BuiltInStringDeserializer.html" title="interface in io.micronaut.serde.util">BuiltInStringDeserializer</a></div>
+<div class="col-last even-row-color class-summary class-summary-tab1">
 <div class="block">Marks the string deserializer Micronaut Serialization registers itself, which returns the string of the input
 unchanged.</div>
 </div>
-<div class="col-first even-row-color class-summary class-summary-tab1"><a href="CustomizableDeserializer.html" title="interface in io.micronaut.serde.util">CustomizableDeserializer</a>&lt;T&gt;</div>
-<div class="col-last even-row-color class-summary class-summary-tab1">
+<div class="col-first odd-row-color class-summary class-summary-tab1"><a href="CustomizableDeserializer.html" title="interface in io.micronaut.serde.util">CustomizableDeserializer</a>&lt;T&gt;</div>
+<div class="col-last odd-row-color class-summary class-summary-tab1">
 <div class="block">The type of deserializer that requires a specific implementation by calling <a href="../Deserializer.html#createSpecific(io.micronaut.serde.Deserializer.DecoderContext,io.micronaut.core.type.Argument)"><code>Deserializer.createSpecific(DecoderContext, Argument)</code></a>.</div>
 </div>
-<div class="col-first odd-row-color class-summary class-summary-tab1"><a href="CustomizableSerializer.html" title="interface in io.micronaut.serde.util">CustomizableSerializer</a>&lt;T&gt;</div>
-<div class="col-last odd-row-color class-summary class-summary-tab1">
+<div class="col-first even-row-color class-summary class-summary-tab1"><a href="CustomizableSerializer.html" title="interface in io.micronaut.serde.util">CustomizableSerializer</a>&lt;T&gt;</div>
+<div class="col-last even-row-color class-summary class-summary-tab1">
 <div class="block">The type of serializer that requires a specific implementation by calling <a href="../Serializer.html#createSpecific(io.micronaut.serde.Serializer.EncoderContext,io.micronaut.core.type.Argument)"><code>Serializer.createSpecific(Serializer.EncoderContext, Argument)</code></a>.</div>
 </div>
-<div class="col-first even-row-color class-summary class-summary-tab1"><a href="DocumentContextTracker.html" title="interface in io.micronaut.serde.util">DocumentContextTracker</a></div>
-<div class="col-last even-row-color class-summary class-summary-tab1">
+<div class="col-first odd-row-color class-summary class-summary-tab1"><a href="DocumentContextTracker.html" title="interface in io.micronaut.serde.util">DocumentContextTracker</a></div>
+<div class="col-last odd-row-color class-summary class-summary-tab1">
 <div class="block">Tracks whether a serde created with the context of a document keeps that context, so that it
 must not serve other documents.</div>
 </div>
-<div class="col-first odd-row-color class-summary class-summary-tab1"><a href="DocumentSerdes.html" title="interface in io.micronaut.serde.util">DocumentSerdes</a></div>
-<div class="col-last odd-row-color class-summary class-summary-tab1">
+<div class="col-first even-row-color class-summary class-summary-tab1"><a href="DocumentSerdes.html" title="interface in io.micronaut.serde.util">DocumentSerdes</a></div>
+<div class="col-last even-row-color class-summary class-summary-tab1">
 <div class="block">Serdes kept for the duration of one document by the encoder or decoder context of the document.</div>
 </div>
-<div class="col-first even-row-color class-summary class-summary-tab1"><a href="DocumentSerdes.Delegating.html" title="interface in io.micronaut.serde.util">DocumentSerdes.Delegating</a></div>
-<div class="col-last even-row-color class-summary class-summary-tab1">
+<div class="col-first odd-row-color class-summary class-summary-tab1"><a href="DocumentSerdes.Delegating.html" title="interface in io.micronaut.serde.util">DocumentSerdes.Delegating</a></div>
+<div class="col-last odd-row-color class-summary class-summary-tab1">
 <div class="block">Document serdes kept by another context, such as the context a derived context delegates to.</div>
 </div>
-<div class="col-first odd-row-color class-summary class-summary-tab1"><a href="GeneratedSerde.html" title="interface in io.micronaut.serde.util">GeneratedSerde</a></div>
-<div class="col-last odd-row-color class-summary class-summary-tab1">
+<div class="col-first even-row-color class-summary class-summary-tab1"><a href="GeneratedSerde.html" title="interface in io.micronaut.serde.util">GeneratedSerde</a></div>
+<div class="col-last even-row-color class-summary class-summary-tab1">
 <div class="block">Marks the serializers and deserializers generated at build time.</div>
 </div>
-<div class="col-first even-row-color class-summary class-summary-tab2"><a href="GeneratedSerdeEnumUtil.html" title="class in io.micronaut.serde.util">GeneratedSerdeEnumUtil</a></div>
-<div class="col-last even-row-color class-summary class-summary-tab2">
+<div class="col-first odd-row-color class-summary class-summary-tab2"><a href="GeneratedSerdeEnumUtil.html" title="class in io.micronaut.serde.util">GeneratedSerdeEnumUtil</a></div>
+<div class="col-last odd-row-color class-summary class-summary-tab2">
 <div class="block">Enum helpers used by generated serdes.</div>
 </div>
-<div class="col-first odd-row-color class-summary class-summary-tab2"><a href="GeneratedSerdeExceptionUtil.html" title="class in io.micronaut.serde.util">GeneratedSerdeExceptionUtil</a></div>
-<div class="col-last odd-row-color class-summary class-summary-tab2">
+<div class="col-first even-row-color class-summary class-summary-tab2"><a href="GeneratedSerdeExceptionUtil.html" title="class in io.micronaut.serde.util">GeneratedSerdeExceptionUtil</a></div>
+<div class="col-last even-row-color class-summary class-summary-tab2">
 <div class="block">Exception helpers used by generated serdes.</div>
 </div>
-<div class="col-first even-row-color class-summary class-summary-tab3"><a href="GeneratedSerdeExceptionUtil.PropertyDispatchResult.html" title="enum class in io.micronaut.serde.util">GeneratedSerdeExceptionUtil.PropertyDispatchResult</a></div>
-<div class="col-last even-row-color class-summary class-summary-tab3">
+<div class="col-first odd-row-color class-summary class-summary-tab3"><a href="GeneratedSerdeExceptionUtil.PropertyDispatchResult.html" title="enum class in io.micronaut.serde.util">GeneratedSerdeExceptionUtil.PropertyDispatchResult</a></div>
+<div class="col-last odd-row-color class-summary class-summary-tab3">
 <div class="block">Result of a generated deserializer property dispatch.</div>
 </div>
-<div class="col-first odd-row-color class-summary class-summary-tab2"><a href="GeneratedSerdeFallbackUtil.html" title="class in io.micronaut.serde.util">GeneratedSerdeFallbackUtil</a></div>
-<div class="col-last odd-row-color class-summary class-summary-tab2">
+<div class="col-first even-row-color class-summary class-summary-tab2"><a href="GeneratedSerdeFallbackUtil.html" title="class in io.micronaut.serde.util">GeneratedSerdeFallbackUtil</a></div>
+<div class="col-last even-row-color class-summary class-summary-tab2">
 <div class="block">Fallback helpers used by generated serdes when a runtime object serde is required.</div>
 </div>
-<div class="col-first even-row-color class-summary class-summary-tab2"><a href="GeneratedSerdeInclusionUtil.html" title="class in io.micronaut.serde.util">GeneratedSerdeInclusionUtil</a></div>
-<div class="col-last even-row-color class-summary class-summary-tab2">
+<div class="col-first odd-row-color class-summary class-summary-tab2"><a href="GeneratedSerdeInclusionUtil.html" title="class in io.micronaut.serde.util">GeneratedSerdeInclusionUtil</a></div>
+<div class="col-last odd-row-color class-summary class-summary-tab2">
 <div class="block">Inclusion helpers used by generated serializers so that the global
 <code>micronaut.serde.serialization.inclusion</code> setting is honored without falling back to the
 runtime object serializer for every simple shape.</div>
 </div>
-<div class="col-first odd-row-color class-summary class-summary-tab2"><a href="GeneratedSerdeLazyUtil.html" title="class in io.micronaut.serde.util">GeneratedSerdeLazyUtil</a></div>
-<div class="col-last odd-row-color class-summary class-summary-tab2">
+<div class="col-first even-row-color class-summary class-summary-tab2"><a href="GeneratedSerdeLazyUtil.html" title="class in io.micronaut.serde.util">GeneratedSerdeLazyUtil</a></div>
+<div class="col-last even-row-color class-summary class-summary-tab2">
 <div class="block">Lazy property serdes used by generated serdes for properties whose type can refer back to the
 generated type, such as <code>List&lt;Self&gt;</code>.</div>
+</div>
+<div class="col-first odd-row-color class-summary class-summary-tab2"><a href="GeneratedSerdeWholeFloatsUtil.html" title="class in io.micronaut.serde.util">GeneratedSerdeWholeFloatsUtil</a></div>
+<div class="col-last odd-row-color class-summary class-summary-tab2">
+<div class="block"><a href="../config/SerializationConfiguration.Feature.html#WRITE_WHOLE_FLOATS_AS_INTEGERS"><code>SerializationConfiguration.Feature.WRITE_WHOLE_FLOATS_AS_INTEGERS</code></a> for the built-in and the generated
+serializers.</div>
 </div>
 <div class="col-first even-row-color class-summary class-summary-tab1"><a href="NullableDeserializer.html" title="interface in io.micronaut.serde.util">NullableDeserializer</a>&lt;T&gt;</div>
 <div class="col-last even-row-color class-summary class-summary-tab1">
