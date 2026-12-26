@@ -286,6 +286,24 @@ public final class GeneratedSerdeExceptionUtil {
     }
 
     /**
+     * Adds the index of a list element to the path of a serialization failure.
+     *
+     * @param failure The failure
+     * @param values  The list
+     * @param type    The type of the list
+     * @param index   The index of the element
+     * @return The failure
+     * @since 3.3
+     */
+    public static SerdeException withSerializationElementPath(SerdeException failure,
+                                                              Iterable<?> values,
+                                                              Argument<?> type,
+                                                              int index) {
+        failure.getPath().add(ReferencePath.ofCollection(values.getClass(), type, index));
+        return failure;
+    }
+
+    /**
      * Converts any {@link Throwable} raised while writing a property into a {@link SerdeException}
      * and appends a property path segment, with the message the runtime object serializer produces.
      *

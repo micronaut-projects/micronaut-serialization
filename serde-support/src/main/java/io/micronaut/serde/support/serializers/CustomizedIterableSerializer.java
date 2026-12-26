@@ -21,11 +21,14 @@ import io.micronaut.serde.Encoder;
 import io.micronaut.serde.Serializer;
 import io.micronaut.serde.exceptions.SerdeException;
 import io.micronaut.serde.exceptions.path.ReferencePath;
+import io.micronaut.serde.util.GeneratedElementsSerializer;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.Collection;
+import java.util.Iterator;
 import java.util.List;
+import java.util.NoSuchElementException;
 
 /**
  * Customized iterable serializer.
@@ -39,17 +42,24 @@ final class CustomizedIterableSerializer<T> extends AbstractIterableSerializer<T
 
     private final Argument<T> generic;
     private final Serializer<? super T> componentSerializer;
+    private final @Nullable GeneratedElementsSerializer<? super T> elementsSerializer;
 
+    @SuppressWarnings("unchecked")
     CustomizedIterableSerializer(Argument<T> generic, Serializer<? super T> componentSerializer) {
         this.generic = generic;
         this.componentSerializer = componentSerializer;
+        this.elementsSerializer = componentSerializer instanceof GeneratedElementsSerializer<?> generated
+            ? (GeneratedElementsSerializer<? super T>) generated : null;
     }
 
     @Override
     public void serialize(Encoder encoder, EncoderContext context, Argument<? extends Iterable<T>> type, Iterable<T> value)
         throws IOException {
         try (Encoder array = encoder.encodeArray(type)) {
-            if (isDirectIndexedList(value)) {
+            if (elementsSerializer != null) {
+                Iterable<T> elements = isDirectIndexedList(value) ? () -> new IndexedElements<>((List<T>) value) : value;
+                elementsSerializer.serializeElements(array, context, type, generic, value, elements);
+            } else if (isDirectIndexedList(value)) {
                 serializeIndexedList(array, context, type, (List<T>) value);
             } else {
                 serializeIterable(array, context, type, value);
@@ -107,5 +117,35 @@ final class CustomizedIterableSerializer<T> extends AbstractIterableSerializer<T
     @Override
     public boolean isAbsent(EncoderContext context, @Nullable Iterable<T> value) {
         return value == null;
+    }
+
+    /**
+     * The elements that a list has at the start, read as {@link #serializeIndexedList} reads them: a list that grows
+     * while its elements are written does not fail.
+     *
+     * @param <T> The type of the elements
+     */
+    private static final class IndexedElements<T> implements Iterator<T> {
+        private final List<T> list;
+        private final int size;
+        private int index;
+
+        IndexedElements(List<T> list) {
+            this.list = list;
+            this.size = list.size();
+        }
+
+        @Override
+        public boolean hasNext() {
+            return index < size;
+        }
+
+        @Override
+        public T next() {
+            if (index >= size) {
+                throw new NoSuchElementException();
+            }
+            return list.get(index++);
+        }
     }
 }
