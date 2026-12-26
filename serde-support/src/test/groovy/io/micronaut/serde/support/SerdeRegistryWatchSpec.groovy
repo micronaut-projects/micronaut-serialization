@@ -813,6 +813,25 @@ class SerdeRegistryWatchSpec extends Specification {
         context.close()
     }
 
+    void "a class redefined whose name only starts the name of a value enum leaves the registry as it is"() {
+        given:
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        SerdeRegistry registry = context.getBean(SerdeRegistry)
+
+        when: 'the name of every value enum of the package starts with it'
+        context.publishEvent(classChange([] as Set,
+            [new ClassChange(WatchedTitle.package.name + '.Watched', ClassChange.Kind.MODIFIED)], ReloadStrategy.RELOAD))
+
+        then:
+        context.getBean(SerdeRegistry).is(registry)
+
+        cleanup:
+        context.close()
+    }
+
     void "a generated class redefined in the package of a value enum, whose name starts with a dollar sign, leaves the registry as it is"() {
         given:
         ApplicationContext context = ApplicationContext.builder()

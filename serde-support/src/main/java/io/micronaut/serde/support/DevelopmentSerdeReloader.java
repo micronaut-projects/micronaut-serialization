@@ -317,9 +317,8 @@ final class DevelopmentSerdeReloader {
      * value method, or of a type of its hierarchy, names a changed class, as a value method that calls a helper class
      * does: redefining the helper alone changes what the method returns. The constant pools of the class files are
      * read, which hold each class a class refers to by its internal name, alone or in a descriptor, and a nested
-     * class by a name that starts with that of the class enclosing it, which the changed names include. A name that
-     * only starts with a changed one matches as well, which rebuilds the registry when it was not needed, never the
-     * reverse. The nested classes are those that the class file of the enum refers to, whatever a compiler names
+     * class by a name that starts with that of the class enclosing it, which the changed names include. Whole names
+     * are matched, so a class whose name only starts with that of a changed one is not. The nested classes are those that the class file of the enum refers to, whatever a compiler names
      * them, so that the enum is not initialized. Only the classes these types name are matched, not those these
      * classes call in turn, and the types of the platform are skipped. A class file that its loader does not expose,
      * or that cannot be read, counts as naming a changed class.
@@ -662,13 +661,24 @@ final class DevelopmentSerdeReloader {
         }
 
         /**
+         * Whether the class refers to one of the classes, or to a class nested in one: by a class entry, the name of
+         * the class or of a class nested in it, or by a descriptor or a signature, which holds the name after an
+         * {@code L} and before a semicolon, a dollar sign or the type arguments.
+         *
          * @param internalNames The internal names of classes
-         * @return Whether a string of the pool holds one of them
+         * @return Whether the class refers to one of them
          */
         boolean names(List<String> internalNames) {
-            for (String string : strings) {
-                for (String internalName : internalNames) {
-                    if (string.contains(internalName)) {
+            for (String internalName : internalNames) {
+                String nested = internalName + '$';
+                for (String className : classNames) {
+                    if (className.equals(internalName) || className.startsWith(nested)) {
+                        return true;
+                    }
+                }
+                String reference = 'L' + internalName;
+                for (String string : strings) {
+                    if (string.contains(reference + ';') || string.contains(reference + '$') || string.contains(reference + '<')) {
                         return true;
                     }
                 }
