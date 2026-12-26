@@ -818,7 +818,14 @@ class SerdeRegistryWatchSpec extends Specification {
             .start()
         SerdeRegistry registry = context.getBean(SerdeRegistry)
         String marker = WatchedTitle.simpleName
-        ClassLoader generation = new ChildFirstLoader(WatchedTitle.classLoader, marker) {
+        // a parent that does not have the class file either, so that the child is not taken to shadow one of it
+        ClassLoader parent = new ClassLoader(WatchedTitle.classLoader) {
+            @Override
+            URL getResource(String name) {
+                return name.contains(marker) && name.endsWith('.class') ? null : super.getResource(name)
+            }
+        }
+        ClassLoader generation = new ChildFirstLoader(parent, WatchedTitle.classLoader, marker) {
             @Override
             URL getResource(String name) {
                 // defines the enum, from the bytes of its source, without exposing its class file
