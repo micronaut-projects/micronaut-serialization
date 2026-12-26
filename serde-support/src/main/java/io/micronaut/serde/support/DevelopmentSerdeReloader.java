@@ -51,11 +51,16 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.BufferedInputStream;
+import java.io.DataInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -205,35 +210,41 @@ final class DevelopmentSerdeReloader {
         if (!change.retiredLoaders().isEmpty()) {
             return true;
         }
+        Set<String> changedClasses = new HashSet<>();
         Set<String> changedTypes = new HashSet<>();
         for (ClassChange classChange : change.changes()) {
             String className = classChange.className();
             if (className.endsWith(INTROSPECTION_SUFFIX)) {
                 return true;
             }
+            changedClasses.add(className);
             changedTypes.add(className);
-            // an enum constant with a body is a class nested in the enum, which may override the value method
-            for (int i = className.lastIndexOf('$'); i > 0; i = className.lastIndexOf('$', i - 1)) {
+            // an enum constant with a body is a class nested in the enum, which may override the value method; a
+            // dollar sign that starts the simple name, as in a generated class, encloses nothing
+            int simpleName = className.lastIndexOf('.') + 1;
+            for (int i = className.lastIndexOf('$'); i > simpleName; i = className.lastIndexOf('$', i - 1)) {
                 changedTypes.add(className.substring(0, i));
             }
         }
-        return !changedTypes.isEmpty() && cachesEnumValues(changedTypes, change.newLoader());
+        return !changedTypes.isEmpty() && cachesEnumValues(changedTypes, changedClasses, change.newLoader());
     }
 
     /**
-     * Whether a changed class is, or is in the hierarchy of, an enum whose deserializer caches the values of its
-     * constants: one serialized by the value of a {@code @JsonValue} method or property, which the runtime enum serde
-     * reads once per deserializer, unless an explicit creator reads it back, which the serde prefers. The value method
-     * may be a default method of an interface the enum implements, so the hierarchy is matched, as the context matches
-     * it for a bean definition. Only enum introspections are loaded, which the generated references are themselves,
-     * through the loader of the new generation, which sees the application's enums where the reloading thread's
-     * loader may not.
+     * Whether a changed class is, is in the hierarchy of, or is named by, an enum whose deserializer caches the values
+     * of its constants: one serialized by the value of a {@code @JsonValue} method or property, which the runtime enum
+     * serde reads once per deserializer, unless an explicit creator reads it back, which the serde prefers. The value
+     * method may be a default method of an interface the enum implements, so the hierarchy is matched, as the context
+     * matches it for a bean definition, and it may leave the value to a helper class, so a class that the enum or a
+     * type of its hierarchy names is matched too (see {@link #namesChangedClass(Class, Set)}). Only enum
+     * introspections are loaded, which the generated references are themselves, through the loader of the new
+     * generation, which sees the application's enums where the reloading thread's loader may not.
      *
      * @param typeNames The names of the changed classes and of the classes enclosing them
+     * @param classNames The names of the changed classes alone
      * @param loader The loader of the new generation
      * @return Whether a deserializer created before the change may hold values the new bodies no longer return
      */
-    private static boolean cachesEnumValues(Set<String> typeNames, ClassLoader loader) {
+    private static boolean cachesEnumValues(Set<String> typeNames, Set<String> classNames, ClassLoader loader) {
         Collection<BeanIntrospection<Object>> introspections = BeanIntrospector.forClassLoader(loader).findIntrospections(
             reference -> (reference instanceof EnumBeanIntrospection<?> || typeNames.contains(reference.getName())) && reference.isPresent()
         );
@@ -241,7 +252,7 @@ final class DevelopmentSerdeReloader {
             if (introspection instanceof EnumBeanIntrospection<?>
                 && !readByCreator(introspection)
                 && hasValueMember(introspection)
-                && inHierarchy(introspection.getBeanType(), typeNames)) {
+                && (inHierarchy(introspection.getBeanType(), typeNames) || namesChangedClass(introspection.getBeanType(), classNames))) {
                 return true;
             }
         }
@@ -251,6 +262,56 @@ final class DevelopmentSerdeReloader {
     private static boolean inHierarchy(Class<?> type, Set<String> typeNames) {
         for (Class<?> supertype : ClassUtils.resolveHierarchy(type)) {
             if (typeNames.contains(supertype.getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether the class file of the enum, of a class nested in it, such as a constant with a body that overrides the
+     * value method, or of a type of its hierarchy, names a changed class, as a value method that calls a helper class
+     * does: redefining the helper alone changes what the method returns. The constant pools of the class files are
+     * read, which hold each class a class uses by its internal name, in a class entry or in the descriptor of a field
+     * or method it uses, and the names of the changed classes are matched whole: neither a class whose name only
+     * starts with that of a changed one, nor a class nested beside a changed one, in the class that encloses both, nor
+     * a class that only a string literal names, is matched. The nested classes are those that the class file of the
+     * enum refers to, whatever a compiler names them, so that the enum is not initialized. Only the classes these types
+     * name are matched, not those these classes call in turn, and the types of the platform are skipped. A class file
+     * that its loader does not expose, that cannot be read, or that the parent of the loader that defined the class
+     * also has, so that which of them the loader exposes is not known, counts as naming a changed class.
+     *
+     * @param type The enum
+     * @param classNames The names of the changed classes
+     * @return Whether the enum, a class nested in it or a type of its hierarchy names a changed class
+     */
+    private static boolean namesChangedClass(Class<?> type, Set<String> classNames) {
+        List<String> internalNames = new ArrayList<>(classNames.size());
+        for (String className : classNames) {
+            internalNames.add(className.replace('.', '/'));
+        }
+        String nestedPrefix = type.getName().replace('.', '/') + '$';
+        Set<String> nested = new LinkedHashSet<>();
+        for (Class<?> supertype : ClassUtils.resolveHierarchy(type)) {
+            ClassLoader loader = supertype.getClassLoader();
+            if (loader == null) {
+                continue;
+            }
+            ConstantPool pool = ConstantPool.read(supertype.getName(), loader);
+            if (pool == null || pool.names(internalNames)) {
+                return true;
+            }
+            if (supertype == type) {
+                for (String className : pool.classNames()) {
+                    if (className.startsWith(nestedPrefix)) {
+                        nested.add(className);
+                    }
+                }
+            }
+        }
+        for (String className : nested) {
+            ConstantPool pool = ConstantPool.read(className.replace('/', '.'), type.getClassLoader());
+            if (pool == null || pool.names(internalNames)) {
                 return true;
             }
         }
@@ -487,5 +548,153 @@ final class DevelopmentSerdeReloader {
         KEPT,
         /** Kept, as recreating it would have stopped the running application, and counted for a restart. */
         REFUSED
+    }
+
+    /**
+     * What the constant pool of a class file refers to: the classes of its class entries, and those that the descriptors
+     * of the fields and methods it uses and of the method types it holds name, as internal names decoded from the
+     * modified UTF-8 the class file holds them in. Other strings of the pool, such as string literals, are left out.
+     *
+     * @param classNames The class entries: the names of the classes referred to, an array class by its descriptor
+     * @param referenced The internal names of every class referred to, by a class entry or a descriptor
+     */
+    private record ConstantPool(List<String> classNames, Set<String> referenced) {
+
+        private static final int MAGIC = 0xCAFEBABE;
+
+        /**
+         * @param className The binary name of the class
+         * @param loader The loader that defines it
+         * @return The constant pool, or {@code null} if the loader does not expose the class file, it cannot be read, or
+         * it may not be the one the class was defined from
+         */
+        static @Nullable ConstantPool read(String className, ClassLoader loader) {
+            String path = className.replace('.', '/') + ".class";
+            ClassLoader parent = loader.getParent();
+            if (parent != null && parent.getResource(path) != null) {
+                // the loader defined the class itself although its parent has a class file of the name, as a
+                // child-first loader does, so the class file it exposes, which may be its parent's, is not known to be
+                // the one it defined the class from
+                return null;
+            }
+            try (InputStream stream = loader.getResourceAsStream(path)) {
+                return stream == null ? null : parse(new DataInputStream(new BufferedInputStream(stream)));
+            } catch (IOException e) {
+                LOG.debug("Could not read the class file of {}", className, e);
+                return null;
+            }
+        }
+
+        private static @Nullable ConstantPool parse(DataInputStream in) throws IOException {
+            if (in.readInt() != MAGIC) {
+                return null;
+            }
+            // the minor and the major version
+            in.skipNBytes(4);
+            int count = in.readUnsignedShort();
+            String[] utf8 = new String[count];
+            int[] classNameIndexes = new int[count];
+            int[] descriptorIndexes = new int[count];
+            int classes = 0;
+            int descriptors = 0;
+            int index = 1;
+            while (index < count) {
+                int tag = in.readUnsignedByte();
+                switch (tag) {
+                    case 1 -> utf8[index] = in.readUTF();
+                    case 7 -> classNameIndexes[classes++] = in.readUnsignedShort();
+                    case 12 -> {
+                        // the name of the field or method, then its descriptor
+                        in.skipNBytes(2);
+                        descriptorIndexes[descriptors++] = in.readUnsignedShort();
+                    }
+                    case 16 -> descriptorIndexes[descriptors++] = in.readUnsignedShort();
+                    case 8, 19, 20 -> in.skipNBytes(2);
+                    case 15 -> in.skipNBytes(3);
+                    case 3, 4, 9, 10, 11, 17, 18 -> in.skipNBytes(4);
+                    case 5, 6 -> in.skipNBytes(8);
+                    default -> {
+                        return null;
+                    }
+                }
+                // a long or a double takes two entries
+                index += tag == 5 || tag == 6 ? 2 : 1;
+            }
+            List<String> classNames = strings(utf8, classNameIndexes, classes);
+            List<String> descriptorStrings = strings(utf8, descriptorIndexes, descriptors);
+            if (classNames == null || descriptorStrings == null) {
+                return null;
+            }
+            Set<String> referenced = new HashSet<>();
+            for (String className : classNames) {
+                if (className.startsWith("[")) {
+                    addObjectTypes(className, referenced);
+                } else {
+                    referenced.add(className);
+                }
+            }
+            for (String descriptor : descriptorStrings) {
+                addObjectTypes(descriptor, referenced);
+            }
+            return new ConstantPool(classNames, referenced);
+        }
+
+        /**
+         * @return The strings at the indexes, or {@code null} if one of them is not a string of the pool, as in a
+         * malformed class file, which is one that cannot be read
+         */
+        private static @Nullable List<String> strings(String[] utf8, int[] indexes, int length) {
+            List<String> strings = new ArrayList<>(length);
+            for (int i = 0; i < length; i++) {
+                int index = indexes[i];
+                if (index <= 0 || index >= utf8.length || utf8[index] == null) {
+                    return null;
+                }
+                strings.add(utf8[index]);
+            }
+            return strings;
+        }
+
+        /**
+         * Adds the internal names of the classes a descriptor holds: each after an {@code L} that starts a type,
+         * up to the semicolon that ends it. The descriptor is read type by type, so that an {@code L} within a
+         * name starts nothing.
+         *
+         * @param descriptor The descriptor of a field, a method, a method type or an array class
+         * @param names Where to add the names
+         */
+        private static void addObjectTypes(String descriptor, Set<String> names) {
+            int i = 0;
+            while (i < descriptor.length()) {
+                if (descriptor.charAt(i) == 'L') {
+                    int end = descriptor.indexOf(';', i);
+                    if (end < 0) {
+                        return;
+                    }
+                    names.add(descriptor.substring(i + 1, end));
+                    i = end + 1;
+                } else {
+                    // a parenthesis, an array dimension or a primitive type
+                    i++;
+                }
+            }
+        }
+
+        /**
+         * Whether the class refers to one of the classes, by its whole name: in a class entry, or in the descriptor of
+         * an array class, a field, a method or a method type. A class that is used, called, created, cast to or read
+         * from is referred to so; one that only a generic signature or a string literal names is not.
+         *
+         * @param internalNames The internal names of classes
+         * @return Whether the class refers to one of them
+         */
+        boolean names(List<String> internalNames) {
+            for (String internalName : internalNames) {
+                if (referenced.contains(internalName)) {
+                    return true;
+                }
+            }
+            return false;
+        }
     }
 }
