@@ -16,6 +16,7 @@
 package io.micronaut.serde.support;
 
 import io.micronaut.context.BeanContext;
+import io.micronaut.context.BeanRegistration;
 import io.micronaut.context.BeanResolutionContext;
 import io.micronaut.context.DefaultBeanResolutionContext;
 import io.micronaut.context.Qualifier;
@@ -25,6 +26,9 @@ import io.micronaut.context.annotation.Secondary;
 import io.micronaut.context.event.BeanCreatedEventListener;
 import io.micronaut.context.exceptions.BeanContextException;
 import io.micronaut.context.exceptions.ConfigurationException;
+import io.micronaut.context.exceptions.DisabledBeanException;
+import io.micronaut.context.exceptions.NoSuchBeanException;
+import io.micronaut.context.exceptions.NonUniqueBeanException;
 import io.micronaut.core.annotation.AnnotationMetadata;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.annotation.Order;
@@ -96,6 +100,11 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
      * deserializers invoke it, so generated deserializers stand down while one is registered.
      */
     private final boolean preInstantiateCallbackPresent;
+    /**
+     * The definition of the callback given to the runtime object deserializers, kept only for the development
+     * mode check of {@link #isBuiltFromCurrentDefinitions()}.
+     */
+    private final @Nullable BeanDefinition<SerdeDeserializationPreInstantiateCallback> preInstantiateCallbackDefinition;
     private final List<BeanDefinition<Serde>> internalSerdes = new ArrayList<>(100);
 
     // if there is a single Serde that is part of the serializerMap *and* deserializerMap, this can
@@ -160,7 +169,9 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
             serdeConfiguration,
             serializationConfiguration,
             beanContext);
-        SerdeDeserializationPreInstantiateCallback preInstantiateCallback = beanContext.findBean(SerdeDeserializationPreInstantiateCallback.class).orElse(null);
+        BeanRegistration<SerdeDeserializationPreInstantiateCallback> callbackRegistration = preInstantiateCallbackRegistration(beanContext);
+        SerdeDeserializationPreInstantiateCallback preInstantiateCallback = callbackRegistration == null ? null : callbackRegistration.getBean();
+        this.preInstantiateCallbackDefinition = callbackRegistration == null ? null : callbackRegistration.getBeanDefinition();
         this.preInstantiateCallbackPresent = preInstantiateCallback != null;
         this.objectDeserializer = new ObjectDeserializer(introspections,
             deserializationConfiguration,
@@ -174,32 +185,95 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
         if (beanContext == null) {
             return;
         }
-        for (BeanDefinition<Serializer> serializer : beanContext.getBeanDefinitions(Serializer.class)) {
-            if (serializer.getDeclaringType().orElse(null) == LegacyBeansFactory.class) {
+        addContextDefinitions(beanContext, Serializer.class, serializers);
+        addContextDefinitions(beanContext, Deserializer.class, deserializers);
+    }
+
+    private static <S> void addContextDefinitions(BeanContext beanContext, Class<S> serdeType, List<BeanDefinition<S>> target) {
+        for (BeanDefinition<S> definition : beanContext.getBeanDefinitions(serdeType)) {
+            if (definition.getDeclaringType().orElse(null) == LegacyBeansFactory.class) {
                 continue;
             }
-            final List<Argument<?>> typeArguments = serializer.getTypeArguments(Serializer.class);
+            final List<Argument<?>> typeArguments = definition.getTypeArguments(serdeType);
             if (CollectionUtils.isEmpty(typeArguments)) {
-                throw new ConfigurationException("Serializer without generic types defined: " + serializer.getBeanType());
+                throw new ConfigurationException(serdeType.getSimpleName() + " without generic types defined: " + definition.getBeanType());
             }
             final Argument<?> argument = typeArguments.iterator().next();
             if (!argument.equalsType(Argument.OBJECT_ARGUMENT)) {
-                serializers.add(serializer);
+                target.add(definition);
             }
         }
-        for (BeanDefinition<Deserializer> deserializer : beanContext.getBeanDefinitions(Deserializer.class)) {
-            if (deserializer.getDeclaringType().orElse(null) == LegacyBeansFactory.class) {
-                continue;
-            }
-            final List<Argument<?>> typeArguments = deserializer.getTypeArguments(Deserializer.class);
-            if (CollectionUtils.isEmpty(typeArguments)) {
-                throw new ConfigurationException("Deserializer without generic types defined: " + deserializer.getBeanType());
-            }
-            final Argument<?> argument = typeArguments.iterator().next();
-            if (!argument.equalsType(Argument.OBJECT_ARGUMENT)) {
-                deserializers.add(deserializer);
+    }
+
+    /**
+     * Whether the serializer, deserializer and pre-instantiate callback definitions of the context are still those
+     * this registry was built from. Development mode asks once, after it starts watching the definitions, so that a
+     * registry created before then, which a definition registered in between would have missed, is rebuilt. Nothing
+     * else calls it, and nothing is kept for it: it reads the definitions again.
+     *
+     * @return Whether the registry is built from the current definitions
+     */
+    boolean isBuiltFromCurrentDefinitions() {
+        List<BeanDefinition<Serializer>> currentSerializers = new ArrayList<>();
+        List<BeanDefinition<Deserializer>> currentDeserializers = new ArrayList<>();
+        addContextDefinitions(beanContext, Serializer.class, currentSerializers);
+        addContextDefinitions(beanContext, Deserializer.class, currentDeserializers);
+        return holdsExactly(serializers, currentSerializers)
+            && holdsExactly(deserializers, currentDeserializers)
+            && holdsCurrentPreInstantiateCallback();
+    }
+
+    private boolean holdsCurrentPreInstantiateCallback() {
+        if (preInstantiateCallbackDefinition != null) {
+            // the definition the context selects now, compared without creating a callback, which a prototype would
+            // create again only to be discarded
+            return preInstantiateCallbackDefinition.equals(selectedPreInstantiateCallbackDefinition(beanContext));
+        }
+        // no callback held: one that the context now selects is current only if it creates none, as a factory that
+        // disables its callback does
+        return preInstantiateCallbackRegistration(beanContext) == null;
+    }
+
+    private static @Nullable BeanDefinition<SerdeDeserializationPreInstantiateCallback> selectedPreInstantiateCallbackDefinition(BeanContext beanContext) {
+        try {
+            return beanContext.findBeanDefinition(SerdeDeserializationPreInstantiateCallback.class).orElse(null);
+        } catch (NonUniqueBeanException _) {
+            // no single one, which the registry, built from one, does not hold
+            return null;
+        }
+    }
+
+    /**
+     * The callback the context resolves, with the definition it resolved it from, both from the one resolution, so that
+     * a callback registered in between cannot pair one callback with the definition of another. Like an optional
+     * lookup of the callback, it leaves none when there is none or when its factory disables it.
+     *
+     * @param beanContext The bean context
+     * @return The registration of the callback, or {@code null} if there is none
+     */
+    private static @Nullable BeanRegistration<SerdeDeserializationPreInstantiateCallback> preInstantiateCallbackRegistration(BeanContext beanContext) {
+        try {
+            BeanRegistration<SerdeDeserializationPreInstantiateCallback> registration =
+                beanContext.getBeanRegistration(SerdeDeserializationPreInstantiateCallback.class, null);
+            // a nullable definition leaves a registration without a bean, which getBean does not declare, and an optional
+            // lookup leaves no callback for it
+            return registration.getBean() == null ? null : registration; // NOSONAR java:S2583
+        } catch (NonUniqueBeanException e) {
+            // a subtype of NoSuchBeanException: two callbacks of equal precedence fail the lookup, as an optional one does
+            throw e;
+        } catch (NoSuchBeanException | DisabledBeanException _) {
+            return null;
+        }
+    }
+
+    private static <S> boolean holdsExactly(List<BeanDefinition<S>> held, List<BeanDefinition<S>> current) {
+        int fromContext = 0;
+        for (BeanDefinition<S> definition : held) {
+            if (!(definition instanceof InternalSerdeBeanDefinition<?>)) {
+                fromContext++;
             }
         }
+        return fromContext == current.size() && held.containsAll(current);
     }
 
     @Override
