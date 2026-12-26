@@ -10,7 +10,7 @@ pluginManagement {
 }
 
 plugins {
-    id("io.micronaut.build.shared.settings") version "8.3.0"
+    id("io.micronaut.build.shared.settings") version "8.4.0"
 }
 
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
@@ -50,30 +50,37 @@ include("doc-examples:example-bson-groovy")
 include("doc-examples:example-bson-java")
 include("doc-examples:example-bson-kotlin")
 include("doc-examples:example-bson-python")
+include("doc-examples:example-bson-typescript")
 include("doc-examples:example-jackson-cbor-groovy")
 include("doc-examples:example-jackson-cbor-java")
 include("doc-examples:example-jackson-cbor-kotlin")
 include("doc-examples:example-jackson-cbor-python")
+include("doc-examples:example-jackson-cbor-typescript")
 include("doc-examples:example-groovy")
 include("doc-examples:example-java")
 include("doc-examples:example-jsonb-groovy")
 include("doc-examples:example-jsonb-java")
 include("doc-examples:example-jsonb-kotlin")
 include("doc-examples:example-jsonb-python")
+include("doc-examples:example-jsonb-typescript")
 include("doc-examples:example-protobuf-groovy")
 include("doc-examples:example-protobuf-java")
 include("doc-examples:example-protobuf-kotlin")
 include("doc-examples:example-protobuf-python")
+include("doc-examples:example-protobuf-typescript")
 include("doc-examples:example-kotlin")
 include("doc-examples:example-kotlin-ksp")
 include("doc-examples:example-python")
+include("doc-examples:example-typescript")
 include("doc-examples:example-standalone-java-jackson")
 include("doc-examples:example-stax-xml-groovy")
 include("doc-examples:example-stax-xml-java")
 include("doc-examples:example-stax-xml-kotlin")
 include("doc-examples:example-stax-xml-python")
+include("doc-examples:example-stax-xml-typescript")
 include("doc-examples:example-woodstox-xml-java")
 include("doc-examples:example-toon-java")
+include("doc-examples:example-toon-typescript")
 
 include("benchmarks")
 
@@ -98,4 +105,6 @@ configure<io.micronaut.build.MicronautBuildSettingsExtension> {
     importMicronautCatalog("micronaut-reactor")
     importMicronautCatalog("micronaut-oracle-cloud")
     importMicronautCatalog("micronaut-validation")
+    // until Micronaut Core 5.4.0 is released
+    requiresDevelopmentVersion("micronaut-core", "claude/typescript-spike-tsc-api")
 }
