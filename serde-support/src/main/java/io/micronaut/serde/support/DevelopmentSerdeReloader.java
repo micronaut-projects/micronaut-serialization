@@ -60,7 +60,6 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
-import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -115,9 +114,10 @@ final class DevelopmentSerdeReloader {
     private static final String INTROSPECTION_SUFFIX = "$Introspection";
 
     /**
-     * The enums whose lookups a restart forgot that outlive it, as enums of a library do, forgotten again by the
-     * reloader of the next context: the stopping context, which receives the change before it stops, may read them
-     * again meanwhile, building their lookups from its own introspections. It holds no class of a generation.
+     * The enums whose lookups a restart forgot that outlive it, as enums of a library do, forgotten again whenever a
+     * registry is created: the stopping context, which receives the change before it stops, may read them again
+     * meanwhile, building their lookups from its own introspections. It holds no class of a generation, and stays
+     * empty outside development mode.
      */
     private static final Set<Class<?>> FORGOTTEN_AT_RESTART = ConcurrentHashMap.newKeySet();
 
@@ -128,7 +128,6 @@ final class DevelopmentSerdeReloader {
      */
     DevelopmentSerdeReloader(BeanContext beanContext) {
         this.beanContext = beanContext;
-        forgetEnumLookupsOfLastRestart();
         if (beanContext instanceof WatchableBeanContext watchable) {
             // the first batch is what the registry will be built from, or was, which the reconciliation below checks:
             // only what changes after it matters
@@ -187,8 +186,8 @@ final class DevelopmentSerdeReloader {
      * an import taken out does, is found through the loaders of the generations it retires, which still define it.
      *
      * <p>The context that a restart stops receives the change before it stops, and may read such an enum again while
-     * it stops, building the lookup again from the introspection it has: those enums are forgotten once more by the
-     * reloader of the next context, see {@link #forgetEnumLookupsOfLastRestart()}.</p>
+     * it stops, building the lookup again from the introspection it has: those enums are forgotten once more when a
+     * registry is created, see {@link #forgetEnumLookupsOfRestarts()}.</p>
      *
      * @param change The class change
      * @return The enums whose lookups were forgotten
@@ -217,15 +216,15 @@ final class DevelopmentSerdeReloader {
     }
 
     /**
-     * Forgets once more the lookups of the enums that the last restart forgot and that outlive it, which the stopping
-     * context may have built again from its own introspections. The reloader of the next context does, which starts
-     * once the stopping one has stopped and ran its shutdown callbacks; it is a context bean, created as the context
-     * starts.
+     * Forgets once more the lookups of the enums that a restart forgot and that outlive it, which the stopping context
+     * may have built again from its own introspections. A registry calls it when it is created, before it creates any
+     * deserializer, so the next context, whose beans may read such an enum as early as they start, reads the names of
+     * its own introspections. The enums are kept, rather than forgotten once, since a registry the stopping context
+     * creates calls it too; forgetting a lookup is always safe, and the next read builds it again.
      */
-    private static void forgetEnumLookupsOfLastRestart() {
-        for (Iterator<Class<?>> enumTypes = FORGOTTEN_AT_RESTART.iterator(); enumTypes.hasNext(); ) {
-            GeneratedSerdeEnumUtil.invalidate(enumTypes.next());
-            enumTypes.remove();
+    static void forgetEnumLookupsOfRestarts() {
+        for (Class<?> enumType : FORGOTTEN_AT_RESTART) {
+            GeneratedSerdeEnumUtil.invalidate(enumType);
         }
     }
 
@@ -360,90 +359,6 @@ final class DevelopmentSerdeReloader {
             }
         }
         return false;
-    }
-
-    /**
-     * The strings of the constant pool of a class file, decoded from the modified UTF-8 it holds them in, and the
-     * names of the classes it refers to, as internal names.
-     *
-     * @param strings The strings
-     * @param classNames The names of the classes referred to
-     */
-    private record ConstantPool(List<String> strings, List<String> classNames) {
-
-        private static final int MAGIC = 0xCAFEBABE;
-
-        /**
-         * @param className The binary name of the class
-         * @param loader The loader that defines it
-         * @return The constant pool, or {@code null} if the loader does not expose the class file or it cannot be read
-         */
-        static @Nullable ConstantPool read(String className, ClassLoader loader) {
-            try (InputStream stream = loader.getResourceAsStream(className.replace('.', '/') + ".class")) {
-                return stream == null ? null : parse(new DataInputStream(new BufferedInputStream(stream)));
-            } catch (IOException e) {
-                LOG.debug("Could not read the class file of {}", className, e);
-                return null;
-            }
-        }
-
-        private static @Nullable ConstantPool parse(DataInputStream in) throws IOException {
-            if (in.readInt() != MAGIC) {
-                return null;
-            }
-            // the minor and the major version
-            in.skipNBytes(4);
-            int count = in.readUnsignedShort();
-            String[] utf8 = new String[count];
-            int[] classNameIndexes = new int[count];
-            int classes = 0;
-            int index = 1;
-            while (index < count) {
-                int tag = in.readUnsignedByte();
-                switch (tag) {
-                    case 1 -> utf8[index] = in.readUTF();
-                    case 7 -> classNameIndexes[classes++] = in.readUnsignedShort();
-                    case 8, 16, 19, 20 -> in.skipNBytes(2);
-                    case 15 -> in.skipNBytes(3);
-                    case 3, 4, 9, 10, 11, 12, 17, 18 -> in.skipNBytes(4);
-                    case 5, 6 -> in.skipNBytes(8);
-                    default -> {
-                        return null;
-                    }
-                }
-                // a long or a double takes two entries
-                index += tag == 5 || tag == 6 ? 2 : 1;
-            }
-            List<String> strings = new ArrayList<>(count);
-            for (String string : utf8) {
-                if (string != null) {
-                    strings.add(string);
-                }
-            }
-            List<String> classNames = new ArrayList<>(classes);
-            for (int i = 0; i < classes; i++) {
-                String className = utf8[classNameIndexes[i]];
-                if (className != null) {
-                    classNames.add(className);
-                }
-            }
-            return new ConstantPool(strings, classNames);
-        }
-
-        /**
-         * @param internalNames The internal names of classes
-         * @return Whether a string of the pool holds one of them
-         */
-        boolean names(List<String> internalNames) {
-            for (String string : strings) {
-                for (String internalName : internalNames) {
-                    if (string.contains(internalName)) {
-                        return true;
-                    }
-                }
-            }
-            return false;
-        }
     }
 
     /**
@@ -676,5 +591,89 @@ final class DevelopmentSerdeReloader {
         KEPT,
         /** Kept, as recreating it would have stopped the running application, and counted for a restart. */
         REFUSED
+    }
+
+    /**
+     * The strings of the constant pool of a class file, decoded from the modified UTF-8 it holds them in, and the
+     * names of the classes it refers to, as internal names.
+     *
+     * @param strings The strings
+     * @param classNames The names of the classes referred to
+     */
+    private record ConstantPool(List<String> strings, List<String> classNames) {
+
+        private static final int MAGIC = 0xCAFEBABE;
+
+        /**
+         * @param className The binary name of the class
+         * @param loader The loader that defines it
+         * @return The constant pool, or {@code null} if the loader does not expose the class file or it cannot be read
+         */
+        static @Nullable ConstantPool read(String className, ClassLoader loader) {
+            try (InputStream stream = loader.getResourceAsStream(className.replace('.', '/') + ".class")) {
+                return stream == null ? null : parse(new DataInputStream(new BufferedInputStream(stream)));
+            } catch (IOException e) {
+                LOG.debug("Could not read the class file of {}", className, e);
+                return null;
+            }
+        }
+
+        private static @Nullable ConstantPool parse(DataInputStream in) throws IOException {
+            if (in.readInt() != MAGIC) {
+                return null;
+            }
+            // the minor and the major version
+            in.skipNBytes(4);
+            int count = in.readUnsignedShort();
+            String[] utf8 = new String[count];
+            int[] classNameIndexes = new int[count];
+            int classes = 0;
+            int index = 1;
+            while (index < count) {
+                int tag = in.readUnsignedByte();
+                switch (tag) {
+                    case 1 -> utf8[index] = in.readUTF();
+                    case 7 -> classNameIndexes[classes++] = in.readUnsignedShort();
+                    case 8, 16, 19, 20 -> in.skipNBytes(2);
+                    case 15 -> in.skipNBytes(3);
+                    case 3, 4, 9, 10, 11, 12, 17, 18 -> in.skipNBytes(4);
+                    case 5, 6 -> in.skipNBytes(8);
+                    default -> {
+                        return null;
+                    }
+                }
+                // a long or a double takes two entries
+                index += tag == 5 || tag == 6 ? 2 : 1;
+            }
+            List<String> strings = new ArrayList<>(count);
+            for (String string : utf8) {
+                if (string != null) {
+                    strings.add(string);
+                }
+            }
+            List<String> classNames = new ArrayList<>(classes);
+            for (int i = 0; i < classes; i++) {
+                String className = utf8[classNameIndexes[i]];
+                if (className != null) {
+                    classNames.add(className);
+                }
+            }
+            return new ConstantPool(strings, classNames);
+        }
+
+        /**
+         * @param internalNames The internal names of classes
+         * @return Whether a string of the pool holds one of them
+         */
+        boolean names(List<String> internalNames) {
+            for (String string : strings) {
+                for (String internalName : internalNames) {
+                    if (string.contains(internalName)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
     }
 }

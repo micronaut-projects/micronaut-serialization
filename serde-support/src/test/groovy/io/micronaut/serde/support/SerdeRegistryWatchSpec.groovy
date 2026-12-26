@@ -1191,7 +1191,7 @@ class SerdeRegistryWatchSpec extends Specification {
         strategy << [ReloadStrategy.RELOAD, ReloadStrategy.RESTART]
     }
 
-    void "the lookup of an imported enum that the stopping context builds again after a restart is forgotten by the next context"() {
+    void "the lookup of an imported enum that the stopping context builds again after a restart is forgotten by the next registry"() {
         given:
         ApplicationContext context = ApplicationContext.builder()
             .properties('micronaut.dev.enabled': true)
@@ -1211,13 +1211,11 @@ class SerdeRegistryWatchSpec extends Specification {
         then: 'stopping leaves it'
         enumLookup(WatchedImportedGenre).is(rebuilt)
 
-        when: 'the next context starts'
-        ApplicationContext nextContext = ApplicationContext.builder()
-            .properties('micronaut.dev.enabled': true)
-            .beanDependencyTrackingEnabled(true)
-            .start()
+        when: 'the next context creates its registry, which any deserializer comes from, with no reloader of its own yet'
+        ApplicationContext nextContext = ApplicationContext.run()
+        nextContext.getBean(SerdeRegistry)
 
-        then: 'the lookup the stopping context built is forgotten'
+        then: 'the lookup the stopping context built is forgotten before the registry serves'
         !enumLookup(WatchedImportedGenre).is(rebuilt)
 
         cleanup:

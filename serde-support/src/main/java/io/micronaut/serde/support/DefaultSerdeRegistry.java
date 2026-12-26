@@ -143,6 +143,8 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
         SerdeConfiguration serdeConfiguration,
         SerializationConfiguration serializationConfiguration,
         DeserializationConfiguration deserializationConfiguration) {
+        // empty outside development mode
+        DevelopmentSerdeReloader.forgetEnumLookupsOfRestarts();
         this.serdeConfiguration = serdeConfiguration;
         this.serializationConfiguration = serializationConfiguration;
         this.deserializationConfiguration = deserializationConfiguration;
