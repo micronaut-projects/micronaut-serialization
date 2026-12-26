@@ -19,6 +19,15 @@ class SensorReadingTest(codec: ReadingCodec, jsonMapper: JsonMapper):
     assertEquals(reading, codec.decode(payload))
   // end::roundTrip[]
 
+  /** Protobuf leaves out the fields that hold their default value, so this payload is empty. */
+  @Test
+  def readsBackDefaultValues(): Unit =
+    val defaults = SensorReading("", 0L, 0)
+    val payload = codec.encode(defaults)
+
+    assertEquals(0, payload.length)
+    assertEquals(defaults, codec.decode(payload))
+
   // tag::size[]
   @Test
   def isSubstantiallySmallerThanJson(): Unit =

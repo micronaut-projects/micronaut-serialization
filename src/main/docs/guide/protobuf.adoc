@@ -24,7 +24,7 @@ NOTE: A dataclass field that has no default and is not nullable is a required co
 
 [.multi-language-text.lang-scala]
 --
-NOTE: In Scala, declare a repeated field with a Java collection type such as `java.util.List`. A Scala collection is written, but cannot be read back. Declare an optional field as `Option` with the default `None`, and give the other fields that can be absent a default value.
+NOTE: In Scala, declare a repeated field with a Java collection type such as `java.util.List`. A Scala collection is written, but cannot be read back. Declare an optional field as `Option` with the default `None`, and give the other fields that can be absent a default value. Protobuf also leaves out a field that holds its default value, such as an empty string, so without the default `""` an empty `deviceId` would be read back as `null`.
 --
 
 snippet::example.Coordinates[project-base="doc-examples/example-protobuf", source="main", tags="clazz"]

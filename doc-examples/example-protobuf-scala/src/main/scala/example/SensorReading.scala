@@ -8,7 +8,7 @@ import java.util
 // tag::clazz[]
 @Serdeable
 case class SensorReading(
-    @ProtoField(value = 1) deviceId: String,
+    @ProtoField(value = 1) deviceId: String = "",
     @ProtoField(value = 2) recordedAt: Long,
     @ProtoField(value = 3, `type` = ProtoType.SINT32) temperatureMilliCelsius: Int, // <1>
     @ProtoField(value = 4) signalStrengths: util.List[Int] = util.List.of(), // <2>

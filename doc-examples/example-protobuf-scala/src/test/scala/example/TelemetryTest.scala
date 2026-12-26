@@ -23,3 +23,9 @@ class TelemetryTest(protobufMapper: ProtobufMapper):
       protobufMapper.writeValueAsBytes(LegacyReading("weather-station-7", 1787000000000L, -4250)),
       payload
     )
+
+  @Test
+  def readsBackDefaultValues(): Unit =
+    val defaults = Telemetry("", 0L, 0)
+
+    assertEquals(defaults, protobufMapper.readValue(protobufMapper.writeValueAsBytes(defaults), classOf[Telemetry]))
