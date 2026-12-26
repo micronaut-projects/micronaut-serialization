@@ -217,8 +217,10 @@ final class DevelopmentSerdeReloader {
                 return true;
             }
             changedTypes.add(className);
-            // an enum constant with a body is a class nested in the enum, which may override the value method
-            for (int i = className.lastIndexOf('$'); i > 0; i = className.lastIndexOf('$', i - 1)) {
+            // an enum constant with a body is a class nested in the enum, which may override the value method; a
+            // dollar sign that starts the simple name, as in a generated class, encloses nothing
+            int simpleName = className.lastIndexOf('.') + 1;
+            for (int i = className.lastIndexOf('$'); i > simpleName; i = className.lastIndexOf('$', i - 1)) {
                 changedTypes.add(className.substring(0, i));
             }
         }
@@ -264,13 +266,15 @@ final class DevelopmentSerdeReloader {
     }
 
     /**
-     * Whether the class file of the enum, or of a type of its hierarchy, names a changed class, as a value method that
-     * calls a helper class does: redefining the helper alone changes what the method returns. The names are matched in
-     * the bytes of the class files, the constant pool holding each class a class refers to by its internal name, and a
+     * Whether the class file of the enum, of one of its anonymous classes, such as a constant with a body that
+     * overrides the value method, or of a type of its hierarchy, names a changed class, as a value method that calls a
+     * helper class does: redefining the helper alone changes what the method returns. The names are matched in the
+     * bytes of the class files, the constant pool holding each class a class refers to by its internal name, and a
      * nested class by a name that starts with that of the class enclosing it, which the changed names include. A name
      * that only starts with a changed one matches as well, which rebuilds the registry when it was not needed, never
      * the reverse. Only the classes these types name are matched, not those these classes call in turn, and the types
-     * of the platform are skipped.
+     * of the platform are skipped. The anonymous classes are read by the names the compiler numbers them with, without
+     * initializing the enum to reach its constants.
      *
      * @param type The enum
      * @param typeNames The names of the changed classes and of the classes enclosing them
@@ -283,10 +287,27 @@ final class DevelopmentSerdeReloader {
         }
         for (Class<?> supertype : ClassUtils.resolveHierarchy(type)) {
             ClassLoader loader = supertype.getClassLoader();
-            if (loader == null) {
-                continue;
+            if (loader != null && namesAny(readClassFile(supertype.getName(), loader), internalNames)) {
+                return true;
             }
-            byte[] classFile = readClassFile(supertype, loader);
+        }
+        ClassLoader loader = type.getClassLoader();
+        if (loader != null) {
+            for (int i = 1; ; i++) {
+                byte[] classFile = readClassFile(type.getName() + '$' + i, loader);
+                if (classFile == null) {
+                    return false;
+                }
+                if (namesAny(classFile, internalNames)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean namesAny(byte @Nullable [] classFile, List<byte[]> internalNames) {
+        if (classFile != null) {
             for (byte[] internalName : internalNames) {
                 if (contains(classFile, internalName)) {
                     return true;
@@ -296,12 +317,12 @@ final class DevelopmentSerdeReloader {
         return false;
     }
 
-    private static byte[] readClassFile(Class<?> type, ClassLoader loader) {
-        try (InputStream stream = loader.getResourceAsStream(type.getName().replace('.', '/') + ".class")) {
-            return stream == null ? new byte[0] : stream.readAllBytes();
+    private static byte @Nullable [] readClassFile(String className, ClassLoader loader) {
+        try (InputStream stream = loader.getResourceAsStream(className.replace('.', '/') + ".class")) {
+            return stream == null ? null : stream.readAllBytes();
         } catch (IOException e) {
-            LOG.debug("Could not read the class file of {}", type.getName(), e);
-            return new byte[0];
+            LOG.debug("Could not read the class file of {}", className, e);
+            return null;
         }
     }
 
