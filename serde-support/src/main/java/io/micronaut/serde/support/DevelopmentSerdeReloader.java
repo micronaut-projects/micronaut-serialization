@@ -47,6 +47,7 @@ import io.micronaut.serde.Serializer;
 import io.micronaut.serde.config.annotation.SerdeConfig;
 import io.micronaut.serde.support.deserializers.SerdeDeserializationPreInstantiateCallback;
 import io.micronaut.serde.util.GeneratedSerdeEnumUtil;
+import jakarta.annotation.PreDestroy;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -64,6 +65,7 @@ import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Rebuilds the serde registry, and the object mappers made from it, when what they were built from
@@ -114,6 +116,10 @@ final class DevelopmentSerdeReloader {
     private static final String INTROSPECTION_SUFFIX = "$Introspection";
 
     private final BeanContext beanContext;
+    /**
+     * The enums whose lookups a restart forgot that outlive the restart, forgotten again when the context stops.
+     */
+    private final Set<Class<?>> forgottenAtRestart = ConcurrentHashMap.newKeySet();
 
     /**
      * @param beanContext The context, watched when it can be
@@ -141,7 +147,14 @@ final class DevelopmentSerdeReloader {
     }
 
     private void onClassChange(ClassChangeEvent change) {
-        invalidateEnumLookups(change);
+        List<Class<?>> forgotten = invalidateEnumLookups(change);
+        if (change.strategy() == ReloadStrategy.RESTART) {
+            for (Class<?> enumType : forgotten) {
+                if (!change.isStaleType(enumType)) {
+                    forgottenAtRestart.add(enumType);
+                }
+            }
+        }
         if (affectsSerdes(change)) {
             rebuild("serializable classes changed");
         }
@@ -170,25 +183,47 @@ final class DevelopmentSerdeReloader {
      * defined again by the new generation, which has no lookup to forget. An introspection the change removed, as
      * an import taken out does, is found through the loaders of the generations it retires, which still define it.
      *
+     * <p>The context that a restart stops receives the change before it stops, and may read such an enum again while
+     * it stops, building the lookup again from the introspection it has: those enums are forgotten once more when the
+     * context destroys the reloader, see {@link #forgetEnumLookupsAtStop()}.</p>
+     *
      * @param change The class change
+     * @return The enums whose lookups were forgotten
      */
-    private static void invalidateEnumLookups(ClassChangeEvent change) {
+    private static List<Class<?>> invalidateEnumLookups(ClassChangeEvent change) {
+        List<Class<?>> forgotten = new ArrayList<>();
         // the loader of the new generation sees the application's introspections, which the shared introspector, read
         // through the reloading thread's loader, may not
-        invalidateEnumLookups(change, change.newLoader());
+        invalidateEnumLookups(change, change.newLoader(), forgotten);
         for (ClassLoader retired : change.retiredLoaders()) {
-            invalidateEnumLookups(change, retired);
+            invalidateEnumLookups(change, retired, forgotten);
         }
+        return forgotten;
     }
 
-    private static void invalidateEnumLookups(ClassChangeEvent change, ClassLoader loader) {
+    private static void invalidateEnumLookups(ClassChangeEvent change, ClassLoader loader, List<Class<?>> forgotten) {
         BeanIntrospector introspector = BeanIntrospector.forClassLoader(loader);
         for (BeanIntrospection<Object> introspection : introspector.findIntrospections(
             reference -> isChanged(reference, change) && reference.isPresent())) {
             if (introspection instanceof EnumBeanIntrospection<?>) {
-                GeneratedSerdeEnumUtil.invalidate(introspection.getBeanType());
+                Class<Object> enumType = introspection.getBeanType();
+                GeneratedSerdeEnumUtil.invalidate(enumType);
+                forgotten.add(enumType);
             }
         }
+    }
+
+    /**
+     * Forgets once more the lookups of the enums that a restart forgot and that outlive it, which the stopping
+     * context may have built again from its own introspections. The reloader is a context bean, created before the
+     * beans of the application and so destroyed after them.
+     */
+    @PreDestroy
+    void forgetEnumLookupsAtStop() {
+        for (Class<?> enumType : forgottenAtRestart) {
+            GeneratedSerdeEnumUtil.invalidate(enumType);
+        }
+        forgottenAtRestart.clear();
     }
 
     /**
@@ -243,7 +278,7 @@ final class DevelopmentSerdeReloader {
      * serde reads once per deserializer, unless an explicit creator reads it back, which the serde prefers. The value
      * method may be a default method of an interface the enum implements, so the hierarchy is matched, as the context
      * matches it for a bean definition, and it may leave the value to a helper class, so a class that the enum or a
-     * type of its hierarchy names is matched too (see {@link #namesChangedClass(Class, Set)}). Only enum
+     * type of its hierarchy names is matched too (see {@link #namesChangedClass(EnumBeanIntrospection, Set)}). Only enum
      * introspections are loaded, which the generated references are themselves, through the loader of the new
      * generation, which sees the application's enums where the reloading thread's loader may not.
      *
@@ -256,10 +291,10 @@ final class DevelopmentSerdeReloader {
             reference -> (reference instanceof EnumBeanIntrospection<?> || typeNames.contains(reference.getName())) && reference.isPresent()
         );
         for (BeanIntrospection<?> introspection : introspections) {
-            if (introspection instanceof EnumBeanIntrospection<?>
+            if (introspection instanceof EnumBeanIntrospection<?> enumIntrospection
                 && !readByCreator(introspection)
                 && hasValueMember(introspection)
-                && (inHierarchy(introspection.getBeanType(), typeNames) || namesChangedClass(introspection.getBeanType(), typeNames))) {
+                && (inHierarchy(introspection.getBeanType(), typeNames) || namesChangedClass(enumIntrospection, typeNames))) {
                 return true;
             }
         }
@@ -287,11 +322,12 @@ final class DevelopmentSerdeReloader {
      * names them. A class file holds names in modified UTF-8, which the names are encoded in. A class file that its
      * loader does not expose counts as naming a changed class.
      *
-     * @param type The enum
+     * @param introspection The introspection of the enum
      * @param typeNames The names of the changed classes and of the classes enclosing them
      * @return Whether the enum or a type of its hierarchy names a changed class
      */
-    private static boolean namesChangedClass(Class<?> type, Set<String> typeNames) {
+    private static boolean namesChangedClass(EnumBeanIntrospection<?> introspection, Set<String> typeNames) {
+        Class<?> type = introspection.getBeanType();
         List<byte[]> internalNames = new ArrayList<>(typeNames.size());
         for (String typeName : typeNames) {
             internalNames.add(modifiedUtf8(typeName.replace('.', '/')));
@@ -302,14 +338,11 @@ final class DevelopmentSerdeReloader {
                 return true;
             }
         }
-        Object[] constants = type.getEnumConstants();
-        if (constants != null) {
-            for (Object constant : constants) {
-                Class<?> body = constant.getClass();
-                ClassLoader loader = body.getClassLoader();
-                if (body != type && loader != null && namesAny(readClassFile(body.getName(), loader), internalNames)) {
-                    return true;
-                }
+        for (EnumBeanIntrospection.EnumConstant<?> constant : introspection.getConstants()) {
+            Class<?> body = constant.getValue().getClass();
+            ClassLoader loader = body.getClassLoader();
+            if (body != type && loader != null && namesAny(readClassFile(body.getName(), loader), internalNames)) {
+                return true;
             }
         }
         return false;
