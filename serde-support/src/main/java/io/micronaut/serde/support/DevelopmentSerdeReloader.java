@@ -550,14 +550,14 @@ final class DevelopmentSerdeReloader {
     }
 
     /**
-     * What the constant pool of a class file refers to: the names of the classes it refers to, as internal names, and
-     * the descriptors of the fields and methods it uses and of the method types it holds, decoded from the modified
-     * UTF-8 the class file holds them in. Other strings of the pool, such as string literals, are left out.
+     * What the constant pool of a class file refers to: the classes of its class entries, and those that the descriptors
+     * of the fields and methods it uses and of the method types it holds name, as internal names decoded from the
+     * modified UTF-8 the class file holds them in. Other strings of the pool, such as string literals, are left out.
      *
-     * @param classNames The names of the classes referred to, an array class by its descriptor
-     * @param descriptors The descriptors of the fields, methods and method types referred to
+     * @param classNames The class entries: the names of the classes referred to, an array class by its descriptor
+     * @param referenced The internal names of every class referred to, by a class entry or a descriptor
      */
-    private record ConstantPool(List<String> classNames, List<String> descriptors) {
+    private record ConstantPool(List<String> classNames, Set<String> referenced) {
 
         private static final int MAGIC = 0xCAFEBABE;
 
@@ -612,7 +612,21 @@ final class DevelopmentSerdeReloader {
             }
             List<String> classNames = strings(utf8, classNameIndexes, classes);
             List<String> descriptorStrings = strings(utf8, descriptorIndexes, descriptors);
-            return classNames == null || descriptorStrings == null ? null : new ConstantPool(classNames, descriptorStrings);
+            if (classNames == null || descriptorStrings == null) {
+                return null;
+            }
+            Set<String> referenced = new HashSet<>();
+            for (String className : classNames) {
+                if (className.startsWith("[")) {
+                    addObjectTypes(className, referenced);
+                } else {
+                    referenced.add(className);
+                }
+            }
+            for (String descriptor : descriptorStrings) {
+                addObjectTypes(descriptor, referenced);
+            }
+            return new ConstantPool(classNames, referenced);
         }
 
         /**
@@ -632,26 +646,42 @@ final class DevelopmentSerdeReloader {
         }
 
         /**
-         * Whether the class refers to one of the classes: by a class entry, which holds the name, or the descriptor of
-         * an array of it, or by the descriptor of a field, a method or a method type, which holds the name after an
-         * {@code L} and before a semicolon. A class that is used, called, created, cast to or read from is referred to
-         * so; one that only a generic signature or a string literal names is not.
+         * Adds the internal names of the classes a descriptor holds: each after an {@code L} that starts a type,
+         * up to the semicolon that ends it. The descriptor is read type by type, so that an {@code L} within a
+         * name starts nothing.
+         *
+         * @param descriptor The descriptor of a field, a method, a method type or an array class
+         * @param names Where to add the names
+         */
+        private static void addObjectTypes(String descriptor, Set<String> names) {
+            int i = 0;
+            while (i < descriptor.length()) {
+                if (descriptor.charAt(i) == 'L') {
+                    int end = descriptor.indexOf(';', i);
+                    if (end < 0) {
+                        return;
+                    }
+                    names.add(descriptor.substring(i + 1, end));
+                    i = end + 1;
+                } else {
+                    // a parenthesis, an array dimension or a primitive type
+                    i++;
+                }
+            }
+        }
+
+        /**
+         * Whether the class refers to one of the classes, by its whole name: in a class entry, or in the descriptor of
+         * an array class, a field, a method or a method type. A class that is used, called, created, cast to or read
+         * from is referred to so; one that only a generic signature or a string literal names is not.
          *
          * @param internalNames The internal names of classes
          * @return Whether the class refers to one of them
          */
         boolean names(List<String> internalNames) {
             for (String internalName : internalNames) {
-                String reference = 'L' + internalName + ';';
-                for (String className : classNames) {
-                    if (className.equals(internalName) || (className.startsWith("[") && className.contains(reference))) {
-                        return true;
-                    }
-                }
-                for (String descriptor : descriptors) {
-                    if (descriptor.contains(reference)) {
-                        return true;
-                    }
+                if (referenced.contains(internalName)) {
+                    return true;
                 }
             }
             return false;

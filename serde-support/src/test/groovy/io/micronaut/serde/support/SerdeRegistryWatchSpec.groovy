@@ -53,6 +53,7 @@ import io.micronaut.serde.support.watch.RuntimeRegistryHolder
 import io.micronaut.serde.support.watch.SupplierHolder
 import io.micronaut.serde.support.watch.WatchedGenre
 import io.micronaut.serde.support.watch.WatchedLabel
+import io.micronaut.serde.support.watch.WatchedLabelFormat
 import io.micronaut.serde.support.watch.WatchedOuter
 import io.micronaut.serde.support.watch.WatchedStage
 import io.micronaut.serde.support.watch.WatchedStages
@@ -815,7 +816,7 @@ class SerdeRegistryWatchSpec extends Specification {
         context.close()
     }
 
-    void "a class redefined that a value enum names only in a string literal leaves the registry as it is"() {
+    void "a class redefined is matched by its whole name in the class file of a value enum: #changed"() {
         given:
         ApplicationContext context = ApplicationContext.builder()
             .properties('micronaut.dev.enabled': true)
@@ -823,18 +824,23 @@ class SerdeRegistryWatchSpec extends Specification {
             .start()
         SerdeRegistry registry = context.getBean(SerdeRegistry)
 
-        expect: 'the literal reads like the descriptor of the class'
+        expect: 'the enum holds a literal that reads like the descriptor of a class, and uses a class with an L in its name'
         new String(context.getBean(ObjectMapper).writeValueAsBytes(WatchedLabel.PLAIN)) == '"PLAIN"'
 
         when: 'the class is redefined in place'
-        context.publishEvent(classChange([] as Set,
-            [new ClassChange(WatchedLabel.package.name + '.WatchedLabelText', ClassChange.Kind.MODIFIED)], ReloadStrategy.RELOAD))
+        context.publishEvent(classChange([] as Set, [new ClassChange(className, ClassChange.Kind.MODIFIED)], ReloadStrategy.RELOAD))
 
-        then: 'the enum does not use it'
-        context.getBean(SerdeRegistry).is(registry)
+        then:
+        !context.getBean(SerdeRegistry).is(registry) == rebuilt
 
         cleanup:
         context.close()
+
+        where:
+        changed                                                    | className                                         | rebuilt
+        'a class the enum uses, which rebuilds the registry'       | WatchedLabelFormat.name                           | true
+        'a class only a string literal names'                      | WatchedLabel.package.name + '.WatchedLabelText'   | false
+        'a class whose name ends the name of a used one after an L' | 'abelFormat'                                     | false
     }
 
     void "a class redefined whose name only starts the name of a value enum leaves the registry as it is"() {

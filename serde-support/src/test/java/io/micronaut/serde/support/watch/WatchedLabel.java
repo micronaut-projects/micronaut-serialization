@@ -19,19 +19,21 @@ import com.fasterxml.jackson.annotation.JsonValue;
 import io.micronaut.serde.annotation.Serdeable;
 
 /**
- * A value enum whose value method holds a string literal that reads like the descriptor of a class it never uses.
+ * A value enum whose value method holds a string literal that reads like the descriptor of a class it never uses, and
+ * uses a class whose name holds an {@code L} within it.
  */
 @Serdeable
 public enum WatchedLabel {
     PLAIN;
 
     private static final String DESCRIPTOR_LIKE = "Lio/micronaut/serde/support/watch/WatchedLabelText;";
+    private static final WatchedLabelFormat FORMAT = new WatchedLabelFormat();
 
     /**
      * @return The value the constant is serialized as
      */
     @JsonValue
     public String label() {
-        return DESCRIPTOR_LIKE.isEmpty() ? "" : name();
+        return FORMAT.apply(DESCRIPTOR_LIKE.isEmpty() ? "" : name());
     }
 }
