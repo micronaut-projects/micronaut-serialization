@@ -15,15 +15,12 @@
  */
 package io.micronaut.serde.util;
 
-import io.micronaut.context.exceptions.BeanContextException;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.annotation.UsedByGeneratedCode;
 import io.micronaut.core.type.Argument;
 import io.micronaut.serde.Encoder;
 import io.micronaut.serde.Serializer;
-import io.micronaut.serde.SerializerLocator;
 import io.micronaut.serde.config.SerializationConfiguration;
-import io.micronaut.serde.exceptions.SerdeException;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -107,7 +104,9 @@ public final class GeneratedSerdeWholeFloatsUtil {
      * {@code float} is not affected by how a serializer of {@code float} is registered.
      *
      * <p>A context of a registry, see {@link BuiltInScalarSerializerLookup}, answers from the serializers the
-     * registry selects and creates none of them, and looks nothing up after the first time.</p>
+     * registry selects and creates none of them, and looks nothing up after the first time. A context of another
+     * kind may select a serializer by more than the type, such as by the name of the property, which the runtime
+     * serializer asks it for, so for such a context only a serializer that writes no scalar type itself is kept.</p>
      *
      * @param context The encoder context
      * @param scalars The scalar types to resolve the serializers of, the sum of {@link #BOOLEAN}, {@link #BYTE},
@@ -119,29 +118,7 @@ public final class GeneratedSerdeWholeFloatsUtil {
         if (context instanceof BuiltInScalarSerializerLookup lookup) {
             return lookup.hasBuiltInScalarSerializers(scalars);
         }
-        return builtInSerializers(context, scalars) == scalars;
-    }
-
-    /**
-     * Resolves the serializers of scalar types by finding them, which creates a serializer of the application
-     * that is selected for one of the types. A type whose serializer cannot be resolved, because the application
-     * registered several and none comes first, or cannot be created, counts as one with a serializer of the
-     * application: the runtime serializer, which then writes the bean, reports the failure for a bean with a
-     * property of that type, and writes a bean without one.
-     *
-     * @param locator The encoder context
-     * @param scalars The scalar types to resolve the serializers of, as
-     *                {@link #hasBuiltInSerializers(Serializer.EncoderContext, int)} takes them
-     * @return The scalar types among them whose serializers are built in
-     */
-    public static int builtInSerializers(SerializerLocator locator, int scalars) {
-        return builtInSerializers(scalars, type -> {
-            try {
-                return locator.findSerializer(type) instanceof BuiltInScalarSerializer;
-            } catch (SerdeException | BeanContextException _) {
-                return false;
-            }
-        });
+        return scalars == 0;
     }
 
     /**

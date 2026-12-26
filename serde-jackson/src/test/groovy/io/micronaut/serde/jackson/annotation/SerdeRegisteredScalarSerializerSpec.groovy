@@ -412,7 +412,7 @@ $TWO_FLOAT_SERIALIZERS
         } == ['two serializers', 'two serializers']
     }
 
-    void "a context of the registry answers for the generated serializers and another context is asked for the serializers"() {
+    void "a context of the registry answers for the generated serializers and a context of another kind leaves a bean with a scalar property to the runtime serializer"() {
         given:
         def context = buildContext('test.Test', """
 package test;
@@ -436,9 +436,40 @@ record Test(String name, int count) {
         encoderContext.withFeatures([SerializationConfiguration.Feature.WRITE_WHOLE_FLOATS_AS_INTEGERS] as Set, [] as Set) instanceof BuiltInScalarSerializerLookup
         GeneratedSerdeWholeFloatsUtil.hasBuiltInSerializers(encoderContext, GeneratedSerdeWholeFloatsUtil.EVERY_SCALAR)
 
-        and: 'a context of another kind is asked for the serializers'
-        GeneratedSerdeWholeFloatsUtil.hasBuiltInSerializers(other, GeneratedSerdeWholeFloatsUtil.STRING | GeneratedSerdeWholeFloatsUtil.INT)
-        lookups == [int, Integer, String]
+        and: 'a context of another kind, which may select a serializer by more than the type, is asked for nothing and keeps only a serializer that writes no scalar type'
+        !GeneratedSerdeWholeFloatsUtil.hasBuiltInSerializers(other, GeneratedSerdeWholeFloatsUtil.STRING | GeneratedSerdeWholeFloatsUtil.INT)
+        GeneratedSerdeWholeFloatsUtil.hasBuiltInSerializers(other, 0)
+        lookups == []
+
+        cleanup:
+        context.close()
+    }
+
+    void "a context that selects a serializer by the name of a property has the runtime serializer write the bean, as it would without the generated serializers"() {
+        given: 'a record that writes a String, and a context that selects a serializer of its own for the property name only'
+        def context = buildContext('test.Test', """
+package test;
+$IMPORTS
+@Serdeable
+record Test(String name, String title) {
+}
+""", true, [:])
+        def type = Argument.of(context.classLoader.loadClass('test.Test'))
+        def registry = context.getBean(SerdeRegistry)
+        def encoderContext = new NameSensitiveContext(registry.newEncoderContext(Object))
+        def generated = context.classLoader.loadClass(GENERATED).newInstance(encoderContext, type)
+
+        expect: 'the serializer of String it resolves by the type alone is the built-in one'
+        encoderContext.findSerializer(Argument.STRING) instanceof io.micronaut.serde.util.BuiltInScalarSerializer
+
+        when:
+        def specific = GeneratedSerdeFallbackUtil.withRuntimeObjectFallback(generated, encoderContext, type)
+        def encoder = JsonNodeEncoder.create()
+        specific.serialize(encoder, encoderContext, type, newInstance(context, 'test.Test', ['a', 'b'] as Object[]))
+
+        then: 'the runtime serializer asks the context for the serializer of each property, by its name too'
+        !specific.is(generated)
+        writeJson(jsonMapper, encoder.completedValue) == '{"name":"text a","title":"b"}'
 
         cleanup:
         context.close()
@@ -592,5 +623,41 @@ ${EVERY_SCALAR_TYPES.collect { name, type -> accessors(type, name) }.join('\n')}
         this.$name = $name;
     }
 """
+    }
+
+    /**
+     * A context of no registry, which selects a serializer of its own for a String property named name.
+     */
+    static class NameSensitiveContext implements Serializer.EncoderContext {
+
+        @groovy.lang.Delegate(interfaces = false)
+        final Serializer.EncoderContext delegate
+
+        NameSensitiveContext(Serializer.EncoderContext delegate) {
+            this.delegate = delegate
+        }
+
+        @Override
+        <T, D extends Serializer<? extends T>> D findSerializer(Argument<? extends T> forType) throws io.micronaut.serde.exceptions.SerdeException {
+            if (forType.type == String && forType.name == 'name') {
+                return (D) new Serializer<String>() {
+                    @Override
+                    void serialize(io.micronaut.serde.Encoder encoder, Serializer.EncoderContext ctx, Argument<? extends String> t, String value) throws IOException {
+                        encoder.encodeString('text ' + value)
+                    }
+                }
+            }
+            return delegate.findSerializer(forType)
+        }
+
+        @Override
+        Serializer.EncoderContext withFeatures(Set<SerializationConfiguration.Feature> includedFeatures,
+                                               Set<SerializationConfiguration.Feature> excludedFeatures) {
+            // stays the context that selects the serializers, for the features of a bean as well
+            if (includedFeatures.isEmpty() && excludedFeatures.isEmpty()) {
+                return this
+            }
+            return new NameSensitiveContext(delegate.withFeatures(includedFeatures, excludedFeatures))
+        }
     }
 }
