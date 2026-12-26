@@ -861,12 +861,7 @@ class CompileTimeSourceGenSpec extends JsonCompileSpec {
             serializerSource.indexOf('public void serialize('),
             serializerSource.indexOf('public void serializeInto(')
         )
-        // An enum has no method for the elements of a list
-        int serializeElementsStart = serializerSource.indexOf('public void serializeElements(')
-        String serializeIntoMethodSource = serializerSource.substring(
-            serializerSource.indexOf('public void serializeInto('),
-            serializeElementsStart == -1 ? serializerSource.length() : serializeElementsStart
-        )
+        String serializeIntoMethodSource = serializerSource.substring(serializerSource.indexOf('public void serializeInto('))
         assert serializeMethodSource.contains("${valueType} value")
         assert !serializeMethodSource.contains("@Nullable ${valueType} value")
         assert !serializeMethodSource.contains('value == null')
@@ -957,18 +952,9 @@ class CompileTimeSourceGenSpec extends JsonCompileSpec {
 
     private static void assertKeysAwareSerializerSource(String serializerSource) {
         assert serializerSource.contains('private static final Keys KEYS = Keys.create(new String[]{')
-        int elementsStart = serializerSource.indexOf('public void serializeElements(')
-        assert elementsStart != -1
-        String objectSource = serializerSource.substring(0, elementsStart)
-        assert objectSource.contains('KeysAwareEncoder keysAwareEncoder = KeysAwareEncoder.of(encoder);')
-        assert objectSource.contains('keysAwareEncoder.encodeKey(')
-        assert !objectSource.contains('encoder.encodeKey(')
-        // In a list every key is written by its name, or from the key set for an encoder that has to be given it
-        String elementsSource = serializerSource.substring(elementsStart)
-        assert elementsSource.contains('KeysAwareEncoder keysAwareEncoder = KeysAwareEncoder.whereRequired(objectEncoder);')
-        int keys = elementsSource.count('keysAwareEncoder.encodeKey(')
-        assert keys > 0
-        assert elementsSource.count('objectEncoder.encodeKey(') + elementsSource.count(' encoder.encodeKey(') == keys
+        assert serializerSource.contains('KeysAwareEncoder keysAwareEncoder = KeysAwareEncoder.of(encoder);')
+        assert serializerSource.contains('keysAwareEncoder.encodeKey(')
+        assert !serializerSource.contains('encoder.encodeKey(')
     }
 
     private Object buildDeserializer(SerdeRegistry registry,

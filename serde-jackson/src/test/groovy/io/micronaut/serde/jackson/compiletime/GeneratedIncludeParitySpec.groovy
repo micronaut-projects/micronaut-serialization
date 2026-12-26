@@ -83,9 +83,9 @@ class GeneratedIncludeParitySpec extends JsonCompileSpec {
         expect: 'a NON_NULL inclusion is a null check'
         beanSource.contains('if (value0 != null)')
 
-        and: 'only the USE_DEFAULTS property consults the configuration, through the shared field, once for a single object and once for an element of a list'
+        and: 'only the USE_DEFAULTS property consults the configuration, through the shared field'
         beanSource.count('resolveInclusion') == 1
-        beanSource.count('this.includeAll ||') == 2
+        beanSource.count('this.includeAll ||') == 1
 
         and: 'a serializer whose inclusions are all declared never consults the configuration'
         !recordSource.contains('resolveInclusion')

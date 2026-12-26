@@ -45,10 +45,11 @@ public enum SerdeSourceGenPropertiesLayout {
     /**
      * An element of a list, in the generated loop. What the encoder does for a property is inlined into the method that
      * writes it, and HotSpot's C2 stops inlining into a method at a size that about six properties reach. From there on
-     * each property costs several calls, so few properties are written by each method. A key is written by its name,
-     * which is a constant of the generated code, unless the encoder has to be given the key set.
+     * each property costs several calls, so few properties are written by each method. The loop itself writes none, as
+     * C2 then takes up to 25% longer for a type of three properties. A key is written by its name, which is a constant
+     * of the generated code, unless the encoder has to be given the key set.
      */
-    LIST_ELEMENT("serializeElementProperties", 3, 3);
+    LIST_ELEMENT("serializeElementProperties", 0, 3);
 
     private static final ClassTypeDef KEYS_AWARE_ENCODER_TYPE = ClassTypeDef.of(KeysAwareEncoder.class);
     private static final Method OF_METHOD = ReflectionUtils.getRequiredMethod(KeysAwareEncoder.class, "of", Encoder.class);

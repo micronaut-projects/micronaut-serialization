@@ -43,6 +43,23 @@ import java.util.Iterator;
 @Internal
 public final class SerdeSourceGenElements {
 
+    /**
+     * The fewest properties of a type that gets the method. HotSpot's C2 can take longer for the loop than for a call
+     * of the serializer for each element where an element is small: 23% longer for a type of one decimal, and 8% for
+     * one of two doubles. With three properties a list of no type that was measured takes longer.
+     */
+    private static final int MIN_PROPERTIES = 3;
+
+    /**
+     * The most properties of a type that gets the method. Graal inlines what writes the properties into the loop until
+     * its code reaches a size, and what is left out from there on costs more than the loop saves: a list of a type of
+     * seven strings takes 20% less time than with a call of the serializer for each element, and of eight strings 6%
+     * more. C2 saves time for wider types too, but which of the two compiles the code isn't known here. Within the
+     * range, the types found to take longer are of six or seven {@link java.math.BigDecimal}s and nothing else, 12% and
+     * 5% on Graal, where C2 saves 30%.
+     */
+    private static final int MAX_PROPERTIES = 7;
+
     private static final Method ITERATOR_METHOD = ReflectionUtils.getRequiredMethod(Iterable.class, "iterator");
     private static final Method HAS_NEXT_METHOD = ReflectionUtils.getRequiredMethod(Iterator.class, "hasNext");
     private static final Method NEXT_METHOD = ReflectionUtils.getRequiredMethod(Iterator.class, "next");
@@ -59,6 +76,17 @@ public final class SerdeSourceGenElements {
     );
 
     private SerdeSourceGenElements() {
+    }
+
+    /**
+     * Whether the serializer of a type has the method. A list of a type without it is written with a call of the
+     * serializer for each element.
+     *
+     * @param size The number of properties of the type
+     * @return Whether to generate it
+     */
+    public static boolean isGenerated(int size) {
+        return size >= MIN_PROPERTIES && size <= MAX_PROPERTIES;
     }
 
     /**
