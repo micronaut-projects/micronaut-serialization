@@ -20,12 +20,13 @@ import io.micronaut.core.type.Argument;
 import io.micronaut.serde.Decoder;
 import io.micronaut.serde.Encoder;
 import io.micronaut.serde.support.SerdeRegistrar;
+import io.micronaut.serde.util.BuiltInScalarSerializer;
 
 import java.io.IOException;
 import java.math.BigDecimal;
 
 @Internal
-final class BigDecimalSerde implements SerdeRegistrar<BigDecimal>, NumberSerde<BigDecimal> {
+final class BigDecimalSerde implements SerdeRegistrar<BigDecimal>, NumberSerde<BigDecimal>, BuiltInScalarSerializer {
 
     @Override
     public Argument<BigDecimal> getType() {
