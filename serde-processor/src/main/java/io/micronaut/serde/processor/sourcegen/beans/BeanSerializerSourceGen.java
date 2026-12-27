@@ -226,7 +226,6 @@ public final class BeanSerializerSourceGen {
         if (wholeFloatsAware) {
             fields.add(SerdeWholeFloatsSourceGen.field());
         }
-        BeanSerdeShape serializedShape = beanSerdeShape;
         ClassDef.ClassDefBuilder classDefBuilder = ClassDef.builder(SerdeSourceGenClassNaming.generatedSerializerClassName(element))
             .addModifiers(Modifier.PUBLIC, Modifier.FINAL)
             .addAnnotation(Prototype.class)
@@ -243,23 +242,7 @@ public final class BeanSerializerSourceGen {
             .addMethod(generateSerializeMethod(beanTypeDef))
             .addMethod(generateSerializeIntoMethod(beanTypeDef, serializerClassTypeDef, beanSerdeShape, argumentFieldNames, serializerFieldNames))
             .addMethods(generateSerializeChunkMethods(SerdeSourceGenPropertiesLayout.OBJECT, beanTypeDef, serializerClassTypeDef, beanSerdeShape, argumentFieldNames, serializerFieldNames));
-        if (SerdeSourceGenElements.isGenerated(beanSerdeShape.serializationProperties().size())) {
-            classDefBuilder
-                .addSuperinterface(SerdeSourceGenElements.superinterface(beanTypeDef))
-                .addMethod(SerdeSourceGenElements.serializeElementsMethod(beanTypeDef, (aThis, encoder, context, type, value) -> serializeProperties(
-                    SerdeSourceGenPropertiesLayout.LIST_ELEMENT,
-                    aThis,
-                    serializerClassTypeDef,
-                    encoder,
-                    context,
-                    type,
-                    value,
-                    serializedShape,
-                    argumentFieldNames,
-                    serializerFieldNames
-                )))
-                .addMethods(generateSerializeChunkMethods(SerdeSourceGenPropertiesLayout.LIST_ELEMENT, beanTypeDef, serializerClassTypeDef, beanSerdeShape, argumentFieldNames, serializerFieldNames));
-        }
+        addElementsMethods(classDefBuilder, beanTypeDef, serializerClassTypeDef, beanSerdeShape, argumentFieldNames, serializerFieldNames);
         if (constructorRequired) {
             classDefBuilder.addMethod(generateConstructor(
                 element,
@@ -286,6 +269,34 @@ public final class BeanSerializerSourceGen {
             classDefBuilder.addAnnotation(Secondary.class);
         }
         return classDefBuilder.build();
+    }
+
+    /**
+     * Adds what writes the elements of a list, to the serializer of a type that gets it.
+     */
+    private void addElementsMethods(ClassDef.ClassDefBuilder classDefBuilder,
+                                    TypeDef beanTypeDef,
+                                    ClassTypeDef serializerClassTypeDef,
+                                    BeanSerdeShape beanSerdeShape,
+                                    Map<String, String> argumentFieldNames,
+                                    Map<String, String> serializerFieldNames) {
+        if (SerdeSourceGenElements.isGenerated(beanSerdeShape.serializationProperties().size())) {
+            classDefBuilder
+                .addSuperinterface(SerdeSourceGenElements.superinterface(beanTypeDef))
+                .addMethod(SerdeSourceGenElements.serializeElementsMethod(beanTypeDef, (aThis, encoder, context, type, value) -> serializeProperties(
+                    SerdeSourceGenPropertiesLayout.LIST_ELEMENT,
+                    aThis,
+                    serializerClassTypeDef,
+                    encoder,
+                    context,
+                    type,
+                    value,
+                    beanSerdeShape,
+                    argumentFieldNames,
+                    serializerFieldNames
+                )))
+                .addMethods(generateSerializeChunkMethods(SerdeSourceGenPropertiesLayout.LIST_ELEMENT, beanTypeDef, serializerClassTypeDef, beanSerdeShape, argumentFieldNames, serializerFieldNames));
+        }
     }
 
     private MethodDef generateConstructor(ClassElement element,

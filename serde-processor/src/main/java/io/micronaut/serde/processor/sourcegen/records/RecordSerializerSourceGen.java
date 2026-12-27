@@ -222,7 +222,6 @@ public final class RecordSerializerSourceGen {
         if (wholeFloatsAware) {
             fields.add(SerdeWholeFloatsSourceGen.field());
         }
-        RecordSerdeShape serializedShape = recordSerdeShape;
         ClassDef.ClassDefBuilder classDefBuilder = ClassDef.builder(SerdeSourceGenClassNaming.generatedSerializerClassName(element))
             .addModifiers(Modifier.PUBLIC, Modifier.FINAL)
             .addAnnotation(Prototype.class)
@@ -243,23 +242,7 @@ public final class RecordSerializerSourceGen {
             .addMethod(generateSerializeMethod(recordTypeDef))
             .addMethod(generateSerializeIntoMethod(recordTypeDef, serializerClassTypeDef, recordSerdeShape, argumentFieldNames, serializerFieldNames))
             .addMethods(generateSerializeChunkMethods(SerdeSourceGenPropertiesLayout.OBJECT, recordTypeDef, serializerClassTypeDef, recordSerdeShape, argumentFieldNames, serializerFieldNames));
-        if (SerdeSourceGenElements.isGenerated(recordSerdeShape.components().size())) {
-            classDefBuilder
-                .addSuperinterface(SerdeSourceGenElements.superinterface(recordTypeDef))
-                .addMethod(SerdeSourceGenElements.serializeElementsMethod(recordTypeDef, (aThis, encoder, context, type, value) -> serializeProperties(
-                    SerdeSourceGenPropertiesLayout.LIST_ELEMENT,
-                    aThis,
-                    serializerClassTypeDef,
-                    encoder,
-                    context,
-                    type,
-                    value,
-                    serializedShape,
-                    argumentFieldNames,
-                    serializerFieldNames
-                )))
-                .addMethods(generateSerializeChunkMethods(SerdeSourceGenPropertiesLayout.LIST_ELEMENT, recordTypeDef, serializerClassTypeDef, recordSerdeShape, argumentFieldNames, serializerFieldNames));
-        }
+        addElementsMethods(classDefBuilder, recordTypeDef, serializerClassTypeDef, recordSerdeShape, argumentFieldNames, serializerFieldNames);
         if (constructorRequired) {
             classDefBuilder.addMethod(generateConstructor(
                 element,
@@ -274,6 +257,34 @@ public final class RecordSerializerSourceGen {
         }
 
         return classDefBuilder.build();
+    }
+
+    /**
+     * Adds what writes the elements of a list, to the serializer of a type that gets it.
+     */
+    private void addElementsMethods(ClassDef.ClassDefBuilder classDefBuilder,
+                                    TypeDef recordTypeDef,
+                                    ClassTypeDef serializerClassTypeDef,
+                                    RecordSerdeShape recordSerdeShape,
+                                    Map<String, String> argumentFieldNames,
+                                    Map<String, String> serializerFieldNames) {
+        if (SerdeSourceGenElements.isGenerated(recordSerdeShape.components().size())) {
+            classDefBuilder
+                .addSuperinterface(SerdeSourceGenElements.superinterface(recordTypeDef))
+                .addMethod(SerdeSourceGenElements.serializeElementsMethod(recordTypeDef, (aThis, encoder, context, type, value) -> serializeProperties(
+                    SerdeSourceGenPropertiesLayout.LIST_ELEMENT,
+                    aThis,
+                    serializerClassTypeDef,
+                    encoder,
+                    context,
+                    type,
+                    value,
+                    recordSerdeShape,
+                    argumentFieldNames,
+                    serializerFieldNames
+                )))
+                .addMethods(generateSerializeChunkMethods(SerdeSourceGenPropertiesLayout.LIST_ELEMENT, recordTypeDef, serializerClassTypeDef, recordSerdeShape, argumentFieldNames, serializerFieldNames));
+        }
     }
 
     private MethodDef generateConstructor(ClassElement element,
