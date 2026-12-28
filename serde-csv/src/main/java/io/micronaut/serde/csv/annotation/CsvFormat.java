@@ -168,7 +168,7 @@ public @interface CsvFormat {
     enum Header {
         /**
          * Infer the behavior from the backend defaults: a header is expected when reading
-         * and is not emitted when writing.
+         * and is only emitted when writing if {@link #columns()} is set.
          */
         INFER,
         /**

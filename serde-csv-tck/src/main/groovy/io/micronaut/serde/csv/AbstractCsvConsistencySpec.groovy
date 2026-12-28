@@ -1921,4 +1921,67 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         closed.get() > 0
         !rows.hasNext()
     }
+
+    void "subtypes that the parent does not list are identified by their type name"() {
+        given:
+        def dog = new CsvAnimalDog("Rex", 7)
+        def type = Argument.of(CsvAnimal)
+
+        when:
+        def csv = mapper.writeToString(type, [dog, dog])
+
+        then:
+        csv == "species,name,bark_volume\ndog,Rex,7\ndog,Rex,7\n"
+        mapper.readAll(csv, CsvAnimal).toList() == [dog, dog]
+        mapper.readValues(new StringReader(csv), type, CsvHeader.forType(type, mapper.serdeRegistry)).toList() == [dog, dog]
+        mapper.readValue(mapper.writeValueAsBytes(type, dog), type) == dog
+
+        when:
+        mapper.readAll("species,name,bark_volume\ncat,Tom,1\n", CsvAnimal).toList()
+
+        then:
+        def e = thrown(Exception)
+        rootCause(e).message.contains("Unknown discriminator value 'cat'")
+        rootCause(e).message.contains("[dog]")
+    }
+
+    void "scalar values are rejected instead of writing an empty document"() {
+        when:
+        write.call(mapper)
+
+        then:
+        def e = thrown(CsvException)
+        e.message.contains("scalar value")
+
+        where:
+        write << [
+            { CsvObjectMapper m -> m.writeValueAsBytes(Argument.listOf(String), ["blue"]) },
+            { CsvObjectMapper m -> m.writeValueAsBytes([1, 2]) },
+            { CsvObjectMapper m -> m.writeValueAsBytes("blue") }
+        ]
+    }
+
+    void "inline columns can be selected by the names of renamed properties"() {
+        given:
+        def value = new CsvRenamedInline(new CsvRenamedInline.Item("Pen", 3))
+
+        when:
+        def csv = mapper.writeToString(Argument.of(CsvRenamedInline), [value])
+
+        then:
+        csv == "item\n3|Pen\n"
+        mapper.readAll(csv, CsvRenamedInline).toList() == [value]
+    }
+
+    void "properties of the same type can select different serdes"() {
+        given:
+        def value = new CsvCustomSerdes(new CsvCustomSerdes.Code("a_c"), new CsvCustomSerdes.Code("a_c"), "ab")
+
+        when:
+        def csv = mapper.writeToString(Argument.of(CsvCustomSerdes), [value])
+
+        then:
+        csv == "upper,dashed,plain\nA_C,a-c,ab\n"
+        mapper.readAll(csv, CsvCustomSerdes).toList() == [value]
+    }
 }

@@ -254,7 +254,8 @@ public abstract class CsvEncoder implements Encoder, KeysAwareEncoder {
         CsvColumnLayout layout = null;
         if (format.explicitColumns()) {
             // The configured columns can differ from the order of the serializer
-            layout = CsvColumnLayout.of(format.columns(), format.propertyNames(), CsvUnknownColumnPolicy.IGNORE);
+            layout = CsvColumnLayout.of(format.columns(), format.propertyNames(),
+                CsvIntrospection.formatFor(type.getType()), CsvUnknownColumnPolicy.IGNORE);
         }
         valueFrames.push(new ValueFrame(columnValues, format, currentKey, layout));
         columnValues = layout == null ? new ArrayList<>() : new ArrayList<>(Collections.nCopies(layout.size(), null));
@@ -375,9 +376,14 @@ public abstract class CsvEncoder implements Encoder, KeysAwareEncoder {
      *
      * @param key The column name or property name
      * @param value The cell value
-     * @throws IOException If the unknown column policy is STRICT and an unknown key is encountered
+     * @throws IOException If no record is open, or if the unknown column policy is STRICT and an
+     *                     unknown key is encountered
      */
     public void addColumn(String key, @Nullable Object value) throws IOException {
+        if (!recordOpen) {
+            // The cell would never be written
+            throw new CsvException("Cannot write a scalar value as a CSV record. Use a bean or a map.");
+        }
         CsvColumnLayout layout = columnLayout;
         ValueFrame frame = valueFrames.peek();
         if (frame != null && frame.layout != null) {

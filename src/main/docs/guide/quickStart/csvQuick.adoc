@@ -55,7 +55,7 @@ public record Person(String name, int age) {
 
 | `header`
 | `INFER`
-| Whether a header row is present when reading and written when writing. `INFER` expects a header when reading and does not write one.
+| Whether a header row is present when reading and written when writing. `INFER` expects a header when reading. When writing, it adds a header only if `columns` is set.
 
 | `columns`
 | `{}`

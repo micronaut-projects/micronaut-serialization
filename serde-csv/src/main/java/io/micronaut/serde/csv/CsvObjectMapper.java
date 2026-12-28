@@ -65,7 +65,6 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.AbstractList;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.HashMap;
@@ -408,7 +407,7 @@ public abstract class CsvObjectMapper implements ObjectMapper {
         try (CsvEncoder encoder = newEncoder(outputStream, charset)) {
             encoder.setLineEncoder(this::encodeCsvLine);
             encoder.configure(format);
-            configureColumns(encoder, format, format.columns(), format.writeHeader(), CsvListOptions.DEFAULT);
+            configureColumns(encoder, type, format, format.columns(), format.writeHeader(), CsvListOptions.DEFAULT);
             serialize(encoder, object, type);
         }
     }
@@ -418,6 +417,7 @@ public abstract class CsvObjectMapper implements ObjectMapper {
      * serializer writes all properties, and writes the header row.
      */
     private static void configureColumns(CsvEncoder encoder,
+                                         Argument<?> type,
                                          CsvFormatConfig format,
                                          List<String> columns,
                                          boolean writeHeader,
@@ -431,7 +431,8 @@ public abstract class CsvObjectMapper implements ObjectMapper {
             int index = format.columns().indexOf(column);
             propertyNames.add(index < 0 ? column : format.propertyNames().get(index));
         }
-        encoder.configureColumns(CsvColumnLayout.of(columns, propertyNames, options.unknownColumns()));
+        encoder.configureColumns(CsvColumnLayout.of(
+            columns, propertyNames, CsvIntrospection.formatFor(type.getType()), options.unknownColumns()));
         if (writeHeader) {
             encoder.writeHeader(columns);
         }
@@ -514,7 +515,7 @@ public abstract class CsvObjectMapper implements ObjectMapper {
                 throw new CsvException("The columns of the polymorphic type " + elementType.getType().getName()
                     + " do not include the discriminator column '" + subtypeInfo.discriminatorName() + "'");
             }
-            configureColumns(encoder, format, columns, writeHeader, options);
+            configureColumns(encoder, elementType, format, columns, writeHeader, options);
             try (Serializer.EncoderContext context = registry.newEncoderContext(JsonViewUtil.extractView(serdeConfiguration, elementType, view))) {
                 Serializer<? super T> declaredSerializer = null;
                 if (hasSubtypes(elementType.getType())) {
@@ -593,7 +594,46 @@ public abstract class CsvObjectMapper implements ObjectMapper {
         if (names == null || names.length == 0) {
             return null;
         }
-        return SerdeConfig.TYPE_NAME_CLASS_SIMPLE_NAME_PLACEHOLDER.equals(names[0]) ? valueType.getSimpleName() : names[0];
+        return typeName(valueType, names[0]);
+    }
+
+    /**
+     * Resolves the names of the subtypes. They include the subtypes the parent does not list, which
+     * are identified by their own type name.
+     */
+    private SubtypeNames resolveSubtypeNames(Class<?> type) {
+        Collection<? extends BeanIntrospection<?>> subtypes = registry.getDeserializableSubtypes(type);
+        SubtypeInfo info = BeanIntrospector.SHARED.findIntrospection(type)
+            .map(introspection -> SubtypeInfo.createForType(introspection.getAnnotationMetadata()))
+            .orElse(null);
+        Map<String, Class<?>> types = new LinkedHashMap<>();
+        if (info != null) {
+            info.subtypes().forEach((subtype, names) -> {
+                for (String name : names) {
+                    types.putIfAbsent(typeName(subtype, name), subtype);
+                }
+            });
+        }
+        String firstColumn = null;
+        for (BeanIntrospection<?> subtype : subtypes) {
+            Class<?> beanType = subtype.getBeanType();
+            subtype.stringValue(SerdeConfig.class, SerdeConfig.TYPE_NAME)
+                .ifPresent(name -> types.putIfAbsent(typeName(beanType, name), beanType));
+            for (String name : subtype.stringValues(SerdeConfig.class, SerdeConfig.TYPE_NAMES)) {
+                types.putIfAbsent(typeName(beanType, name), beanType);
+            }
+            List<String> columns = CsvIntrospection.columnsFor(beanType);
+            if (firstColumn == null && !columns.isEmpty()) {
+                firstColumn = columns.getFirst();
+            }
+        }
+        return info == null
+            ? new SubtypeNames(firstColumn, types, null, false)
+            : new SubtypeNames(info.discriminatorName(), types, info.defaultImpl(), true);
+    }
+
+    private static String typeName(Class<?> type, String name) {
+        return SerdeConfig.TYPE_NAME_CLASS_SIMPLE_NAME_PLACEHOLDER.equals(name) ? type.getSimpleName() : name;
     }
 
     /**
@@ -998,6 +1038,7 @@ public abstract class CsvObjectMapper implements ObjectMapper {
         private boolean headerValidated;
         @Nullable
         private List<String> fileColumns;
+        private @Nullable SubtypeNames subtypeNames;
 
         CsvRowIterator(CsvStreamDecoder decoder,
                        Argument<T> type,
@@ -1195,74 +1236,27 @@ public abstract class CsvObjectMapper implements ObjectMapper {
                     return resolved;
                 }
             }
-            if (hasSubtypeRouting) {
-                // Argument.of(Class) carries empty annotation metadata; resolve it via the
-                // BeanIntrospection so @JsonTypeInfo/@JsonSubTypes converted to SerSubtyped
-                // are visible, mirroring DeserBean/SerBean behaviour.
-                BeanIntrospection<? extends T> parentIntrospection = BeanIntrospector.SHARED
-                    .findIntrospection(type.getType()).orElse(null);
-                if (parentIntrospection != null) {
-                    SubtypeInfo info = SubtypeInfo.createForType(parentIntrospection.getAnnotationMetadata());
-                    if (info != null) {
-                        String discriminatorValue = row.get(info.discriminatorName());
-                        if (discriminatorValue != null) {
-                            for (Map.Entry<Class<?>, String[]> entry : info.subtypes().entrySet()) {
-                                for (String name : entry.getValue()) {
-                                    if (name.equals(discriminatorValue)) {
-                                        return (Class<? extends T>) entry.getKey();
-                                    }
-                                }
-                            }
-                            if (info.defaultImpl() != null) {
-                                return (Class<? extends T>) info.defaultImpl();
-                            }
-                            throw new CsvException("Unknown discriminator value '" + discriminatorValue +
-                                "' for type " + type.getType().getName() +
-                                ". Expected one of: " + info.subtypes().values().stream().flatMap(Arrays::stream).toList());
-                        }
-                    }
-                }
-                // Fall back to registry deserializable subtypes, matching the discriminator
-                // value against each subtype's SerdeConfig.TYPE_NAME / TYPE_NAMES.
-                Collection<BeanIntrospection<? extends T>> subtypes = registry.getDeserializableSubtypes(type.getType());
-                if (!subtypes.isEmpty()) {
-                    // Determine discriminator column: prefer SubtypeInfo name; otherwise
-                    // the first CSV column of the first subtype.
-                    String discriminatorColumn = null;
-                    if (parentIntrospection != null) {
-                        SubtypeInfo info = SubtypeInfo.createForType(parentIntrospection.getAnnotationMetadata());
-                        if (info != null) {
-                            discriminatorColumn = info.discriminatorName();
-                        }
-                    }
-                    if (discriminatorColumn == null) {
-                        for (BeanIntrospection<? extends T> subtype : subtypes) {
-                            CsvFormatConfig subFormat = CsvIntrospection.formatFor(subtype.getBeanType());
-                            if (!subFormat.columns().isEmpty()) {
-                                discriminatorColumn = subFormat.columns().getFirst();
-                                break;
-                            }
-                        }
-                    }
-                    if (discriminatorColumn != null) {
-                        String discriminatorValue = row.get(discriminatorColumn);
-                        if (discriminatorValue != null) {
-                            for (BeanIntrospection<? extends T> subtype : subtypes) {
-                                String typeName = subtype.stringValue(SerdeConfig.class, SerdeConfig.TYPE_NAME).orElse(null);
-                                if (typeName != null && typeName.equals(discriminatorValue)) {
-                                    return subtype.getBeanType();
-                                }
-                                for (String name : subtype.stringValues(SerdeConfig.class, SerdeConfig.TYPE_NAMES)) {
-                                    if (name.equals(discriminatorValue)) {
-                                        return subtype.getBeanType();
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+            return hasSubtypeRouting ? resolveSubtype(row) : null;
+        }
+
+        @SuppressWarnings("unchecked")
+        private @Nullable Class<? extends T> resolveSubtype(Map<String, @Nullable String> row) throws IOException {
+            SubtypeNames names = subtypeNames;
+            if (names == null) {
+                names = resolveSubtypeNames(type.getType());
+                subtypeNames = names;
             }
-            return null;
+            String discriminatorValue = names.discriminator() == null ? null : row.get(names.discriminator());
+            if (discriminatorValue == null) {
+                return null;
+            }
+            Class<?> subtype = names.types().getOrDefault(discriminatorValue, names.defaultType());
+            if (subtype == null && names.strict()) {
+                throw new CsvException("Unknown discriminator value '" + discriminatorValue
+                    + "' for type " + type.getType().getName()
+                    + ". Expected one of: " + names.types().keySet());
+            }
+            return (Class<? extends T>) subtype;
         }
 
         private void close() {
@@ -1309,6 +1303,20 @@ public abstract class CsvObjectMapper implements ObjectMapper {
                 propertyRow, format.nullOnEmpty(), CsvObjectMapper.this::decodeCsvLine, streamLimits);
             return deserializeRow(rowDecoder, type, context, deserializer);
         }
+    }
+
+    /**
+     * The subtypes of a type by discriminator value.
+     *
+     * @param discriminator The discriminator column, or {@code null} if there is none
+     * @param types         The subtypes by name
+     * @param defaultType   The type of records with an unknown name, or {@code null}
+     * @param strict        Whether a record with an unknown name is an error
+     */
+    private record SubtypeNames(@Nullable String discriminator,
+                                Map<String, Class<?>> types,
+                                @Nullable Class<?> defaultType,
+                                boolean strict) {
     }
 
     @FunctionalInterface

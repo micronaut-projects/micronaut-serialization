@@ -154,7 +154,7 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
     }
 
     @SuppressWarnings("unchecked")
-    private Object decodeProperty(PropertyPlan property, String cell, CsvDecoder rowDecoder) throws IOException {
+    private @Nullable Object decodeProperty(PropertyPlan property, String cell, CsvDecoder rowDecoder) throws IOException {
         BeanProperty<?, ?> bp = property.property();
         CsvFormatConfig fmt = plan.format();
         String normalized = fmt.trim() ? cell.trim() : cell;
@@ -174,7 +174,7 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
                 propDecoder = propDecoder.decodeInlineObject(inlineFormat);
             }
             Object result = ((Deserializer<Object>) deserializer).deserializeNullable(propDecoder, context, arg);
-            if (result != null) {
+            if (result != null || resolved.custom()) {
                 return result;
             }
         }
@@ -206,22 +206,29 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
      * @param arg The property argument
      * @return The resolved deserializer
      */
-    private PropertyDeserializer propertyDeserializer(Argument<Object> arg) {
+    @SuppressWarnings("unchecked")
+    private PropertyDeserializer propertyDeserializer(Argument<Object> arg) throws IOException {
+        Class<?> custom = arg.getAnnotationMetadata()
+            .classValue(SerdeConfig.class, SerdeConfig.DESERIALIZER_CLASS).orElse(null);
+        if (custom != null) {
+            Deserializer<Object> deserializer = context.findCustomDeserializer((Class<? extends Deserializer<Object>>) custom);
+            return new PropertyDeserializer(deserializer.createSpecific(context, arg), null, true);
+        }
         if (isInlineBeanProperty(arg)) {
             // A nested bean annotated with @CsvFormat is encoded inline in a single cell, which is
             // parsed with the format of the property. It is always read by a CsvBeanDeserializer,
             // even if the nested type has a generated serde, which does not know the cells.
             return new PropertyDeserializer(
-                new CsvBeanDeserializer(arg.getType(), codec, context), CsvIntrospection.formatFor(arg));
+                new CsvBeanDeserializer(arg.getType(), codec, context), CsvIntrospection.formatFor(arg), false);
         }
         try {
             if (CsvObjectMapper.needsCsvBeanSerde(arg.getType())) {
-                return new PropertyDeserializer(new CsvBeanDeserializer(arg.getType(), codec, context), null);
+                return new PropertyDeserializer(new CsvBeanDeserializer(arg.getType(), codec, context), null, false);
             }
-            return new PropertyDeserializer(context.findDeserializer(arg).createSpecific(context, arg), null);
+            return new PropertyDeserializer(context.findDeserializer(arg).createSpecific(context, arg), null, false);
         } catch (Exception ignored) {
             // Fall back to conversion for this property
-            return new PropertyDeserializer(null, null);
+            return new PropertyDeserializer(null, null, false);
         }
     }
 
@@ -230,9 +237,11 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
      *
      * @param deserializer The deserializer, or {@code null} when the value is converted
      * @param inlineFormat The format of the record in the cell, or {@code null} for other values
+     * @param custom       Whether the property selects the deserializer, so its result is final
      */
     private record PropertyDeserializer(@Nullable Deserializer<?> deserializer,
-                                        @Nullable CsvFormatConfig inlineFormat) {
+                                        @Nullable CsvFormatConfig inlineFormat,
+                                        boolean custom) {
     }
 
     /**
@@ -277,7 +286,7 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
                 @SuppressWarnings("unchecked")
                 PropertyPlan plan = new PropertyPlan(
                     property,
-                    (Argument<Object>) property.asArgument(),
+                    (Argument<Object>) CsvBeanSerializer.declaredAs(property.asArgument(), SerdeConfig.DESERIALIZE_AS),
                     SerdeAnnotationUtil.resolveViews(bi, metadata)
                 );
                 plans.put(name, plan);

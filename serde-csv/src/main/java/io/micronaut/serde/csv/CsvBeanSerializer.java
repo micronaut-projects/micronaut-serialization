@@ -180,7 +180,7 @@ public final class CsvBeanSerializer implements Serializer<Object> {
         serializeWith(csvEncoder, context, arg, value, serializer);
     }
 
-    private @Nullable Serializer<?> propertySerializer(Serializer.EncoderContext context, int index, Argument<?> arg) {
+    private @Nullable Serializer<?> propertySerializer(Serializer.EncoderContext context, int index, Argument<?> arg) throws IOException {
         if (propertySerializers == null) {
             return resolveSerializer(context, arg);
         }
@@ -202,7 +202,13 @@ public final class CsvBeanSerializer implements Serializer<Object> {
      * @return The serializer, or {@code null} when the value should be written as a raw cell
      */
     @SuppressWarnings("unchecked")
-    private @Nullable Serializer<?> resolveSerializer(Serializer.EncoderContext context, Argument<?> arg) {
+    private @Nullable Serializer<?> resolveSerializer(Serializer.EncoderContext context, Argument<?> arg) throws IOException {
+        Class<?> custom = arg.getAnnotationMetadata()
+            .classValue(SerdeConfig.class, SerdeConfig.SERIALIZER_CLASS).orElse(null);
+        if (custom != null) {
+            Serializer<Object> serializer = context.findCustomSerializer((Class<? extends Serializer<Object>>) custom);
+            return serializer.createSpecific(context, (Argument<Object>) arg);
+        }
         try {
             Argument<Object> objectArg = (Argument<Object>) arg;
             return CsvObjectMapper.needsCsvBeanSerde(arg.getType())
@@ -230,7 +236,19 @@ public final class CsvBeanSerializer implements Serializer<Object> {
      */
     private @Nullable Argument<?> propertyArgument(int index) {
         ColumnProperty property = properties.get(index);
-        return property == null ? null : property.property().asArgument();
+        return property == null ? null : property.argument();
+    }
+
+    /**
+     * Applies the type a property is declared to be converted as.
+     *
+     * @param arg    The property argument
+     * @param member The member of {@link SerdeConfig} that has the type
+     * @return The argument of the type to convert as
+     */
+    static Argument<?> declaredAs(Argument<?> arg, String member) {
+        Class<?> type = arg.getAnnotationMetadata().classValue(SerdeConfig.class, member).orElse(null);
+        return type == null ? arg : Argument.of(type, arg.getName(), arg.getAnnotationMetadata(), arg.getTypeParameters());
     }
 
     /**
@@ -255,7 +273,9 @@ public final class CsvBeanSerializer implements Serializer<Object> {
                 properties.add(null);
             } else {
                 properties.add(new ColumnProperty(
-                    property, SerdeAnnotationUtil.resolveViews(introspection, property.getAnnotationMetadata())));
+                    property,
+                    declaredAs(property.asArgument(), SerdeConfig.SERIALIZE_AS),
+                    SerdeAnnotationUtil.resolveViews(introspection, property.getAnnotationMetadata())));
             }
         }
         return properties;
@@ -295,9 +315,10 @@ public final class CsvBeanSerializer implements Serializer<Object> {
      * The property that is written to a column.
      *
      * @param property The bean property
+     * @param argument The argument the property is serialized as
      * @param views    The views the property is restricted to
      */
-    private record ColumnProperty(BeanProperty<?, ?> property, Class<?> @Nullable [] views) {
+    private record ColumnProperty(BeanProperty<?, ?> property, Argument<?> argument, Class<?> @Nullable [] views) {
 
         boolean isWritable(Serializer.EncoderContext context) {
             return views == null || context.hasView(views);
