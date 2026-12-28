@@ -71,7 +71,7 @@ public final class LocalDateTimeSerde extends DefaultFormattedTemporalSerde<Loca
                                                     FormatConfiguration format) {
         Serializer<LocalDateTime> specific = super.createSpecific(context, type, format);
         if (isArrayShape(format)) {
-            return new LocalDateTimeArrayShapeSerializer(specific, TemporalArrayShapeSupport.writeDateTimestampsAsNanos(context));
+            return new LocalDateTimeArrayShapeSerializer(specific, TemporalArrayShapeSupport.writeDateTimestampsAsNanos(context, type, format));
         }
         return specific;
     }
@@ -82,7 +82,7 @@ public final class LocalDateTimeSerde extends DefaultFormattedTemporalSerde<Loca
                                                       FormatConfiguration format) throws SerdeException {
         Deserializer<LocalDateTime> specific = super.createSpecific(decoderContext, type, format);
         if (isArrayShape(format)) {
-            return new LocalDateTimeArrayShapeDeserializer(specific, TemporalArrayShapeSupport.readDateTimestampsAsNanos(decoderContext));
+            return new LocalDateTimeArrayShapeDeserializer(specific, TemporalArrayShapeSupport.readDateTimestampsAsNanos(decoderContext, type, format));
         }
         return specific;
     }

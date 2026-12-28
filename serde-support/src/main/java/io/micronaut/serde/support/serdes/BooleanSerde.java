@@ -25,12 +25,13 @@ import io.micronaut.serde.Serializer;
 import io.micronaut.serde.exceptions.SerdeException;
 import io.micronaut.serde.support.SerdeRegistrar;
 import io.micronaut.serde.support.util.DecoderValueKind;
+import io.micronaut.serde.util.BuiltInScalarSerializer;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.Arrays;
 
-final class BooleanSerde implements FormattedSerde<Boolean>, SerdeRegistrar<Boolean>, DecoderValueKind.Provider {
+final class BooleanSerde implements FormattedSerde<Boolean>, SerdeRegistrar<Boolean>, DecoderValueKind.Provider, BuiltInScalarSerializer {
     @Override
     public Boolean deserialize(Decoder decoder,
                                DecoderContext decoderContext,

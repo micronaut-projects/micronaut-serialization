@@ -24,6 +24,7 @@ import io.micronaut.serde.DelegatingDecoder;
 import io.micronaut.serde.Keys;
 import io.micronaut.serde.KeysAwareDecoder;
 import io.micronaut.serde.LimitingStream;
+import io.micronaut.serde.support.util.ExactDecimalDecoder;
 import io.micronaut.serde.support.util.JsonNodeDecoder;
 import org.jspecify.annotations.Nullable;
 
@@ -44,7 +45,7 @@ import java.util.List;
  * @since 2.2.7
  */
 @Internal
-final class DemuxingObjectDecoder extends DelegatingDecoder implements KeysAwareDecoder {
+final class DemuxingObjectDecoder extends DelegatingDecoder implements KeysAwareDecoder, ExactDecimalDecoder {
     private final DemuxerState state;
     private final boolean consumeValues;
     private int nextKeyIndex;
@@ -139,6 +140,11 @@ final class DemuxingObjectDecoder extends DelegatingDecoder implements KeysAware
     }
 
     @Override
+    public @Nullable Object decodeArbitraryExactDecimal() throws IOException {
+        return ExactDecimalDecoder.decodeArbitraryExactDecimal(delegate());
+    }
+
+    @Override
     public boolean decodeNull() throws IOException {
         DemuxerState.Entry entry = entryForValue();
         return entry.peekOrConsumeNull(consumeValues);
@@ -181,6 +187,17 @@ final class DemuxingObjectDecoder extends DelegatingDecoder implements KeysAware
     @Override
     public IOException createDeserializationException(String message, @Nullable Object invalidValue) {
         return state.delegate.createDeserializationException(message, invalidValue);
+    }
+
+    /**
+     * The policy of the decoder being demuxed, which every buffered entry has too. Asking for it does not provide the
+     * decoder of the current entry, which would consume the entry before its value is read.
+     *
+     * @return The coercion policy
+     */
+    @Override
+    public CoercionPolicy getCoercionPolicy() {
+        return state.delegate.getCoercionPolicy();
     }
 
     private static class DemuxerState {
@@ -268,7 +285,8 @@ final class DemuxingObjectDecoder extends DelegatingDecoder implements KeysAware
                     return decoder;
                 } else {
                     // if we don't consume it, we need to duplicate the data using a JsonNode.
-                    JsonNode node = decoder.decodeNode();
+                    // a buffered entry is copied with the digits of its decimals, which a plain tree reader does not see
+                    JsonNode node = decoder instanceof JsonNodeDecoder buffered ? buffered.decodeNodeExact() : decoder.decodeNode();
                     CoercionPolicy coercionPolicy = decoder.getCoercionPolicy();
                     buffer = JsonNodeDecoder.create(node, LimitingStream.DEFAULT_LIMITS, coercionPolicy);
                     return JsonNodeDecoder.create(node, LimitingStream.DEFAULT_LIMITS, coercionPolicy);

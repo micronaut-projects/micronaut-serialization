@@ -1,10 +1,29 @@
 package io.micronaut.serde.jackson
 
 import io.micronaut.context.ApplicationContext
+import io.micronaut.context.annotation.Requires
+import io.micronaut.core.annotation.Internal
 import io.micronaut.core.type.Argument
+import io.micronaut.inject.annotation.MutableAnnotationMetadata
 import io.micronaut.json.JsonMapper
+import io.micronaut.serde.Decoder
+import io.micronaut.serde.Deserializer
+import io.micronaut.serde.Encoder
 import io.micronaut.serde.ObjectMapper
+import io.micronaut.serde.Serde
+import io.micronaut.serde.SerdeRegistry
+import io.micronaut.serde.Serializer
+import io.micronaut.serde.UpdatingDeserializer
+import io.micronaut.serde.annotation.Serdeable
+import io.micronaut.serde.annotation.SerdeableGenerated
+import io.micronaut.serde.config.SerdeConfiguration
 import io.micronaut.serde.config.SerializationConfiguration
+import io.micronaut.serde.config.annotation.SerdeConfig
+import io.micronaut.serde.exceptions.SerdeException
+import jakarta.inject.Singleton
+
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * The serdes a mapper keeps between documents.
@@ -505,5 +524,464 @@ class RenamingStringDeserializer implements Deserializer<String> {
 
         cleanup:
         context.close()
+    }
+
+    void "deferred createSpecific uses the mapper registry when it overrides the document context"() {
+        given:
+        def context = ApplicationContext.run([
+            'spec.name': 'jacksonDeferredRegistryOverride',
+            'micronaut.serde.serialization.disable-generated-serializer': true,
+            'micronaut.serde.deserialization.disable-generated-deserializer': true
+        ])
+        def baseRegistry = context.getBean(SerdeRegistry)
+        def overridingRegistry = new OverridingJacksonRegistry(baseRegistry)
+        def overridingMapper = new JacksonJsonMapper(
+            overridingRegistry,
+            context.getBean(SerdeConfiguration),
+            context.getBean(SerdeJacksonConfiguration)
+        )
+        JacksonOverrideWaveState.MAPPER.set(overridingMapper)
+        JacksonOverrideWaveState.SPECIFIC.set(null)
+        JacksonOverrideWaveState.SPECIFIC_REGISTRY_ONLY.set(null)
+
+        when: 'createSpecific is deferred during an active initialization wave'
+        overridingMapper.readValue('{"trigger":"go"}', JacksonOverrideWaveHolder)
+        JsonMapper specific = JacksonOverrideWaveState.SPECIFIC.get()
+        JsonMapper registryOnly = JacksonOverrideWaveState.SPECIFIC_REGISTRY_ONLY.get()
+
+        then:
+        specific != null
+        specific.writeValueAsString(new JacksonOverrideTarget(name: 'a')) == '"overridden:a"'
+        specific.writeValueAsString(new JacksonOverrideTarget(name: 'b')) == '"overridden:b"'
+        overridingRegistry.serializerLookups.get() == 2
+        specific.readValue('"x"', JacksonOverrideTarget).name == 'overridden-read:x'
+        specific.readValue('"z"', JacksonOverrideTarget).name == 'overridden-read:z'
+        overridingRegistry.deserializerLookups.get() == 2
+        specific.@serdeCache.size() == 0
+
+        when: 'updating an existing instance through the deferred specific mapper'
+        def existing = new JacksonOverrideTarget(name: 'before')
+        ((ObjectMapper) specific).updateValue(existing, Argument.of(JacksonOverrideTarget), '"y"'.bytes)
+
+        then:
+        existing.name == 'overridden-update:y'
+        overridingRegistry.deserializerLookups.get() == 3
+        overridingMapper.writeValueAsString(new JacksonOverrideTarget(name: 'plain')) == '{"name":"plain"}'
+
+        when: 'using a deferred specific mapper when the document context throws SerdeException on lookup'
+        def existingRegistryOnly = new JacksonRegistryOnlyTarget(name: 'before')
+        def regOut1 = registryOnly.writeValueAsString(new JacksonRegistryOnlyTarget(name: 'r1'))
+        def regOut2 = registryOnly.writeValueAsString(new JacksonRegistryOnlyTarget(name: 'r2'))
+        def regIn1 = registryOnly.readValue('"r3"', JacksonRegistryOnlyTarget)
+        def regIn2 = registryOnly.readValue('"r4"', JacksonRegistryOnlyTarget)
+        ((ObjectMapper) registryOnly).updateValue(existingRegistryOnly, Argument.of(JacksonRegistryOnlyTarget), '"r5"'.bytes)
+
+        then:
+        registryOnly != null
+        regOut1 == '"registry-only:r1"'
+        regOut2 == '"registry-only:r2"'
+        overridingRegistry.registryOnlySerializerLookups.get() == 2
+        regIn1.name == 'registry-only-read:r3'
+        regIn2.name == 'registry-only-read:r4'
+        existingRegistryOnly.name == 'registry-only-update:r5'
+        overridingRegistry.registryOnlyDeserializerLookups.get() == 3
+        registryOnly.@serdeCache.size() == 0
+
+        cleanup:
+        JacksonOverrideWaveState.MAPPER.set(null)
+        JacksonOverrideWaveState.SPECIFIC.set(null)
+        JacksonOverrideWaveState.SPECIFIC_REGISTRY_ONLY.set(null)
+        context.close()
+    }
+
+    void "deferred createSpecific falls back to document context like eager createSpecific when mapper registry throws"() {
+        given:
+        def context = ApplicationContext.run([
+            'spec.name': 'jacksonDeferredRegistryFallback',
+            'micronaut.serde.serialization.disable-generated-serializer': true,
+            'micronaut.serde.deserialization.disable-generated-deserializer': true
+        ])
+        def baseRegistry = context.getBean(SerdeRegistry)
+        def throwingRegistry = new ThrowingJacksonRegistry(baseRegistry)
+        def throwingMapper = new JacksonJsonMapper(
+            throwingRegistry,
+            context.getBean(SerdeConfiguration),
+            context.getBean(SerdeJacksonConfiguration)
+        )
+        JacksonFallbackWaveState.MAPPER.set(throwingMapper)
+        JacksonFallbackWaveState.LOOKUP_FAIL.set(null)
+        JacksonFallbackWaveState.CREATE_SPECIFIC_FAIL.set(null)
+        JacksonFallbackWaveState.IO_FAIL.set(null)
+
+        when: 'specializing the same types outside an initialization wave (eager) and inside one (deferred)'
+        JsonMapper eagerLookupFail = throwingMapper.createSpecific(Argument.of(JacksonFallbackTarget))
+        JsonMapper eagerCreateFail = throwingMapper.createSpecific(Argument.of(JacksonCreateSpecificFailTarget))
+        JsonMapper eagerIoFail = throwingMapper.createSpecific(Argument.of(JacksonIoFailTarget))
+        throwingMapper.readValue('{"trigger":"go"}', JacksonFallbackWaveHolder)
+        JsonMapper deferredLookupFail = JacksonFallbackWaveState.LOOKUP_FAIL.get()
+        JsonMapper deferredCreateFail = JacksonFallbackWaveState.CREATE_SPECIFIC_FAIL.get()
+        JsonMapper deferredIoFail = JacksonFallbackWaveState.IO_FAIL.get()
+
+        then: 'lookup failures produce identical results on write, read, and update'
+        deferredLookupFail != null
+        deferredLookupFail.writeValueAsString(new JacksonFallbackTarget(name: 'alpha')) ==
+            eagerLookupFail.writeValueAsString(new JacksonFallbackTarget(name: 'alpha'))
+        deferredLookupFail.writeValueAsString(new JacksonFallbackTarget(name: 'alpha')) == '{"name":"alpha"}'
+        deferredLookupFail.readValue('{"name":"beta"}', JacksonFallbackTarget).name ==
+            eagerLookupFail.readValue('{"name":"beta"}', JacksonFallbackTarget).name
+        deferredLookupFail.readValue('{"name":"beta"}', JacksonFallbackTarget).name == 'beta'
+
+        when: 'a subsequent call uses an annotated Argument of the same type after an unannotated fallback'
+        def annotatedFallbackArg = annotatedJacksonFallbackArgument()
+        def eagerAnnotatedOut = eagerLookupFail.writeValueAsString(annotatedFallbackArg, new JacksonFallbackTarget(name: 'alpha', secret: 'hidden'))
+        def deferredAnnotatedOut = deferredLookupFail.writeValueAsString(annotatedFallbackArg, new JacksonFallbackTarget(name: 'alpha', secret: 'hidden'))
+        def eagerAnnotatedIn = eagerLookupFail.readValue('{"name":"beta","secret":"hidden"}', annotatedFallbackArg)
+        def deferredAnnotatedIn = deferredLookupFail.readValue('{"name":"beta","secret":"hidden"}', annotatedFallbackArg)
+
+        then: 'the fallback is not cached under the unannotated type key and respects caller annotations'
+        deferredAnnotatedOut == eagerAnnotatedOut
+        deferredAnnotatedOut == '{"name":"alpha"}'
+        deferredAnnotatedIn.name == eagerAnnotatedIn.name
+        deferredAnnotatedIn.name == 'beta'
+        eagerAnnotatedIn.secret == null
+        deferredAnnotatedIn.secret == null
+        deferredLookupFail.@serdeCache.size() == 0
+
+        when: 'updating an existing instance through eager and deferred mappers on lookup failure'
+        def eagerExisting = new JacksonFallbackTarget(name: 'before')
+        def deferredExisting = new JacksonFallbackTarget(name: 'before')
+        ((ObjectMapper) eagerLookupFail).updateValue(eagerExisting, Argument.of(JacksonFallbackTarget), '{"name":"gamma"}'.bytes)
+        ((ObjectMapper) deferredLookupFail).updateValue(deferredExisting, Argument.of(JacksonFallbackTarget), '{"name":"gamma"}'.bytes)
+
+        then:
+        deferredExisting.name == eagerExisting.name
+        deferredExisting.name == 'gamma'
+
+        and: 'createSpecific failures also fall back identically on write, read, and update'
+        deferredCreateFail != null
+        deferredCreateFail.writeValueAsString(new JacksonCreateSpecificFailTarget(name: 'c1')) ==
+            eagerCreateFail.writeValueAsString(new JacksonCreateSpecificFailTarget(name: 'c1'))
+        deferredCreateFail.writeValueAsString(new JacksonCreateSpecificFailTarget(name: 'c1')) == '{"name":"c1"}'
+        deferredCreateFail.readValue('{"name":"c2"}', JacksonCreateSpecificFailTarget).name ==
+            eagerCreateFail.readValue('{"name":"c2"}', JacksonCreateSpecificFailTarget).name
+        deferredCreateFail.readValue('{"name":"c2"}', JacksonCreateSpecificFailTarget).name == 'c2'
+
+        when: 'updating an existing instance on createSpecific failure'
+        def eagerCreateExisting = new JacksonCreateSpecificFailTarget(name: 'before')
+        def deferredCreateExisting = new JacksonCreateSpecificFailTarget(name: 'before')
+        ((ObjectMapper) eagerCreateFail).updateValue(eagerCreateExisting, Argument.of(JacksonCreateSpecificFailTarget), '{"name":"c3"}'.bytes)
+        ((ObjectMapper) deferredCreateFail).updateValue(deferredCreateExisting, Argument.of(JacksonCreateSpecificFailTarget), '{"name":"c3"}'.bytes)
+
+        then:
+        deferredCreateExisting.name == eagerCreateExisting.name
+        deferredCreateExisting.name == 'c3'
+
+        when: 'serialization itself fails after specialization succeeds'
+        eagerIoFail.writeValueAsString(new JacksonIoFailTarget(name: 'boom'))
+
+        then: 'eager serialize failure propagates'
+        def eagerSerEx = thrown(SerdeException)
+        eagerSerEx.message.contains('serialize boom')
+
+        when: 'deferred serialization itself fails after specialization succeeds'
+        deferredIoFail.writeValueAsString(new JacksonIoFailTarget(name: 'boom'))
+
+        then: 'deferred serialize failure propagates instead of falling back'
+        def serEx = thrown(SerdeException)
+        serEx.message.contains('serialize boom')
+
+        when: 'eager deserialization itself fails after specialization succeeds'
+        eagerIoFail.readValue('{"name":"boom"}', JacksonIoFailTarget)
+
+        then: 'eager deserialize failure propagates'
+        def eagerDeserEx = thrown(SerdeException)
+        eagerDeserEx.message.contains('deserialize boom')
+
+        when: 'deferred deserialization itself fails after specialization succeeds'
+        deferredIoFail.readValue('{"name":"boom"}', JacksonIoFailTarget)
+
+        then: 'deferred deserialize failure propagates instead of falling back'
+        def deserEx = thrown(SerdeException)
+        deserEx.message.contains('deserialize boom')
+
+        cleanup:
+        JacksonFallbackWaveState.MAPPER.set(null)
+        JacksonFallbackWaveState.LOOKUP_FAIL.set(null)
+        JacksonFallbackWaveState.CREATE_SPECIFIC_FAIL.set(null)
+        JacksonFallbackWaveState.IO_FAIL.set(null)
+        context.close()
+    }
+
+    static class JacksonOverrideWaveState {
+        static final AtomicReference<JacksonJsonMapper> MAPPER = new AtomicReference<>()
+        static final AtomicReference<JsonMapper> SPECIFIC = new AtomicReference<>()
+        static final AtomicReference<JsonMapper> SPECIFIC_REGISTRY_ONLY = new AtomicReference<>()
+    }
+
+    static class JacksonOverrideTrigger {
+        String value
+    }
+
+    @Serdeable
+    @SerdeableGenerated(skip = true)
+    static class JacksonOverrideWaveHolder {
+        JacksonOverrideTrigger trigger
+    }
+
+    @Serdeable
+    @SerdeableGenerated(skip = true)
+    static class JacksonOverrideTarget {
+        String name
+    }
+
+    static class JacksonRegistryOnlyTarget {
+        String name
+    }
+
+    @Singleton
+    @Requires(property = 'spec.name', value = 'jacksonDeferredRegistryOverride')
+    static class AmbiguousJacksonRegistryOnlySerdeA implements Serde<JacksonRegistryOnlyTarget> {
+        @Override
+        void serialize(Encoder encoder, EncoderContext context, Argument<? extends JacksonRegistryOnlyTarget> type, JacksonRegistryOnlyTarget value) throws IOException {
+            throw new AssertionError("Should be overridden by mapper registry")
+        }
+
+        @Override
+        JacksonRegistryOnlyTarget deserialize(Decoder decoder, DecoderContext context, Argument<? super JacksonRegistryOnlyTarget> type) throws IOException {
+            throw new AssertionError("Should be overridden by mapper registry")
+        }
+    }
+
+    @Singleton
+    @Requires(property = 'spec.name', value = 'jacksonDeferredRegistryOverride')
+    static class AmbiguousJacksonRegistryOnlySerdeB implements Serde<JacksonRegistryOnlyTarget> {
+        @Override
+        void serialize(Encoder encoder, EncoderContext context, Argument<? extends JacksonRegistryOnlyTarget> type, JacksonRegistryOnlyTarget value) throws IOException {
+            throw new AssertionError("Should be overridden by mapper registry")
+        }
+
+        @Override
+        JacksonRegistryOnlyTarget deserialize(Decoder decoder, DecoderContext context, Argument<? super JacksonRegistryOnlyTarget> type) throws IOException {
+            throw new AssertionError("Should be overridden by mapper registry")
+        }
+    }
+
+    @Singleton
+    @Internal
+    @Requires(property = 'spec.name', value = 'jacksonDeferredRegistryOverride')
+    static class JacksonOverrideTriggerSerde implements Deserializer<JacksonOverrideTrigger> {
+        @Override
+        Deserializer<JacksonOverrideTrigger> createSpecific(DecoderContext context, Argument<? super JacksonOverrideTrigger> type) {
+            def mapper = JacksonOverrideWaveState.MAPPER.get()
+            if (mapper != null && JacksonOverrideWaveState.SPECIFIC.get() == null) {
+                JacksonOverrideWaveState.SPECIFIC.set(mapper.createSpecific(Argument.of(JacksonOverrideTarget)))
+                JacksonOverrideWaveState.SPECIFIC_REGISTRY_ONLY.set(mapper.createSpecific(Argument.of(JacksonRegistryOnlyTarget)))
+            }
+            return this
+        }
+
+        @Override
+        JacksonOverrideTrigger deserialize(Decoder decoder, DecoderContext context, Argument<? super JacksonOverrideTrigger> type) throws IOException {
+            return new JacksonOverrideTrigger(value: decoder.decodeString())
+        }
+    }
+
+    static class OverridingJacksonRegistry implements SerdeRegistry {
+        @Delegate
+        final SerdeRegistry delegate
+        final AtomicInteger serializerLookups = new AtomicInteger()
+        final AtomicInteger deserializerLookups = new AtomicInteger()
+        final AtomicInteger registryOnlySerializerLookups = new AtomicInteger()
+        final AtomicInteger registryOnlyDeserializerLookups = new AtomicInteger()
+
+        OverridingJacksonRegistry(SerdeRegistry delegate) {
+            this.delegate = delegate
+        }
+
+        @Override
+        <T> Serializer<? super T> findSerializer(Argument<? extends T> forType) throws SerdeException {
+            if (forType.type == JacksonOverrideTarget) {
+                serializerLookups.incrementAndGet()
+                return new Serializer<Object>() {
+                    @Override
+                    void serialize(Encoder encoder, Serializer.EncoderContext ctx, Argument<?> type, Object value) throws IOException {
+                        encoder.encodeString("overridden:${((JacksonOverrideTarget) value).name}")
+                    }
+                }
+            }
+            if (forType.type == JacksonRegistryOnlyTarget) {
+                registryOnlySerializerLookups.incrementAndGet()
+                return new Serializer<Object>() {
+                    @Override
+                    void serialize(Encoder encoder, Serializer.EncoderContext ctx, Argument<?> type, Object value) throws IOException {
+                        encoder.encodeString("registry-only:${((JacksonRegistryOnlyTarget) value).name}")
+                    }
+                }
+            }
+            return delegate.findSerializer(forType)
+        }
+
+        @Override
+        <T> Deserializer<? extends T> findDeserializer(Argument<? extends T> type) throws SerdeException {
+            if (type.type == JacksonOverrideTarget) {
+                deserializerLookups.incrementAndGet()
+                return new UpdatingDeserializer<JacksonOverrideTarget>() {
+                    @Override
+                    JacksonOverrideTarget deserialize(Decoder decoder, Deserializer.DecoderContext ctx, Argument<? super JacksonOverrideTarget> arg) throws IOException {
+                        return new JacksonOverrideTarget(name: "overridden-read:${decoder.decodeString()}")
+                    }
+
+                    @Override
+                    void deserializeInto(Decoder decoder, Deserializer.DecoderContext ctx, Argument<? super JacksonOverrideTarget> arg, JacksonOverrideTarget value) throws IOException {
+                        value.name = "overridden-update:${decoder.decodeString()}"
+                    }
+                }
+            }
+            if (type.type == JacksonRegistryOnlyTarget) {
+                registryOnlyDeserializerLookups.incrementAndGet()
+                return new UpdatingDeserializer<JacksonRegistryOnlyTarget>() {
+                    @Override
+                    JacksonRegistryOnlyTarget deserialize(Decoder decoder, Deserializer.DecoderContext ctx, Argument<? super JacksonRegistryOnlyTarget> arg) throws IOException {
+                        return new JacksonRegistryOnlyTarget(name: "registry-only-read:${decoder.decodeString()}")
+                    }
+
+                    @Override
+                    void deserializeInto(Decoder decoder, Deserializer.DecoderContext ctx, Argument<? super JacksonRegistryOnlyTarget> arg, JacksonRegistryOnlyTarget value) throws IOException {
+                        value.name = "registry-only-update:${decoder.decodeString()}"
+                    }
+                }
+            }
+            return delegate.findDeserializer(type)
+        }
+    }
+
+    static class JacksonFallbackWaveState {
+        static final AtomicReference<JacksonJsonMapper> MAPPER = new AtomicReference<>()
+        static final AtomicReference<JsonMapper> LOOKUP_FAIL = new AtomicReference<>()
+        static final AtomicReference<JsonMapper> CREATE_SPECIFIC_FAIL = new AtomicReference<>()
+        static final AtomicReference<JsonMapper> IO_FAIL = new AtomicReference<>()
+    }
+
+    static class JacksonFallbackTrigger {
+        String value
+    }
+
+    @Serdeable
+    @SerdeableGenerated(skip = true)
+    static class JacksonFallbackWaveHolder {
+        JacksonFallbackTrigger trigger
+    }
+
+    @Serdeable
+    @SerdeableGenerated(skip = true)
+    static class JacksonFallbackTarget {
+        String name
+        String secret
+    }
+
+    private static Argument<JacksonFallbackTarget> annotatedJacksonFallbackArgument() {
+        def metadata = new MutableAnnotationMetadata()
+        metadata.addAnnotation(SerdeConfig.SerIgnored.name, [value: ['secret'] as String[]])
+        return Argument.of(JacksonFallbackTarget, 'jacksonFallbackTarget', metadata)
+    }
+
+    @Serdeable
+    @SerdeableGenerated(skip = true)
+    static class JacksonCreateSpecificFailTarget {
+        String name
+    }
+
+    @Serdeable
+    @SerdeableGenerated(skip = true)
+    static class JacksonIoFailTarget {
+        String name
+    }
+
+    @Singleton
+    @Internal
+    @Requires(property = 'spec.name', value = 'jacksonDeferredRegistryFallback')
+    static class JacksonFallbackTriggerSerde implements Deserializer<JacksonFallbackTrigger> {
+        @Override
+        Deserializer<JacksonFallbackTrigger> createSpecific(DecoderContext context, Argument<? super JacksonFallbackTrigger> type) {
+            def mapper = JacksonFallbackWaveState.MAPPER.get()
+            if (mapper != null && JacksonFallbackWaveState.LOOKUP_FAIL.get() == null) {
+                JacksonFallbackWaveState.LOOKUP_FAIL.set(mapper.createSpecific(Argument.of(JacksonFallbackTarget)))
+                JacksonFallbackWaveState.CREATE_SPECIFIC_FAIL.set(mapper.createSpecific(Argument.of(JacksonCreateSpecificFailTarget)))
+                JacksonFallbackWaveState.IO_FAIL.set(mapper.createSpecific(Argument.of(JacksonIoFailTarget)))
+            }
+            return this
+        }
+
+        @Override
+        JacksonFallbackTrigger deserialize(Decoder decoder, DecoderContext context, Argument<? super JacksonFallbackTrigger> type) throws IOException {
+            return new JacksonFallbackTrigger(value: decoder.decodeString())
+        }
+    }
+
+    static class ThrowingJacksonRegistry implements SerdeRegistry {
+        @Delegate
+        final SerdeRegistry delegate
+
+        ThrowingJacksonRegistry(SerdeRegistry delegate) {
+            this.delegate = delegate
+        }
+
+        @Override
+        <T> Serializer<? super T> findSerializer(Argument<? extends T> forType) throws SerdeException {
+            if (forType.type == JacksonFallbackTarget) {
+                throw new SerdeException("Simulated registry serializer lookup failure")
+            }
+            if (forType.type == JacksonCreateSpecificFailTarget) {
+                return new Serializer<JacksonCreateSpecificFailTarget>() {
+                    @Override
+                    Serializer<JacksonCreateSpecificFailTarget> createSpecific(Serializer.EncoderContext ctx, Argument<? extends JacksonCreateSpecificFailTarget> type) throws SerdeException {
+                        throw new SerdeException("Simulated registry serializer createSpecific failure")
+                    }
+
+                    @Override
+                    void serialize(Encoder encoder, Serializer.EncoderContext ctx, Argument<? extends JacksonCreateSpecificFailTarget> type, JacksonCreateSpecificFailTarget value) throws IOException {
+                        throw new AssertionError("Should not reach serialize")
+                    }
+                }
+            }
+            if (forType.type == JacksonIoFailTarget) {
+                return new Serializer<JacksonIoFailTarget>() {
+                    @Override
+                    void serialize(Encoder encoder, Serializer.EncoderContext ctx, Argument<? extends JacksonIoFailTarget> type, JacksonIoFailTarget value) throws IOException {
+                        throw new SerdeException("serialize boom")
+                    }
+                }
+            }
+            return delegate.findSerializer(forType)
+        }
+
+        @Override
+        <T> Deserializer<? extends T> findDeserializer(Argument<? extends T> type) throws SerdeException {
+            if (type.type == JacksonFallbackTarget) {
+                throw new SerdeException("Simulated registry deserializer lookup failure")
+            }
+            if (type.type == JacksonCreateSpecificFailTarget) {
+                return new Deserializer<JacksonCreateSpecificFailTarget>() {
+                    @Override
+                    Deserializer<JacksonCreateSpecificFailTarget> createSpecific(Deserializer.DecoderContext ctx, Argument<? super JacksonCreateSpecificFailTarget> arg) throws SerdeException {
+                        throw new SerdeException("Simulated registry deserializer createSpecific failure")
+                    }
+
+                    @Override
+                    JacksonCreateSpecificFailTarget deserialize(Decoder decoder, Deserializer.DecoderContext ctx, Argument<? super JacksonCreateSpecificFailTarget> arg) throws IOException {
+                        throw new AssertionError("Should not reach deserialize")
+                    }
+                }
+            }
+            if (type.type == JacksonIoFailTarget) {
+                return new Deserializer<JacksonIoFailTarget>() {
+                    @Override
+                    JacksonIoFailTarget deserialize(Decoder decoder, Deserializer.DecoderContext ctx, Argument<? super JacksonIoFailTarget> arg) throws IOException {
+                        throw new SerdeException("deserialize boom")
+                    }
+                }
+            }
+            return delegate.findDeserializer(type)
+        }
     }
 }

@@ -29,4 +29,8 @@ interface DeserBeanRegistry {
                                            @Nullable Map<String, Argument<?>> typeArguments,
                                            Deserializer.DecoderContext decoderContext) throws SerdeException;
 
+    <T> DeserBean<T> getOrCreateDeserializableBean(Argument<T> type,
+                                                   @Nullable Map<String, Argument<?>> typeArguments,
+                                                   Deserializer.DecoderContext decoderContext) throws SerdeException;
+
 }
