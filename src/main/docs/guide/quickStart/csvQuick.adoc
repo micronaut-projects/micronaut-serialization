@@ -150,6 +150,8 @@ record Employee(String id, @CsvFormat(delimiter = '|') Person person) {
 
 The example writes a `person` column containing `Alice|30`. The inline value never has its own header row; the outer record still uses the property name as the column name. Both backends read the same representation back into the nested bean.
 
+A serializer that the property selects with `@Serdeable.Serializable(using = ...)` can write an object into the cell, and the matching deserializer can read it with `decodeObject`. Both use the column names of the format as keys. If the type of the property has no introspection, its columns are unknown, so set them to be able to read the value back, for example `@CsvFormat(delimiter = '|', columns = {"x", "y"})`.
+
 NOTE: A nested bean is only supported when the property is annotated with ann:serde.csv.annotation.CsvFormat[]. A CSV row is a flat list of cells, so an unannotated nested object has nowhere to go; serialization fails with a `CsvException` that names the offending type rather than silently dropping the property. Flatten the nested values into the outer bean, or annotate the property to encode them inline.
 
 === Explicit headers for lists

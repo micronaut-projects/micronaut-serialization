@@ -213,7 +213,10 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
             .classValue(SerdeConfig.class, SerdeConfig.DESERIALIZER_CLASS).orElse(null);
         if (custom != null) {
             Deserializer<Object> deserializer = context.findCustomDeserializer((Class<? extends Deserializer<Object>>) custom);
-            return new PropertyDeserializer(deserializer.createSpecific(context, arg), customInlineFormat(arg), true);
+            // The deserializer decides whether it reads the cell as text or as an object
+            CsvFormatConfig inlineFormat = arg.getAnnotationMetadata().hasAnnotation(CsvFormat.class)
+                ? CsvIntrospection.formatFor(arg) : null;
+            return new PropertyDeserializer(deserializer.createSpecific(context, arg), inlineFormat, true);
         }
         if (isInlineBeanProperty(arg)) {
             // A nested bean annotated with @CsvFormat is encoded inline in a single cell, which is
@@ -231,24 +234,6 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
             // Fall back to conversion for this property
             return new PropertyDeserializer(null, null, false);
         }
-    }
-
-    /**
-     * Returns the format of a cell that is read by a deserializer the property selects. The
-     * record in the cell is keyed by the names the type declares, not by property names.
-     */
-    private static @Nullable CsvFormatConfig customInlineFormat(Argument<?> arg) {
-        if (!arg.getAnnotationMetadata().hasAnnotation(CsvFormat.class)) {
-            return null;
-        }
-        CsvFormatConfig format = CsvIntrospection.formatFor(arg);
-        CsvFormatConfig declared = CsvIntrospection.formatFor(arg.getType());
-        List<String> keys = new ArrayList<>(format.columns().size());
-        for (int i = 0; i < format.columns().size(); i++) {
-            int index = declared.propertyNames().indexOf(format.propertyNames().get(i));
-            keys.add(index < 0 ? format.columns().get(i) : declared.columns().get(index));
-        }
-        return format.withColumns(format.explicitColumns(), format.columns(), keys);
     }
 
     /**

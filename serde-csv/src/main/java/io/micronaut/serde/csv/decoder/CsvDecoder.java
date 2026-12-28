@@ -152,13 +152,19 @@ public abstract class CsvDecoder extends AbstractStreamDecoder implements CsvStr
      * @throws IOException If the cell cannot be decoded
      */
     public CsvDecoder decodeInlineObject(CsvFormatConfig format) throws IOException {
+        return decodeInlineRecord(format, false);
+    }
+
+    private CsvDecoder decodeInlineRecord(CsvFormatConfig format, boolean keyedByColumn) throws IOException {
         CsvLineDecoder decoder = lineDecoder;
         if (decoder == null) {
             throw createDeserializationException(
                 "Cannot decode the inline CSV value: no CSV line decoder is configured.", currentValue);
         }
         List<@Nullable String> cells = decoder.decodeLine(format, currentValue == null ? "" : currentValue);
-        Map<String, @Nullable String> propertyValues = CsvRecordMappings.rowToPropertyMap(format, cells);
+        Map<String, @Nullable String> propertyValues = keyedByColumn
+            ? CsvRecordMappings.rowToColumnMap(format, cells)
+            : CsvRecordMappings.rowToPropertyMap(format, cells);
         // The value decoder is independent of this row; move past the cell before returning it.
         nextToken();
         // Inherit limits from this decoder to respect mapper-configured limits
@@ -215,7 +221,8 @@ public abstract class CsvDecoder extends AbstractStreamDecoder implements CsvStr
             throw createDeserializationException("Cannot decode the value of '" + currentKey
                 + "' as an object: set the columns of its @CsvFormat.", currentValue);
         }
-        CsvDecoder record = decodeInlineObject(format);
+        // A selected serde reads and writes the column names of the format
+        CsvDecoder record = decodeInlineRecord(format, true);
         return record.decodeObject0(record.currentToken());
     }
 

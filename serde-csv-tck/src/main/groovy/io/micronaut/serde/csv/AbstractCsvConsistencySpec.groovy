@@ -1988,13 +1988,13 @@ abstract class AbstractCsvConsistencySpec extends Specification {
 
     void "a serde selected by a property can write an object into a cell"() {
         given:
-        def value = new CsvObjectCodecs(new CsvObjectCodecs.Point(1, 2))
+        def value = new CsvObjectCodecs(new CsvObjectCodecs.Point(1, 2), new CsvObjectCodecs.Size(3, 4))
 
         when:
         def csv = mapper.writeToString(Argument.of(CsvObjectCodecs), [value])
 
         then:
-        csv == "point\n1|2\n"
+        csv == "point,size\n1|2,3/4\n"
         mapper.readAll(csv, CsvObjectCodecs).toList() == [value]
     }
 

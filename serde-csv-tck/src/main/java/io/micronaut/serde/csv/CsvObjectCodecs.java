@@ -23,14 +23,16 @@ import io.micronaut.serde.Serde;
 import io.micronaut.serde.Serializer;
 import io.micronaut.serde.annotation.Serdeable;
 import io.micronaut.serde.csv.annotation.CsvFormat;
+import io.micronaut.serde.csv.annotation.CsvProperty;
 import jakarta.inject.Singleton;
 
 import java.io.IOException;
 
 /**
- * Has a property whose serde writes an object into the cell.
+ * Has properties whose serdes write an object into the cell.
  *
  * @param point The point
+ * @param size  The size
  */
 @Serdeable
 @CsvFormat(header = CsvFormat.Header.PRESENT)
@@ -38,16 +40,21 @@ public record CsvObjectCodecs(
     @CsvFormat(delimiter = '|', columns = {"x", "y"})
     @Serdeable.Serializable(using = PointSerde.class, as = String.class)
     @Serdeable.Deserializable(using = PointSerde.class, as = String.class)
-    Point point
+    Point point,
+    @CsvFormat(delimiter = '/', columns = {"width", "height"})
+    @Serdeable.Serializable(using = SizeSerde.class)
+    @Serdeable.Deserializable(using = SizeSerde.class)
+    Size size
 ) {
 
     /**
-     * A type without an introspection.
+     * A type with a column name the serde does not use.
      *
      * @param x The first coordinate
      * @param y The second coordinate
      */
-    public record Point(int x, int y) {
+    @Serdeable
+    public record Point(@CsvProperty(name = "east") int x, int y) {
     }
 
     /**
@@ -100,6 +107,43 @@ public record CsvObjectCodecs(
             }
             object.finishStructure();
             return new Point(x, y);
+        }
+    }
+
+    /**
+     * A type without an introspection.
+     *
+     * @param width  The width
+     * @param height The height
+     */
+    public record Size(int width, int height) {
+    }
+
+    /**
+     * Writes a size as an object.
+     */
+    @Singleton
+    public static final class SizeSerde implements Serde<Size> {
+
+        @Override
+        public void serialize(Encoder encoder, EncoderContext context, Argument<? extends Size> type, Size value) throws IOException {
+            Encoder object = encoder.encodeObject(type);
+            object.encodeKey("width");
+            object.encodeInt(value.width());
+            object.encodeKey("height");
+            object.encodeInt(value.height());
+            object.finishStructure();
+        }
+
+        @Override
+        public Size deserialize(Decoder decoder, DecoderContext context, Argument<? super Size> type) throws IOException {
+            Decoder object = decoder.decodeObject(type);
+            object.decodeKey();
+            int width = object.decodeInt();
+            object.decodeKey();
+            int height = object.decodeInt();
+            object.finishStructure();
+            return new Size(width, height);
         }
     }
 }

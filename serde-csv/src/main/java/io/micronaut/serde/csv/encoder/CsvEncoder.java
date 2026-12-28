@@ -21,6 +21,7 @@ import io.micronaut.serde.Encoder;
 import io.micronaut.serde.Keys;
 import io.micronaut.serde.KeysAwareEncoder;
 import io.micronaut.serde.KeysSupport;
+import io.micronaut.serde.config.annotation.SerdeConfig;
 import io.micronaut.serde.csv.CsvUnknownColumnPolicy;
 import io.micronaut.serde.csv.annotation.CsvFormat;
 import io.micronaut.serde.csv.error.CsvException;
@@ -254,7 +255,7 @@ public abstract class CsvEncoder implements Encoder, KeysAwareEncoder {
                 + "@CsvFormat to encode it as a single delimited value.");
         }
         CsvFormatConfig format = CsvIntrospection.formatFor(type);
-        CsvColumnLayout layout = inlineLayout(type.getType(), format);
+        CsvColumnLayout layout = inlineLayout(type, format);
         valueFrames.push(new ValueFrame(columnValues, format, currentKey, layout));
         columnValues = layout == null ? new ArrayList<>() : new ArrayList<>(Collections.nCopies(layout.size(), null));
         return this;
@@ -264,15 +265,27 @@ public abstract class CsvEncoder implements Encoder, KeysAwareEncoder {
      * Returns the layout of an inline value. It is reused for all values of the same type and
      * format in the document.
      */
-    private @Nullable CsvColumnLayout inlineLayout(Class<?> type, CsvFormatConfig format) {
+    private @Nullable CsvColumnLayout inlineLayout(Argument<?> type, CsvFormatConfig format) {
         if (format.columns().isEmpty() && !format.explicitColumns()) {
             return null;
         }
+        boolean custom = type.getAnnotationMetadata()
+            .classValue(SerdeConfig.class, SerdeConfig.SERIALIZER_CLASS).isPresent();
+        InlineType inlineType = new InlineType(type.getType(), format, custom);
+        CsvColumnLayout cached = inlineLayouts.get(inlineType);
+        if (cached != null) {
+            return cached;
+        }
         // The columns can differ from the order of the serializer, which can also omit values.
-        // Only configured columns are a selection that drops the other values.
-        return inlineLayouts.computeIfAbsent(new InlineType(type, format), key -> CsvColumnLayout.of(
-            format.columns(), format.propertyNames(), CsvIntrospection.formatFor(type),
-            format.explicitColumns() ? CsvUnknownColumnPolicy.IGNORE : CsvUnknownColumnPolicy.STRICT));
+        // Configured columns are a selection that drops the other values of a bean. A serde that is
+        // selected by the property reads the cells by column name, so it has to write exactly those.
+        CsvColumnLayout layout = custom
+            ? CsvColumnLayout.of(format.columns(), format.columns(), CsvUnknownColumnPolicy.STRICT)
+            : CsvColumnLayout.of(
+                format.columns(), format.propertyNames(), CsvIntrospection.formatFor(type.getType()),
+                format.explicitColumns() ? CsvUnknownColumnPolicy.IGNORE : CsvUnknownColumnPolicy.STRICT);
+        inlineLayouts.put(inlineType, layout);
+        return layout;
     }
 
     @Override
@@ -434,8 +447,9 @@ public abstract class CsvEncoder implements Encoder, KeysAwareEncoder {
      *
      * @param type   The type of the values
      * @param format The format of the values
+     * @param custom Whether the property selects the serializer
      */
-    private record InlineType(Class<?> type, CsvFormatConfig format) {
+    private record InlineType(Class<?> type, CsvFormatConfig format, boolean custom) {
     }
 
     /**
