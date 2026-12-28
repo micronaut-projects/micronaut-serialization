@@ -1776,6 +1776,17 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         nested == ["Nested1,1\n", "Other,0\n", "Nested2,2\n", "Other,0\n"]
     }
 
+    void "a serializer can write a nested document while the outer document is written"() {
+        given:
+        def values = [
+            new CsvReentrantWrapper("1", new CsvReentrantInner(new CsvReentrantLeaf("first"))),
+            new CsvReentrantWrapper("2", new CsvReentrantInner(new CsvReentrantLeaf("second")))
+        ]
+
+        expect:
+        mapper.writeToString(Argument.of(CsvReentrantWrapper), values) == "1,first\n2,second\n"
+    }
+
     void "ignored properties keep their initial value"() {
         when:
         def value = mapper.readAll("name,source,revision\nAlice,changed,9\n", CsvIgnoredDefaults).first()

@@ -28,10 +28,8 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * Custom serializer for {@link CsvReentrantInner} that performs a nested
- * {@link CsvObjectMapper#writeValueAsBytes} call while the outer encode (of the enclosing
- * {@link CsvReentrantWrapper}) is in progress. Without buffer reentrancy, the nested call would
- * reset the shared {@code ThreadLocal} buffer and clobber the outer serialization, producing
- * corrupted output.
+ * {@link CsvObjectMapper#writeValueAsBytes} call while the enclosing
+ * {@link CsvReentrantWrapper} is being written.
  */
 @Singleton
 @Secondary
@@ -44,8 +42,7 @@ public final class CsvReentrantSerializer implements Serializer<CsvReentrantInne
     public void serialize(Encoder encoder, EncoderContext context,
                           Argument<? extends CsvReentrantInner> type,
                           CsvReentrantInner value) throws IOException {
-        // Nested write while the outer encode is in progress. This used to clobber the shared
-        // ThreadLocal buffer, corrupting the outer CSV output.
+        // Nested write while the outer document is being written
         byte[] leafBytes = mapper.writeValueAsBytes(value.leaf());
         // Strip the trailing newline so the leaf row is embedded as a clean single cell; this
         // keeps the assertion focused on buffer reentrancy rather than CSV quoting of newlines.
