@@ -39,7 +39,7 @@ import java.util.List;
  * @param skipEmptyLines  Whether empty lines are skipped while reading
  * @param trim            Whether column values are trimmed
  * @param shape           The record shape constraint
- * @since 3.2.5
+ * @since 3.3.0
  */
 public record CsvFormatConfig(
     boolean configured,

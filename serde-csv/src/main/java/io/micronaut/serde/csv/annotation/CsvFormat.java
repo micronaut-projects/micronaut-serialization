@@ -47,7 +47,7 @@ import java.lang.annotation.Target;
  * </pre>
  *
  * @see CsvProperty
- * @since 3.2.5
+ * @since 3.3.0
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
@@ -163,7 +163,7 @@ public @interface CsvFormat {
     /**
      * Header handling.
      *
-     * @since 3.2.5
+     * @since 3.3.0
      */
     enum Header {
         /**
@@ -184,7 +184,7 @@ public @interface CsvFormat {
     /**
      * How CSV records map to the target value.
      *
-     * @since 3.2.5
+     * @since 3.3.0
      */
     enum Shape {
         /**

@@ -29,7 +29,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Pre-configured {@link CSVFormat} instances used by the CSV serde.
- * @since 3.2.5
+ * @since 3.3.0
  */
 @Internal
 public final class CsvFormats {

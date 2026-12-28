@@ -26,7 +26,7 @@ import java.util.List;
  * Backend SPI for decoding a single CSV record. Implementations delegate the CSV parsing to the
  * backend library.
  *
- * @since 3.2.5
+ * @since 3.3.0
  */
 @FunctionalInterface
 @Internal

@@ -26,7 +26,7 @@ import java.util.List;
  * Backend SPI for encoding a single CSV record. Implementations delegate the CSV quoting and
  * escaping to the backend library.
  *
- * @since 3.2.5
+ * @since 3.3.0
  */
 @FunctionalInterface
 @Internal

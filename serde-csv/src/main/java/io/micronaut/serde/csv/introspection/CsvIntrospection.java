@@ -44,7 +44,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * CSV mappers both consume the resulting {@link CsvFormatConfig}. Resolution never uses
  * reflection, so it is compatible with GraalVM native images, and the result is cached per
  * type so the serialization hot path only performs a cache lookup.</p>
- * @since 3.2.5
+ * @since 3.3.0
  */
 @Internal
 public final class CsvIntrospection {

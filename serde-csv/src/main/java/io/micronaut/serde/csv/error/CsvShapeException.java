@@ -23,7 +23,7 @@ import java.util.Locale;
 
 /**
  * Exception thrown when CSV record shape doesn't match the expected shape.
- * @since 3.2.5
+ * @since 3.3.0
  */
 public final class CsvShapeException extends CsvException {
 

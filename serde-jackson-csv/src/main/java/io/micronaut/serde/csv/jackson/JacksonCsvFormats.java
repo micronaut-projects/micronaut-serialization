@@ -26,7 +26,7 @@ import tools.jackson.dataformat.csv.CsvSchema;
 /**
  * Builds Jackson CSV schemas from a resolved {@link CsvFormatConfig}.
  *
- * @since 3.2.5
+ * @since 3.3.0
  */
 @Internal
 final class JacksonCsvFormats {

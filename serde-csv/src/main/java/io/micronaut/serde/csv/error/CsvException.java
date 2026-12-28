@@ -22,7 +22,7 @@ import java.io.Serial;
 
 /**
  * Base exception for CSV serialization/deserialization errors.
- * @since 3.2.5
+ * @since 3.3.0
  */
 public class CsvException extends IOException {
 

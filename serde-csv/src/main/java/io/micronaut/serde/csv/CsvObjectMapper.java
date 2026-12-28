@@ -79,7 +79,7 @@ import java.util.Objects;
  * the legacy CsvMapper API and delegates encoding and decoding to backend-specific
  * encoder and decoder implementations.
  *
- * @since 3.2.5
+ * @since 3.3.0
  */
 @SuppressWarnings("checkstyle:DesignForExtension")
 public abstract class CsvObjectMapper implements ObjectMapper {

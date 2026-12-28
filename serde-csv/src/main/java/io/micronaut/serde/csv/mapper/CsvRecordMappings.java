@@ -29,7 +29,7 @@ import java.util.Map;
  * the same column mapping, including {@link io.micronaut.serde.csv.annotation.CsvProperty}
  * renames, ordering, and ignored properties.
  *
- * @since 3.2.5
+ * @since 3.3.0
  */
 @Internal
 public final class CsvRecordMappings {

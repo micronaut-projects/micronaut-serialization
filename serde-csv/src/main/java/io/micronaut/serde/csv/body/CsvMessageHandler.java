@@ -59,7 +59,7 @@ import java.util.Set;
  * {@link MessageBodyHandler} that encodes and decodes CSV using the {@link CsvObjectMapper}.
  *
  * @param <T> The handled type
- * @since 3.2.5
+ * @since 3.3.0
  */
 @Order(CsvMessageHandler.ORDER)
 @Singleton
@@ -317,7 +317,7 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
     /**
      * A {@link Produces} annotation for CSV.
      *
-     * @since 3.2.5
+     * @since 3.3.0
      */
     @Internal
     @Documented
@@ -331,7 +331,7 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
     /**
      * A {@link Consumes} annotation for CSV.
      *
-     * @since 3.2.5
+     * @since 3.3.0
      */
     @Internal
     @Documented

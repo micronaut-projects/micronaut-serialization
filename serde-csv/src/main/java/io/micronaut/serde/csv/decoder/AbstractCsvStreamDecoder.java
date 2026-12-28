@@ -30,7 +30,7 @@ import java.util.Map;
  * in {@link #decodeObject(Argument)}; all primitive {@link Decoder} methods are
  * delegated to the current row decoder by default.</p>
  *
- * @since 3.2.5
+ * @since 3.3.0
  */
 public abstract class AbstractCsvStreamDecoder implements CsvStreamDecoder {
 
