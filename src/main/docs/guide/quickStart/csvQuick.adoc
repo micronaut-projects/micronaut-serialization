@@ -18,14 +18,14 @@ TIP: Add only one backend to an application. Both modules depend on `micronaut-s
 
 With a backend in place you can define an object to be serialized:
 
-snippet::example.Person[project-base="doc-examples/example-csv-java", source="main"]
+snippet::example.Person[project-base="doc-examples/example-csv", source="main"]
 
 <1> ann:serde.annotation.Serdeable[] enables Micronaut Serialization's serialization support, which both backends use for object mapping
 <2> ann:serde.csv.annotation.CsvFormat[] configures the CSV layout; here a header row is written and expected when reading
 
 Inject api:serde.csv.CsvObjectMapper[] to read and write CSV. By default, column names come from the introspected property names and follow the declaration order:
 
-snippet::example.PersonTest[project-base="doc-examples/example-csv-java", tags="mapper", indent=0]
+snippet::example.PersonTest[project-base="doc-examples/example-csv", tags="mapper", indent=0]
 
 Encoding methods such as `writeToString` and `writeValue` return or write a trailing line separator. `readValue` reads a single value and returns `null` for empty input. With a collection type such as `Argument.listOf(Person.class)`, `readValue` and `writeValue` map every element to a record.
 
@@ -121,7 +121,7 @@ NOTE: Both backends honor `@CsvProperty`, including when the type does not decla
 
 `api:serde.csv.CsvObjectMapper[]` defaults to `StandardCharsets.UTF_8`. The no-charset `InputStream`/`OutputStream` overloads use UTF-8, while the `Reader`/`Writer` overloads operate on characters. Binary read and write methods have charset-accepting overloads:
 
-snippet::example.PersonTest[project-base="doc-examples/example-csv-java", tags="charset", indent=0]
+snippet::example.PersonTest[project-base="doc-examples/example-csv", tags="charset", indent=0]
 
 The charset-accepting overloads are `readValue(InputStream, Charset, Argument)`, `readValues(InputStream, Charset, Argument)`, `read(InputStream, Charset, Class)` (plus a `String` charset-name variant), and `writeValues(OutputStream, Charset, Argument, Iterable)` (plus the `CsvHeader` and `CsvListOptions` variants). The `writeValue(OutputStream, ...)` overloads, along with byte-array and `String` methods, use UTF-8. `readValues` and `read` return a lazy `Iterable`.
 
