@@ -35,7 +35,7 @@ micronaut-sourcegen = "2.2.4"
 jackson-dataformat-yaml = "3.3.0"
 jsonassert = "1.5.3"
 xmlunit = "2.14.0"
-protobuf-java = "4.36.2"
+protobuf-java = "4.37.1"
 jtoon = "2.0.4"
 
 # Dependencies used only by Jakarta TCK verification tasks.
