@@ -2048,4 +2048,16 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         csv == "display_name,id\nAlice,1\n"
         mapper.readAll(csv, CsvSerializedOrder).toList() == [value]
     }
+
+    void "an inline map property round trips through a cell"() {
+        given:
+        def value = new CsvInlineMapProperty("1", [color: "Silver", value: "Bluetooth 5.0"])
+
+        when:
+        def csv = mapper.writeToString(Argument.of(CsvInlineMapProperty), [value])
+        def values = mapper.readAll(csv, CsvInlineMapProperty).toList()
+
+        then:
+        values == [value]
+    }
 }

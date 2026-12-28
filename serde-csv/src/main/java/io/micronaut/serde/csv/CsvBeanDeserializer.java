@@ -201,6 +201,20 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
     }
 
     /**
+     * Returns whether the property is a {@link Map} encoded inline in a single cell. A map has no
+     * introspection, so its column names come from the {@link CsvFormat#columns()} of the property
+     * (which are used as the keys of the resulting map, in order). Such a property is read by the
+     * registered map deserializer from the inline object record instead of a raw cell.
+     *
+     * @param arg The property argument
+     * @return {@code true} when the property is an inline map
+     */
+    private static boolean isInlineMapProperty(Argument<?> arg) {
+        return arg.getAnnotationMetadata().hasAnnotation(CsvFormat.class)
+            && Map.class.isAssignableFrom(arg.getType());
+    }
+
+    /**
      * Resolves how a property is read. The result is bound to the context of the document, like
      * this deserializer, so it is reused for all records of the document.
      *
@@ -224,6 +238,13 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
             // even if the nested type has a generated serde, which does not know the cells.
             return new PropertyDeserializer(
                 new CsvBeanDeserializer(arg.getType(), codec, context), CsvIntrospection.formatFor(arg), false);
+        }
+        if (isInlineMapProperty(arg)) {
+            // A map annotated with @CsvFormat is encoded inline as an object-shaped cell. The
+            // columns of the format are the keys of the resulting map, in order. It is read by
+            // the registered map deserializer, which sees the cell as an inline object record.
+            return new PropertyDeserializer(
+                context.findDeserializer(arg).createSpecific(context, arg), CsvIntrospection.formatFor(arg), true);
         }
         try {
             if (CsvObjectMapper.needsCsvBeanSerde(arg.getType())) {
