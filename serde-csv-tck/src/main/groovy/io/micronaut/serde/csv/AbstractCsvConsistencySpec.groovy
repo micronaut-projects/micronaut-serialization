@@ -173,6 +173,7 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         def root = rootCause(e)
         root instanceof CsvException
         root.message.contains("@CsvFormat")
+        root.message.contains(Person.class.name)
     }
 
     void "fallback deserialization failures are not silently swallowed"() {
@@ -447,6 +448,14 @@ abstract class AbstractCsvConsistencySpec extends Specification {
 
         then:
         values == [new CsvWithComments("Bob", 25)]
+    }
+
+    void "only lines starting with # are treated as comments"() {
+        when:
+        def values = mapper.readAll("name,age\n;Alice,30\n//Bob,25\n#Carol,40\n", CsvWithComments).toList()
+
+        then:
+        values == [new CsvWithComments(";Alice", 30), new CsvWithComments("//Bob", 25)]
     }
     void "reads a single line by column position"() {
         when:
@@ -1139,9 +1148,53 @@ abstract class AbstractCsvConsistencySpec extends Specification {
 
         when:
         def read = mapper.read(new ByteArrayInputStream(bytes), StandardCharsets.ISO_8859_1, Person).iterator().next()
+        def readByName = mapper.read(new ByteArrayInputStream(bytes), "ISO-8859-1", Person).iterator().next()
 
         then:
         read == new Person("Zoé", 42)
+        readByName == new Person("Zoé", 42)
+    }
+
+    void "binary and string methods without a charset use UTF-8"() {
+        given:
+        def value = new CsvSinglePerson("Zoé", 42)
+        def type = Argument.of(CsvSinglePerson)
+        def expected = "name,age\nZoé,42\n"
+
+        when:
+        def output = new ByteArrayOutputStream()
+        mapper.writeValue(output, type, value)
+        def outputBytes = output.toByteArray()
+        def typedBytes = mapper.writeValueAsBytes(type, value)
+        def valueBytes = mapper.writeValueAsBytes(value)
+        def singleOutput = new ByteArrayOutputStream()
+        mapper.writeValue(singleOutput, value)
+
+        then:
+        outputBytes == expected.getBytes(StandardCharsets.UTF_8)
+        typedBytes == expected.getBytes(StandardCharsets.UTF_8)
+        valueBytes == expected.getBytes(StandardCharsets.UTF_8)
+        singleOutput.toByteArray() == expected.getBytes(StandardCharsets.UTF_8)
+        mapper.writeToString(type, [value]) == expected
+        mapper.readValue(new ByteArrayInputStream(outputBytes), type) == value
+        mapper.readValue(typedBytes, type) == value
+        mapper.readAll(expected, CsvSinglePerson).toList() == [value]
+    }
+
+    void "reader and writer methods operate on characters"() {
+        given:
+        def value = new Person("Zoé", 42)
+        def type = Argument.of(Person)
+        def header = CsvHeader.of("name", "age")
+        def writer = new StringWriter()
+
+        when:
+        mapper.writeValues(writer, type, [value], header)
+        def csv = writer.toString()
+
+        then:
+        csv == "name,age\nZoé,42\n"
+        mapper.readValues(new StringReader(csv), type, header).toList() == [value]
     }
 
     void "heterogeneous list write projects onto header and fills missing with null"() {
@@ -1535,6 +1588,16 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         mapper.readAll(csv, Person).toList() == [new Person("Alice", 30), new Person("Bob", 25)]
     }
 
+    void "shape constrains reads but not writes"() {
+        given:
+        def values = [new CsvSinglePerson("Alice", 30), new CsvSinglePerson("Bob", 25)]
+        def multi = new CsvMultiPerson("Alice", 30)
+
+        expect:
+        mapper.writeToString(Argument.of(CsvSinglePerson), values) == "name,age\nAlice,30\nBob,25\n"
+        mapper.writeValueAsBytes(Argument.of(CsvMultiPerson), multi) == "name,age\nAlice,30\n".bytes
+    }
+
     void "typed map preserves concrete map class and delegates to registry"() {
         given:
         def csv = "name,age\nAlice,30\n"
@@ -1715,6 +1778,22 @@ abstract class AbstractCsvConsistencySpec extends Specification {
             [kind: "square", label: "s", outer_radius: null, side_length: "4"]
         ].collect { row -> header.columns().collectEntries { [it, row[it]] } }
         mapper.readValues(new ByteArrayInputStream(csv.bytes), StandardCharsets.UTF_8, type, header).toList() == values
+    }
+
+    void "JsonbTypeInfo subtype metadata round trips heterogeneous lists"() {
+        given:
+        def type = Argument.of(CsvJsonbShape)
+        def header = CsvHeader.forType(type, mapper.serdeRegistry)
+        List<CsvJsonbShape> values = [new CsvJsonbCircle("c", 3), new CsvJsonbSquare("s", 4)]
+
+        when:
+        def csv = mapper.writeToString(type, values)
+
+        then:
+        header.columns() as Set == ["kind", "label", "outer_radius", "side_length"] as Set
+        csv == "kind,label,outer_radius,side_length\ncircle,c,3,\nsquare,s,,4\n"
+        mapper.readValues(new StringReader(csv), type, header).toList() == values
+        mapper.readAll(csv, CsvJsonbShape).toList() == values
     }
 
     void "polymorphic records round trip without a supplied header"() {

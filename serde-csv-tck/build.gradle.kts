@@ -10,6 +10,7 @@ dependencies {
 
     compileOnly(mn.micronaut.inject.groovy)
     compileOnly(libs.managed.jackson.dataformat.csv)
+    compileOnly(libs.managed.jakarta.json.bindApi)
 
     api(projects.micronautSerdeCsv)
     api(mn.micronaut.inject.java.test)

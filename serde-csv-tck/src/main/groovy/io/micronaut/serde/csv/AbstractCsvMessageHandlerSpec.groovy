@@ -221,6 +221,28 @@ abstract class AbstractCsvMessageHandlerSpec extends Specification {
         body.any { b -> b == (byte) 0xE9 }
     }
 
+    def "request and response charsets are resolved independently"() {
+        given:
+        // The request is ISO-8859-1 ('é' is 0xE9) while the response is UTF-8 ('é' is 0xC3 0xA9).
+        def csv = "name,age\nZoé,42\n"
+        def requestBytes = csv.getBytes(StandardCharsets.ISO_8859_1)
+
+        when:
+        def exchange = client.toBlocking().exchange(
+                HttpRequest.POST("/csv/echo", requestBytes)
+                        .contentType(new MediaType("text/csv", [charset: "ISO-8859-1"]))
+                        .accept(new MediaType("text/csv", [charset: "UTF-8"])),
+                byte[]
+        )
+
+        then:
+        exchange.status() == HttpStatus.OK
+        def body = exchange.body()
+        body != null
+        new String(body, StandardCharsets.UTF_8) == "Zoé,42\n"
+        body != "Zoé,42\n".getBytes(StandardCharsets.ISO_8859_1)
+    }
+
     def "server generates content type header on csv response"() {
         given:
         def csv = "name,age\nAlice,30\n"

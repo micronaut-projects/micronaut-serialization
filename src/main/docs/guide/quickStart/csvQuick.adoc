@@ -1,4 +1,4 @@
-Micronaut Serialization reads and writes https://en.wikipedia.org/wiki/Comma-separated_values[CSV] through a shared module and one of two backends. The backend only parses and writes the CSV records. Both backends map the records to Java objects with the same serializers and deserializers that Micronaut Serialization generates at build time, so ann:serde.annotation.Serdeable[] types, the other Micronaut Serialization annotations and custom serdes behave the same with either backend.
+Micronaut Serialization reads and writes https://en.wikipedia.org/wiki/Comma-separated_values[CSV] through a shared module and one of two backends. The backend only parses and writes the CSV records. Both backends map the records to Java objects using Micronaut Serialization's serializers and deserializers, so ann:serde.annotation.Serdeable[] types, the other Micronaut Serialization annotations and custom serdes behave the same with either backend.
 
 === Apache Commons CSV
 
@@ -18,14 +18,14 @@ TIP: Add only one backend to an application. Both modules depend on `micronaut-s
 
 With a backend in place you can define an object to be serialized:
 
-snippet::example.Person[project-base="doc-examples/example-csv", source="main"]
+snippet::example.Person[project-base="doc-examples/example-csv-java", source="main"]
 
-<1> ann:serde.annotation.Serdeable[] enables Micronaut Serialization's build-time serializers and deserializers, which both backends use for object mapping
+<1> ann:serde.annotation.Serdeable[] enables Micronaut Serialization's serialization support, which both backends use for object mapping
 <2> ann:serde.csv.annotation.CsvFormat[] configures the CSV layout; here a header row is written and expected when reading
 
 Inject api:serde.csv.CsvObjectMapper[] to read and write CSV. By default, column names come from the introspected property names and follow the declaration order:
 
-snippet::example.PersonTest[project-base="doc-examples/example-csv", tags="mapper", indent=0]
+snippet::example.PersonTest[project-base="doc-examples/example-csv-java", tags="mapper", indent=0]
 
 Encoding methods such as `writeToString` and `writeValue` return or write a trailing line separator. `readValue` reads a single value and returns `null` for empty input. With a collection type such as `Argument.listOf(Person.class)`, `readValue` and `writeValue` map every element to a record.
 
@@ -35,7 +35,7 @@ String-backed iterables (`readAll(String)`) can be iterated independently, inclu
 
 === Controlling the format
 
-ann:serde.csv.annotation.CsvFormat[] controls the delimiter, quote, escape, line separator, null value, empty-line handling, trimming, and record shape:
+ann:serde.csv.annotation.CsvFormat[] controls the header, columns, delimiter, quote, escape, line separator, null value, empty-cell null handling, comment handling, empty-line handling, trimming, and record shape:
 
 [source,java]
 ----
@@ -61,6 +61,10 @@ public record Person(String name, int age) {
 | `{}`
 | Explicit column names and order. When set, header handling is derived from `header` and property declaration order is ignored.
 
+| `allowComments`
+| `false`
+| Whether lines starting with `#` are treated as comments and skipped when reading. Both backends use `#` as the only comment marker.
+
 | `delimiter`
 | `,`
 | Column delimiter.
@@ -81,6 +85,10 @@ public record Person(String name, int age) {
 | empty string
 | Value representing a `null` column.
 
+| `nullOnEmpty`
+| `true`
+| Whether empty or missing column values are deserialized as `null`. When `false`, they are exposed as empty strings instead.
+
 | `skipEmptyLines`
 | `true`
 | Whether empty lines are ignored when reading.
@@ -91,10 +99,10 @@ public record Person(String name, int age) {
 
 | `shape`
 | `INFER`
-| How many CSV records map to the target value. Use `SINGLE` to reject extra records, `FIRST` to ignore them, or `MULTI` to read every record into a collection.
+| How many CSV records map to the target value when reading. `SINGLE` rejects extra records, `FIRST` ignores them, and `MULTI` reads every record.
 |===
 
-NOTE: The `shape` attribute is enforced by `CsvObjectMapper`. For a non-`Iterable` target, `SINGLE` (the default) rejects additional records, `FIRST` ignores them, and `MULTI` is invalid. For an `Iterable` target, `MULTI` (the default) reads every record, `SINGLE` rejects extra records, and `FIRST` reads only the first record.
+NOTE: The `shape` attribute is enforced by `CsvObjectMapper` on reads. For a non-`Iterable` target, `SINGLE` (the default for single-value reads) rejects additional records, `FIRST` ignores them, and `MULTI` is invalid: a single-value `readValue` fails fast with a `CsvShapeException` instead of silently returning the first record — use `readValues` to read every record. For an `Iterable` target, `MULTI` (the default for list reads) reads every record, `SINGLE` rejects extra records, and `FIRST` reads only the first record.
 
 Use ann:serde.csv.annotation.CsvProperty[] to rename a column, force its position, or exclude a property:
 
@@ -111,16 +119,16 @@ NOTE: Both backends honor `@CsvProperty`, including when the type does not decla
 
 === Character encoding
 
-`api:serde.csv.CsvObjectMapper[]` defaults to `StandardCharsets.UTF_8`. Each read/write method has a charset-accepting overload; the no-charset overloads keep the UTF-8 default:
+`api:serde.csv.CsvObjectMapper[]` defaults to `StandardCharsets.UTF_8`. The no-charset `InputStream`/`OutputStream` overloads use UTF-8, while the `Reader`/`Writer` overloads operate on characters. Binary read and write methods have charset-accepting overloads:
 
-snippet::example.PersonTest[project-base="doc-examples/example-csv", tags="charset", indent=0]
+snippet::example.PersonTest[project-base="doc-examples/example-csv-java", tags="charset", indent=0]
 
-The charset-accepting overloads are `writeValues(OutputStream, Charset, Argument, Iterable)`, `readValue(InputStream, Charset, Argument)`, `readValues(InputStream, Charset, Argument)`, and `read(InputStream, Charset, Class)` (plus a `String` charset-name variant). `readValues` and `read` return a lazy `Iterable`.
+The charset-accepting overloads are `readValue(InputStream, Charset, Argument)`, `readValues(InputStream, Charset, Argument)`, `read(InputStream, Charset, Class)` (plus a `String` charset-name variant), and `writeValues(OutputStream, Charset, Argument, Iterable)` (plus the `CsvHeader` and `CsvListOptions` variants). The `writeValue(OutputStream, ...)` overloads, along with byte-array and `String` methods, use UTF-8. `readValues` and `read` return a lazy `Iterable`.
 
 HTTP content-type charset
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The `text/csv` message body handler reads the charset from the request and response content-type (`MediaType.getCharset()`), falling back to UTF-8 when none is present. The same charset decodes the request body and encodes the response body:
+The `text/csv` message body handler uses the charset of the request media type (`MediaType.getCharset()`) when decoding and of the response media type when encoding, falling back to UTF-8 when none is present. The request and response charsets are resolved independently:
 
 [source,java]
 ----
@@ -130,7 +138,7 @@ Person echo(@Body Person person) {
 }
 ----
 
-A client that POSTs `text/csv; charset=ISO-8859-1` causes the server to decode and encode the body with ISO-8859-1.
+A client that sends `Content-Type: text/csv; charset=ISO-8859-1` and `Accept: text/csv; charset=ISO-8859-1` causes the server to decode and encode the body with ISO-8859-1.
 
 === Inline nested beans
 
@@ -154,7 +162,7 @@ A `Map` property can be encoded inline in the same way. The cell contains only t
 
 A serializer that the property selects with `@Serdeable.Serializable(using = ...)` can write an object into the cell, and the matching deserializer can read it with `decodeObject`. Both use the column names of the format as keys. If the type of the property has no introspection, its columns are unknown, so set them to be able to read the value back, for example `@CsvFormat(delimiter = '|', columns = {"x", "y"})`.
 
-NOTE: A nested bean is only supported when the property is annotated with ann:serde.csv.annotation.CsvFormat[]. A CSV row is a flat list of cells, so an unannotated nested object has nowhere to go; serialization fails with a `CsvException` that names the offending type rather than silently dropping the property. Flatten the nested values into the outer bean, or annotate the property to encode them inline.
+NOTE: With its generated serde, a nested bean is only supported when the property is annotated with ann:serde.csv.annotation.CsvFormat[]. A CSV row is a flat list of cells, so an unannotated nested object has nowhere to go; serialization fails with a `CsvException` that names the offending type rather than silently dropping the property. Flatten the nested values into the outer bean, or annotate the property to encode them inline. A custom serializer can instead write a scalar value directly into a single cell without `@CsvFormat`.
 
 === Explicit headers for lists
 
@@ -167,11 +175,11 @@ csv.writeValues(out, StandardCharsets.UTF_8, Argument.of(Person.class), people, 
 Iterable<Person> read = csv.readValues(inputStream, StandardCharsets.UTF_8, Argument.of(Person.class), header);
 ----
 
-Columns outside the header are dropped on write under the default `IGNORE` policy (`CsvUnknownColumnPolicy.STRICT` throws instead); a requested column missing from the file header is an error on read, while a missing cell in a row reads as `null`.
+Under the default `CsvUnknownColumnPolicy.IGNORE`, columns outside the header are dropped on write and extra file columns are ignored on read; `CsvUnknownColumnPolicy.STRICT` passed in `CsvListOptions` throws instead. A requested column that is missing from the file header is an error on read, while a missing cell in a row reads as `null` with the default `nullOnEmpty`.
 
 === Heterogeneous lists
 
-A type with subtype metadata (`@JsonTypeInfo`/`@JsonSubTypes` or `@Serdeable.SubTypes`) can be read/written as a list: each row resolves to its runtime subtype from the discriminator column and maps onto that subtype's columns, including the names set with ann:serde.csv.annotation.CsvProperty[]. The columns are the union of the columns of all subtypes. A `CsvHeader` that is passed explicitly must include the discriminator (hard error otherwise); `CsvHeader.forType` derives the union header across subtypes:
+A type with subtype metadata (for example `@JsonTypeInfo`/`@JsonSubTypes` or `@JsonbTypeInfo`/`@JsonbSubtype`) can be read/written as a list: each row resolves to its runtime subtype from the discriminator column and maps onto that subtype's columns, including the names set with ann:serde.csv.annotation.CsvProperty[]. The columns are the union of the columns of all subtypes. A `CsvHeader` that is passed explicitly must include the discriminator (hard error otherwise); `CsvHeader.forType` derives the union header across subtypes:
 
 [source,csv]
 ----
@@ -207,8 +215,6 @@ public class PersonController {
 }
 ----
 
-The `shape` attribute is enforced by `CsvObjectMapper`. For a non-`Iterable` target, `SINGLE` (the default) rejects additional records, `FIRST` ignores them, and `MULTI` is invalid: a single-value `readValue` fails fast with a `CsvShapeException` instead of silently returning the first record — use `readValues` to read every record. For an `Iterable` target, `MULTI` (the default) reads every record, `SINGLE` rejects extra records, and `FIRST` reads only the first record.
-
 === Native image
 
-CSV format metadata (`@CsvFormat`, `@CsvProperty`, and column order) is read from the compile-time generated `BeanIntrospection`, so column discovery uses no reflection. Object mapping uses the build-time serializers and deserializers with both backends, so types annotated with ann:serde.annotation.Serdeable[] need no reflection configuration.
+CSV format metadata (`@CsvFormat`, `@CsvProperty`, and column order) is read from the compile-time generated `BeanIntrospection`, so column discovery uses no reflection. Object mapping uses the build-time serializers and deserializers when no CSV-specific mapping is needed; types with CSV annotations or renamed columns use the CSV-aware runtime serializers and deserializers, which are driven by the same generated `BeanIntrospection` metadata. With both backends, types annotated with ann:serde.annotation.Serdeable[] therefore need no reflection configuration.
