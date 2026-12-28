@@ -27,7 +27,7 @@ Inject api:serde.csv.CsvObjectMapper[] to read and write CSV. By default, column
 
 snippet::example.PersonTest[project-base="doc-examples/example-csv", tags="mapper", indent=0]
 
-Encoding methods such as `writeToString` and `writeValue` return or write a trailing line separator. `readValue` reads a single value and returns `null` for empty input.
+Encoding methods such as `writeToString` and `writeValue` return or write a trailing line separator. `readValue` reads a single value and returns `null` for empty input. With a collection type such as `Argument.listOf(Person.class)`, `readValue` and `writeValue` map every element to a record.
 
 Reading and writing are streaming: records are decoded and encoded one at a time without buffering all items in memory. The `readValues(InputStream, ...)` and `readValues(Reader, ...)` methods return a lazy `Iterable` that decodes records on demand during iteration. For writing, use the `Writer`-based `writeValues(Writer, ...)` overloads to stream directly to a `Writer` without intermediate buffering.
 

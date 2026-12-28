@@ -233,6 +233,9 @@ public abstract class CsvObjectMapper implements ObjectMapper {
     }
 
     public <T> @Nullable T readValue(InputStream inputStream, Charset charset, Argument<T> type) throws IOException {
+        if (isRecordCollection(type.getType()) && type.getFirstTypeVariable().isPresent()) {
+            return readCollection(inputStream, charset, type, type.getFirstTypeVariable().get());
+        }
         CsvFormat.Shape shape = CsvIntrospection.recordFormatFor(type).shape();
         if (shape == CsvFormat.Shape.INFER) {
             shape = CsvFormat.Shape.SINGLE;
@@ -265,6 +268,61 @@ public abstract class CsvObjectMapper implements ObjectMapper {
                 return result;
             }
         }
+    }
+
+    /**
+     * Checks whether every element of a type is a record. An introspected bean that is also
+     * iterable is a record itself.
+     */
+    private static boolean isRecordCollection(Class<?> type) {
+        return Iterable.class.isAssignableFrom(type)
+            && BeanIntrospector.SHARED.findIntrospection(type).isEmpty();
+    }
+
+    private <T> T readCollection(InputStream inputStream,
+                                 Charset charset,
+                                 Argument<T> type,
+                                 Argument<?> elementType) throws IOException {
+        List<Object> records = new ArrayList<>();
+        try {
+            readValues(inputStream, charset, elementType).forEach(records::add);
+        } catch (UncheckedIOException e) {
+            throw e.getCause();
+        }
+        if (type.getType().isInstance(records)) {
+            return type.getType().cast(records);
+        }
+        try (Deserializer.DecoderContext context = registry.newDecoderContext(view)) {
+            return context.getConversionService().convert(records, type.getType())
+                .orElseThrow(() -> new CsvException("Cannot read CSV records into a " + type.getType().getName()));
+        }
+    }
+
+    /**
+     * Returns the type of the records of a collection. It is taken from the elements if the
+     * declared type does not include it.
+     */
+    @SuppressWarnings("unchecked")
+    private static Argument<Object> recordType(Argument<?> type, Iterable<?> records) throws CsvException {
+        Argument<?> declared = type.getFirstTypeVariable().orElse(null);
+        if (declared != null && declared.getType() != Object.class) {
+            return (Argument<Object>) declared;
+        }
+        Class<?> recordType = null;
+        if (records instanceof Collection<?> collection) {
+            for (Object item : collection) {
+                if (item == null || (recordType != null && recordType != item.getClass())) {
+                    recordType = null;
+                    break;
+                }
+                recordType = item.getClass();
+            }
+        }
+        if (recordType == null) {
+            throw new CsvException("Cannot determine the record type of a " + type.getType().getName()
+                + ". Pass an Argument with the element type.");
+        }
+        return (Argument<Object>) Argument.of(recordType);
     }
 
     private <T> @Nullable T readPolymorphicValue(CsvStreamDecoder decoder, Argument<T> type, CsvFormat.Shape shape) throws IOException {
@@ -331,6 +389,14 @@ public abstract class CsvObjectMapper implements ObjectMapper {
     @Internal
     public <T> void writeValue(OutputStream outputStream, Argument<T> type, @Nullable T object, Charset charset) throws IOException {
         if (object == null) {
+            return;
+        }
+        if (object instanceof Iterable<?> records && isRecordCollection(type.getType())) {
+            if (records instanceof Collection<?> collection && collection.isEmpty()
+                && type.getFirstTypeVariable().isEmpty()) {
+                return;
+            }
+            writeValues(outputStream, charset, recordType(type, records), records);
             return;
         }
         if (isPolymorphic(type)) {
@@ -444,6 +510,10 @@ public abstract class CsvObjectMapper implements ObjectMapper {
                 ? format.writeHeader()
                 : header.writeHeader();
             List<String> columns = header != null ? header.columns() : recordColumns(elementType, format);
+            if (subtypeInfo != null && !columns.contains(subtypeInfo.discriminatorName())) {
+                throw new CsvException("The columns of the polymorphic type " + elementType.getType().getName()
+                    + " do not include the discriminator column '" + subtypeInfo.discriminatorName() + "'");
+            }
             configureColumns(encoder, format, columns, writeHeader, options);
             try (Serializer.EncoderContext context = registry.newEncoderContext(JsonViewUtil.extractView(serdeConfiguration, elementType, view))) {
                 Serializer<? super T> declaredSerializer = null;
@@ -456,6 +526,7 @@ public abstract class CsvObjectMapper implements ObjectMapper {
                 // Single-slot per-row serializer cache by runtime value class for non-heterogeneous
                 // iterables (matches legacy writeValuesLegacy). Resolving only the declared serializer
                 // breaks List<Map> data declared as String, where each row's runtime class differs.
+                Map<Class<?>, CsvBeanSerializer> subtypeSerializers = new HashMap<>();
                 Serializer<Object> cachedSerializer = null;
                 Class<?> cachedType = null;
                 Argument<Object> cachedArgument = null;
@@ -467,7 +538,9 @@ public abstract class CsvObjectMapper implements ObjectMapper {
                         if (declaredSerializer != null && NEEDS_CSV_BEAN_SERDE.get(value.getClass())) {
                             // The registry serializer writes the serialized names, so the CSV mapping
                             // of a subtype needs the CSV-aware serializer and the discriminator.
-                            serializeSubtype(encoder, context, subtypeInfo, value);
+                            CsvBeanSerializer subtypeSerializer = subtypeSerializers.computeIfAbsent(
+                                value.getClass(), subtype -> csvBeanSerializers.get(subtype).forDocument());
+                            serializeSubtype(subtypeSerializer, encoder, context, subtypeInfo, value);
                         } else if (declaredSerializer != null) {
                             declaredSerializer.serialize(encoder, context, elementType, value);
                         } else {
@@ -494,12 +567,13 @@ public abstract class CsvObjectMapper implements ObjectMapper {
         }
     }
 
-    private void serializeSubtype(CsvEncoder encoder,
-                                  Serializer.EncoderContext context,
-                                  @Nullable SubtypeInfo subtypeInfo,
-                                  Object value) throws IOException {
+    private static void serializeSubtype(CsvBeanSerializer serializer,
+                                         CsvEncoder encoder,
+                                         Serializer.EncoderContext context,
+                                         @Nullable SubtypeInfo subtypeInfo,
+                                         Object value) throws IOException {
         Class<?> valueType = value.getClass();
-        csvBeanSerializers.get(valueType).serialize(
+        serializer.serialize(
             encoder,
             context,
             Argument.of(valueType),
@@ -567,7 +641,7 @@ public abstract class CsvObjectMapper implements ObjectMapper {
 
     private Serializer<Object> resolveSerializer(Encoder encoder, Class<?> valueType, Argument<Object> valueArg, Serializer.EncoderContext context) throws IOException {
         if (encoder instanceof CsvEncoder && NEEDS_CSV_BEAN_SERDE.get(valueType)) {
-            return csvBeanSerializers.get(valueType);
+            return csvBeanSerializers.get(valueType).forDocument();
         }
         return context.findSerializer(valueArg).createSpecific(context, valueArg);
     }
@@ -764,7 +838,7 @@ public abstract class CsvObjectMapper implements ObjectMapper {
             if (encoder instanceof CsvEncoder && NEEDS_CSV_BEAN_SERDE.get(type.getType())) {
                 // The registry serde does not understand CSV column semantics (renames, order,
                 // ignores or inline cells), so use the CSV-aware runtime serde for this format.
-                serializer = csvBeanSerializers.get(type.getType());
+                serializer = csvBeanSerializers.get(type.getType()).forDocument();
             } else {
                 serializer = context.findSerializer(type).createSpecific(context, type);
             }
@@ -983,7 +1057,11 @@ public abstract class CsvObjectMapper implements ObjectMapper {
                         close();
                     }
                 } catch (IOException e) {
+                    close();
                     throw new UncheckedIOException(e);
+                } catch (RuntimeException e) {
+                    close();
+                    throw e;
                 }
             }
             return available;
@@ -1054,7 +1132,12 @@ public abstract class CsvObjectMapper implements ObjectMapper {
                 count++;
                 return result;
             } catch (IOException e) {
+                // The caller has no way to release the document
+                close();
                 throw new UncheckedIOException(e);
+            } catch (RuntimeException e) {
+                close();
+                throw e;
             }
         }
 

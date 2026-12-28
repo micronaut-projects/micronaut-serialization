@@ -220,9 +220,10 @@ public class JacksonCsvDecoder extends AbstractCsvStreamDecoder {
             throw new CsvException("Row has " + cells.size() + " cells but header has only " +
                 cols.size() + " columns. Use CsvUnknownColumnPolicy.STRICT to enforce width.");
         }
-        Map<String, @Nullable String> row = new LinkedHashMap<>(Math.min(cells.size(), cols.size()));
-        for (int i = 0; i < cells.size() && i < cols.size(); i++) {
-            row.put(cols.get(i), cells.get(i));
+        Map<String, @Nullable String> row = new LinkedHashMap<>(cols.size());
+        for (int i = 0; i < cols.size(); i++) {
+            // A short row still has all columns
+            row.put(cols.get(i), i < cells.size() ? cells.get(i) : null);
         }
         currentRowMap = row;
         return true;

@@ -51,6 +51,8 @@ import java.util.List;
 @SuppressWarnings("checkstyle:DesignForExtension")
 public abstract class CsvEncoder implements Encoder, KeysAwareEncoder {
 
+    private static final int CSV_KEYS_INDEX = KeysSupport.indexOf(new CsvKeysProvider());
+
     protected String currentKey = "";
     private @Nullable CsvLineEncoder lineEncoder;
     private char delimiter = CsvFormatConfig.DEFAULT.delimiter();
@@ -296,11 +298,7 @@ public abstract class CsvEncoder implements Encoder, KeysAwareEncoder {
 
     @Override
     public void encodeKey(Keys keys, int index) throws IOException {
-        // Use the CSV KeysProvider contributor index, computed at build time.
-        // If the provider is registered (via META-INF/services/io.micronaut.serde.KeysProvider),
-        // CSV_KEYS_INDEX will be its position in the service loader order;
-        // otherwise it falls back to 0 (the current behavior).
-        String key = (String) KeysSupport.get(keys, CsvKeysProvider.CSV_KEYS_INDEX)[index];
+        String key = (String) KeysSupport.get(keys, CSV_KEYS_INDEX)[index];
         encodeKey(key);
     }
 

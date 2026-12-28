@@ -146,7 +146,7 @@ public final class CsvRecordMappings {
             return null;
         }
         String normalized = config.trim() ? value.trim() : value;
-        return normalized.equals(config.nullValue()) ? null : normalized;
+        return normalized.equals(config.nullValue()) || (normalized.isEmpty() && config.nullOnEmpty()) ? null : normalized;
     }
 
     /**

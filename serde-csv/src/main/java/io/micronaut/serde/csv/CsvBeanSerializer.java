@@ -52,6 +52,11 @@ public final class CsvBeanSerializer implements Serializer<Object> {
     private final List<String> columns;
     private final List<@Nullable ColumnProperty> properties;
     private final Function<Class<?>, CsvBeanSerializer> beanSerializerFactory;
+    /**
+     * The property serializers of the document this instance is bound to, resolved when a property
+     * is first written, or {@code null} if this is the instance shared between documents.
+     */
+    private final @Nullable PropertySerializer @Nullable [] propertySerializers;
 
     public CsvBeanSerializer(Class<?> type) {
         this(type, CsvBeanSerializer::new);
@@ -60,6 +65,7 @@ public final class CsvBeanSerializer implements Serializer<Object> {
     CsvBeanSerializer(Class<?> type, Function<Class<?>, CsvBeanSerializer> beanSerializerFactory) {
         this.type = type;
         this.beanSerializerFactory = beanSerializerFactory;
+        this.propertySerializers = null;
         BeanIntrospection<?> bi = BeanIntrospector.SHARED.findIntrospection(type).orElse(null);
         this.introspection = bi;
         CsvFormatConfig f = CsvIntrospection.formatFor(type);
@@ -72,6 +78,30 @@ public final class CsvBeanSerializer implements Serializer<Object> {
             this.columns = cols;
             this.properties = resolveProperties(bi, cols, propNames);
         }
+    }
+
+    private CsvBeanSerializer(CsvBeanSerializer shared) {
+        this.type = shared.type;
+        this.introspection = shared.introspection;
+        this.columns = shared.columns;
+        this.properties = shared.properties;
+        this.beanSerializerFactory = shared.beanSerializerFactory;
+        this.propertySerializers = new PropertySerializer[shared.columns.size()];
+    }
+
+    /**
+     * Returns a serializer for the records of one document. It resolves each property serializer
+     * once instead of once per record, so it must only be used with the context of the document.
+     *
+     * @return The serializer for one document
+     */
+    CsvBeanSerializer forDocument() {
+        return new CsvBeanSerializer(this);
+    }
+
+    @Override
+    public Serializer<Object> createSpecific(Serializer.EncoderContext context, Argument<? extends Object> type) {
+        return forDocument();
     }
 
     @Override
@@ -142,12 +172,24 @@ public final class CsvBeanSerializer implements Serializer<Object> {
             csvEncoder.addColumn(columns.get(index), value);
             return;
         }
-        Serializer<?> serializer = resolveSerializer(context, arg);
+        Serializer<?> serializer = propertySerializer(context, index, arg);
         if (serializer == null) {
             csvEncoder.addColumn(columns.get(index), value);
             return;
         }
         serializeWith(csvEncoder, context, arg, value, serializer);
+    }
+
+    private @Nullable Serializer<?> propertySerializer(Serializer.EncoderContext context, int index, Argument<?> arg) {
+        if (propertySerializers == null) {
+            return resolveSerializer(context, arg);
+        }
+        PropertySerializer resolved = propertySerializers[index];
+        if (resolved == null) {
+            resolved = new PropertySerializer(resolveSerializer(context, arg));
+            propertySerializers[index] = resolved;
+        }
+        return resolved.serializer();
     }
 
     /**
@@ -164,7 +206,7 @@ public final class CsvBeanSerializer implements Serializer<Object> {
         try {
             Argument<Object> objectArg = (Argument<Object>) arg;
             return CsvObjectMapper.needsCsvBeanSerde(arg.getType())
-                ? beanSerializerFactory.apply(arg.getType())
+                ? beanSerializerFactory.apply(arg.getType()).forDocument()
                 : context.findSerializer(objectArg).createSpecific(context, objectArg);
         } catch (Exception e) {
             // If serializer creation fails, fall back to a direct column write.
@@ -239,6 +281,14 @@ public final class CsvBeanSerializer implements Serializer<Object> {
     @Override
     public String toString() {
         return "CsvBeanSerializer[" + type.getName() + ']';
+    }
+
+    /**
+     * The resolved serializer of a property.
+     *
+     * @param serializer The serializer, or {@code null} when the value is written as a raw cell
+     */
+    private record PropertySerializer(@Nullable Serializer<?> serializer) {
     }
 
     /**

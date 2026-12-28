@@ -35,6 +35,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -65,6 +66,7 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
     private final CsvLineDecoder codec;
     private final Deserializer.DecoderContext context;
     private final TypePlan plan;
+    private final Map<String, PropertyDeserializer> propertyDeserializers = new HashMap<>();
 
     public CsvBeanDeserializer(Class<?> type, CsvLineDecoder codec, Deserializer.DecoderContext context) {
         this.type = type;
@@ -151,29 +153,27 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
         };
     }
 
+    @SuppressWarnings("unchecked")
     private Object decodeProperty(PropertyPlan property, String cell, CsvDecoder rowDecoder) throws IOException {
         BeanProperty<?, ?> bp = property.property();
         CsvFormatConfig fmt = plan.format();
         String normalized = fmt.trim() ? cell.trim() : cell;
         Argument<Object> arg = property.argument();
-        Deserializer<?> deserializer = propertyDeserializer(arg);
+        PropertyDeserializer resolved = propertyDeserializers.get(bp.getName());
+        if (resolved == null) {
+            resolved = propertyDeserializer(arg);
+            propertyDeserializers.put(bp.getName(), resolved);
+        }
+        Deserializer<?> deserializer = resolved.deserializer();
         if (deserializer != null) {
             // The decoder is positioned at the cell value so inherited coercion applies, and it
             // continues with the limits of the row so nested records are bounded.
             CsvDecoder propDecoder = rowDecoder.decodeCell(bp.getName(), normalized, fmt.nullOnEmpty(), codec);
-            Object result;
-            if (isInlineBeanProperty(arg)) {
-                // A nested bean annotated with @CsvFormat is encoded inline in a single cell.
-                // Parse the cell using the property's format and hand the nested deserializer a
-                // decoder positioned at the resulting record. Always use CsvBeanDeserializer for
-                // inline beans to ensure CSV token stream compatibility, even if the nested type
-                // has a generated serde (which expects JSON tokens).
-                CsvDecoder inlineDecoder = propDecoder.decodeInlineObject(CsvIntrospection.formatFor(arg));
-                Deserializer<?> inlineDeserializer = new CsvBeanDeserializer(arg.getType(), codec, context);
-                result = inlineDeserializer.deserializeNullable(inlineDecoder, context, arg);
-            } else {
-                result = deserializer.deserializeNullable(propDecoder, context, arg);
+            CsvFormatConfig inlineFormat = resolved.inlineFormat();
+            if (inlineFormat != null) {
+                propDecoder = propDecoder.decodeInlineObject(inlineFormat);
             }
+            Object result = ((Deserializer<Object>) deserializer).deserializeNullable(propDecoder, context, arg);
             if (result != null) {
                 return result;
             }
@@ -200,23 +200,39 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
     }
 
     /**
-     * Resolves the deserializer of a property. Deserializers are bound to the context of the
-     * row being decoded, and each property is decoded at most once per row, so the result is
-     * used directly instead of being cached.
+     * Resolves how a property is read. The result is bound to the context of the document, like
+     * this deserializer, so it is reused for all records of the document.
      *
      * @param arg The property argument
-     * @return The deserializer, or {@code null} when the property falls back to conversion
+     * @return The resolved deserializer
      */
-    private @Nullable Deserializer<?> propertyDeserializer(Argument<Object> arg) {
+    private PropertyDeserializer propertyDeserializer(Argument<Object> arg) {
+        if (isInlineBeanProperty(arg)) {
+            // A nested bean annotated with @CsvFormat is encoded inline in a single cell, which is
+            // parsed with the format of the property. It is always read by a CsvBeanDeserializer,
+            // even if the nested type has a generated serde, which does not know the cells.
+            return new PropertyDeserializer(
+                new CsvBeanDeserializer(arg.getType(), codec, context), CsvIntrospection.formatFor(arg));
+        }
         try {
             if (CsvObjectMapper.needsCsvBeanSerde(arg.getType())) {
-                return new CsvBeanDeserializer(arg.getType(), codec, context);
+                return new PropertyDeserializer(new CsvBeanDeserializer(arg.getType(), codec, context), null);
             }
-            return context.findDeserializer(arg).createSpecific(context, arg);
+            return new PropertyDeserializer(context.findDeserializer(arg).createSpecific(context, arg), null);
         } catch (Exception ignored) {
             // Fall back to conversion for this property
-            return null;
+            return new PropertyDeserializer(null, null);
         }
+    }
+
+    /**
+     * The resolved deserializer of a property.
+     *
+     * @param deserializer The deserializer, or {@code null} when the value is converted
+     * @param inlineFormat The format of the record in the cell, or {@code null} for other values
+     */
+    private record PropertyDeserializer(@Nullable Deserializer<?> deserializer,
+                                        @Nullable CsvFormatConfig inlineFormat) {
     }
 
     /**

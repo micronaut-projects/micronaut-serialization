@@ -1856,4 +1856,69 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         def valueError = thrown(Exception)
         rootCause(valueError).message.contains("Maximum depth exceeded")
     }
+
+    void "empty cells are null in addition to the configured marker"() {
+        expect:
+        mapper.readAll("name,nickname\nA,NULL\nB,\nC,c\n", CsvNullMarker).toList() == [
+            new CsvNullMarker("A", null), new CsvNullMarker("B", null), new CsvNullMarker("C", "c")
+        ]
+    }
+
+    void "missing cells of a short row are handled like empty cells"() {
+        expect:
+        mapper.readAll("name,nickname\nAlice\n", CsvNoNullOnEmpty).toList() == [new CsvNoNullOnEmpty("Alice", "", null)]
+        mapper.readAll("name,nickname\nAlice\n", CsvNullMarker).toList() == [new CsvNullMarker("Alice", null)]
+    }
+
+    void "collections are read and written as records by the single value methods"() {
+        given:
+        def values = [new CsvNullMarker("Alice", "Al"), new CsvNullMarker("Bob", null)]
+        def csv = "name,nickname\nAlice,Al\nBob,NULL\n"
+
+        expect:
+        new String(mapper.writeValueAsBytes(Argument.listOf(CsvNullMarker), values), StandardCharsets.UTF_8) == csv
+        new String(mapper.writeValueAsBytes(values), StandardCharsets.UTF_8) == csv
+        mapper.writeValueAsBytes([]).length == 0
+        mapper.readValue(csv.bytes, Argument.listOf(CsvNullMarker)) == values
+        mapper.readValue(csv.bytes, Argument.setOf(CsvNullMarker)) == values as Set
+        mapper.readValue("name,nickname\n".bytes, Argument.listOf(CsvNullMarker)) == []
+
+        when:
+        mapper.writeValueAsBytes([values[0], new CsvNode("1", null)])
+
+        then:
+        def e = thrown(CsvException)
+        e.message.contains("record type")
+    }
+
+    void "polymorphic records are not written without the discriminator"() {
+        when:
+        mapper.writeToString(Argument.of(CsvShape), [new CsvShapeCircle("a", 1)], ["label", "outer_radius"])
+
+        then:
+        def e = thrown(CsvException)
+        e.message.contains("discriminator column 'kind'")
+    }
+
+    void "the input is closed when a record cannot be read"() {
+        given:
+        def closed = new AtomicInteger()
+        def input = new ByteArrayInputStream("id,child\n1,\n".bytes) {
+            @Override
+            void close() {
+                closed.incrementAndGet()
+            }
+        }
+        def rows = mapper.readValues(input, StandardCharsets.UTF_8, Argument.of(CsvShape)).iterator()
+
+        when:
+        while (rows.hasNext()) {
+            rows.next()
+        }
+
+        then:
+        thrown(Exception)
+        closed.get() > 0
+        !rows.hasNext()
+    }
 }
