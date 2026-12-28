@@ -22,13 +22,13 @@ nullaway = "0.14.3"
 error_prone_core = "2.52.0"
 woodstox = "7.3.0"
 
-micronaut-platform = "5.2.6"
-micronaut = "5.3.2"
-micronaut-discovery = "5.2.0"
-micronaut-oracle-cloud = "6.2.4"
+micronaut-platform = "5.2.11"
+micronaut = "5.3.3"
+micronaut-discovery = "5.3.0"
+micronaut-oracle-cloud = "6.2.5"
 micronaut-reactor = "4.3.0"
 micronaut-validation = "5.2.1"
-micronaut-gradle-plugin = "5.0.2"
+micronaut-gradle-plugin = "5.1.0"
 micronaut-sourcegen = "2.2.4"
 # Only used by the YAML TCK parity suite. Ahead of the platform Jackson line because the YAML
 # schema selection the parity suite needs (YAMLSchema.CORE) arrived in 3.2.0.
