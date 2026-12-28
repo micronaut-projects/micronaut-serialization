@@ -15,8 +15,11 @@
  */
 package io.micronaut.serde.csv
 
+import io.micronaut.context.ApplicationContext
 import io.micronaut.core.beans.BeanIntrospection
 import io.micronaut.core.type.Argument
+import io.micronaut.inject.qualifiers.Qualifiers
+import io.micronaut.serde.ObjectMapper
 import io.micronaut.serde.config.SerdeConfiguration
 import io.micronaut.serde.csv.annotation.CsvFormat
 import io.micronaut.serde.csv.error.CsvException
@@ -35,7 +38,15 @@ import java.util.concurrent.atomic.AtomicReference
 abstract class AbstractCsvConsistencySpec extends Specification {
 
     @Inject
+    ApplicationContext context
+
+    @Inject
     CsvObjectMapper mapper
+
+    void "the csv mapper is available under the csv qualifier"() {
+        expect:
+        context.getBean(ObjectMapper, Qualifiers.byName(CsvObjectMapper.CSV_MAPPER_NAME)) instanceof CsvObjectMapper
+    }
 
     void "csv property rename order and ignore are honored when writing"() {
         when:
