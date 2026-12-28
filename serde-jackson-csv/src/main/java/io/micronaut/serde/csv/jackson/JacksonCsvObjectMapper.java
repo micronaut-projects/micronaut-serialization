@@ -43,6 +43,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * CSV object mapper backed by the Jackson CSV streaming API.
+ */
 @Singleton
 @Secondary
 @Internal

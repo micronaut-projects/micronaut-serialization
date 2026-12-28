@@ -22,9 +22,12 @@ import io.micronaut.core.beans.BeanProperty;
 import io.micronaut.core.type.Argument;
 import io.micronaut.serde.Encoder;
 import io.micronaut.serde.Serializer;
+import io.micronaut.serde.config.annotation.SerdeConfig;
 import io.micronaut.serde.csv.encoder.CsvEncoder;
 import io.micronaut.serde.csv.introspection.CsvFormatConfig;
 import io.micronaut.serde.csv.introspection.CsvIntrospection;
+import io.micronaut.serde.support.util.SerdeAnnotationUtil;
+import io.micronaut.serde.util.SerdePropertyAccess;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
@@ -47,7 +50,7 @@ public final class CsvBeanSerializer implements Serializer<Object> {
     private final Class<?> type;
     private final @Nullable BeanIntrospection<?> introspection;
     private final List<String> columns;
-    private final List<@Nullable BeanProperty<?, ?>> properties;
+    private final List<@Nullable ColumnProperty> properties;
     private final Function<Class<?>, CsvBeanSerializer> beanSerializerFactory;
 
     public CsvBeanSerializer(Class<?> type) {
@@ -73,6 +76,26 @@ public final class CsvBeanSerializer implements Serializer<Object> {
 
     @Override
     public void serialize(Encoder encoder, Serializer.EncoderContext context, Argument<? extends Object> type, Object value) throws IOException {
+        serialize(encoder, context, type, value, null, null);
+    }
+
+    /**
+     * Serializes a record together with the discriminator that identifies its type.
+     *
+     * @param encoder            The encoder
+     * @param context            The encoder context
+     * @param type               The type
+     * @param value              The bean
+     * @param discriminator      The discriminator column, or {@code null} to write none
+     * @param discriminatorValue The discriminator value
+     * @throws IOException If the record cannot be encoded
+     */
+    void serialize(Encoder encoder,
+                   Serializer.EncoderContext context,
+                   Argument<?> type,
+                   Object value,
+                   @Nullable String discriminator,
+                   @Nullable String discriminatorValue) throws IOException {
         if (introspection == null) {
             throw new IOException("No bean introspection for " + this.type);
         }
@@ -80,20 +103,21 @@ public final class CsvBeanSerializer implements Serializer<Object> {
             throw new IOException("The CSV bean serializer requires a CSV encoder");
         }
         CsvEncoder csvEncoder = (CsvEncoder) encoder.encodeObject(type);
+        boolean writeDiscriminator = false;
+        if (discriminator != null && discriminatorValue != null) {
+            writeDiscriminator = true;
+            csvEncoder.encodeKey(discriminator);
+            csvEncoder.encodeString(discriminatorValue);
+        }
         for (int i = 0; i < columns.size(); i++) {
-            BeanProperty<?, ?> property = properties.get(i);
-            // Skip property if it has @JsonView and the current view doesn't match
-            if (property != null) {
-                AnnotationMetadata propMetadata = property.getAnnotationMetadata();
-                if (propMetadata != null) {
-                    Class<?>[] propertyViews = propMetadata.classValues("com.fasterxml.jackson.annotation.JsonView");
-                    if (propertyViews != null && propertyViews.length > 0 && !context.hasView(propertyViews)) {
-                        continue;
-                    }
-                }
-            }
             String column = columns.get(i);
-            Object v = readProperty(property, value);
+            if (writeDiscriminator && column.equals(discriminator)) {
+                continue;
+            }
+            ColumnProperty property = properties.get(i);
+            // A property that is hidden by the view keeps its cell, so the remaining cells of the
+            // record stay aligned with the header
+            Object v = property == null || !property.isWritable(context) ? null : readProperty(property.property(), value);
             csvEncoder.encodeKey(column);
             if (v == null) {
                 csvEncoder.encodeNull();
@@ -163,8 +187,8 @@ public final class CsvBeanSerializer implements Serializer<Object> {
      * can resolve the format of a bean value without the bean serializer inspecting it.
      */
     private @Nullable Argument<?> propertyArgument(int index) {
-        BeanProperty<?, ?> property = properties.get(index);
-        return property == null ? null : property.asArgument();
+        ColumnProperty property = properties.get(index);
+        return property == null ? null : property.property().asArgument();
     }
 
     /**
@@ -175,25 +199,35 @@ public final class CsvBeanSerializer implements Serializer<Object> {
      * @param introspection The bean introspection
      * @param columns       The CSV columns
      * @param propNames     The bean property names aligned with {@code columns}
-     * @return The properties aligned with {@code columns}, with {@code null} for write-only
-     *         or unknown properties
+     * @return The properties aligned with {@code columns}, with {@code null} for unknown properties
+     *         and for properties that must not be written
      */
-    private static List<@Nullable BeanProperty<?, ?>> resolveProperties(BeanIntrospection<?> introspection,
-                                                                        List<String> columns,
-                                                                        List<String> propNames) {
-        List<@Nullable BeanProperty<?, ?>> properties = new ArrayList<>(columns.size());
+    private static List<@Nullable ColumnProperty> resolveProperties(BeanIntrospection<?> introspection,
+                                                                   List<String> columns,
+                                                                   List<String> propNames) {
+        List<@Nullable ColumnProperty> properties = new ArrayList<>(columns.size());
         for (int i = 0; i < columns.size(); i++) {
             String propName = (i < propNames.size()) ? propNames.get(i) : columns.get(i);
-            properties.add(introspection.getProperty(propName).orElse(null));
+            BeanProperty<?, ?> property = introspection.getProperty(propName).orElse(null);
+            if (property == null || !isSerializable(property)) {
+                properties.add(null);
+            } else {
+                properties.add(new ColumnProperty(
+                    property, SerdeAnnotationUtil.resolveViews(introspection, property.getAnnotationMetadata())));
+            }
         }
         return properties;
     }
 
+    private static boolean isSerializable(BeanProperty<?, ?> property) {
+        AnnotationMetadata metadata = property.getAnnotationMetadata();
+        return !CsvIntrospection.isIgnored(property)
+            && !metadata.booleanValue(SerdeConfig.class, SerdeConfig.IGNORED_SERIALIZATION).orElse(false)
+            && SerdePropertyAccess.canSerialize(property, metadata);
+    }
+
     @SuppressWarnings("unchecked")
-    private static @Nullable Object readProperty(@Nullable BeanProperty<?, ?> property, Object value) {
-        if (property == null) {
-            return null;
-        }
+    private static @Nullable Object readProperty(BeanProperty<?, ?> property, Object value) {
         try {
             return ((BeanProperty<Object, Object>) property).get(value);
         } catch (UnsupportedOperationException e) {
@@ -205,5 +239,18 @@ public final class CsvBeanSerializer implements Serializer<Object> {
     @Override
     public String toString() {
         return "CsvBeanSerializer[" + type.getName() + ']';
+    }
+
+    /**
+     * The property that is written to a column.
+     *
+     * @param property The bean property
+     * @param views    The views the property is restricted to
+     */
+    private record ColumnProperty(BeanProperty<?, ?> property, Class<?> @Nullable [] views) {
+
+        boolean isWritable(Serializer.EncoderContext context) {
+            return views == null || context.hasView(views);
+        }
     }
 }

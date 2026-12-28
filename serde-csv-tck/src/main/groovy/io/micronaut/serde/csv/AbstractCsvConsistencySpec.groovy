@@ -16,6 +16,7 @@
 package io.micronaut.serde.csv
 
 import io.micronaut.core.type.Argument
+import io.micronaut.serde.config.SerdeConfiguration
 import io.micronaut.serde.csv.annotation.CsvFormat
 import io.micronaut.serde.csv.error.CsvException
 import io.micronaut.serde.csv.error.CsvShapeException
@@ -1646,5 +1647,213 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         read[0].age == 30
         read[1].name == "Bob"
         read[1].age == 25
+    }
+
+    void "explicit columns are bound by the names in the file header"() {
+        expect:
+        mapper.readAll("id,name\n42,Alice\n", CsvExplicitIgnored).toList() == [new CsvExplicitIgnored("Alice", null, "42")]
+        mapper.readAll("name,id\nAlice,42\n", CsvExplicitIgnored).toList() == [new CsvExplicitIgnored("Alice", null, "42")]
+    }
+
+    void "headerless maps round trip with a supplied header"() {
+        given:
+        def header = new CsvHeader(["id", "name"], CsvFormat.Header.ABSENT)
+        def type = Argument.of(Map)
+        def rows = [[id: "1", name: "Alice"], [id: "2", name: "Bob"]]
+        def output = new ByteArrayOutputStream()
+
+        when:
+        mapper.writeValues(output, StandardCharsets.UTF_8, type, rows, header)
+        def csv = output.toString(StandardCharsets.UTF_8)
+
+        then:
+        csv == "1,Alice\n2,Bob\n"
+        mapper.readValues(new ByteArrayInputStream(csv.bytes), StandardCharsets.UTF_8, type, header).toList() == rows
+        mapper.readValues(new StringReader(csv), type, header).toList() == rows
+        mapper.readAll(csv, Map, header, CsvListOptions.DEFAULT).toList() == rows
+    }
+
+    void "a supplied header names the columns of a renamed property"() {
+        given:
+        def header = CsvHeader.of("full_name", "id")
+
+        when:
+        def values = mapper.readAll("id,full_name\n1,Alice\n", CsvRenamedIgnored, header, CsvListOptions.DEFAULT).toList()
+
+        then:
+        values == [new CsvRenamedIgnored("1", "Alice", null, null, null)]
+    }
+
+    void "polymorphic records round trip renamed subtype columns"() {
+        given:
+        def type = Argument.of(CsvShape)
+        def header = CsvHeader.forType(type, mapper.serdeRegistry)
+        List<CsvShape> values = [new CsvShapeCircle("c", 3), new CsvShapeSquare("s", 4)]
+        def output = new ByteArrayOutputStream()
+
+        when:
+        mapper.writeValues(output, StandardCharsets.UTF_8, type, values, header)
+        def csv = output.toString(StandardCharsets.UTF_8)
+        def records = mapper.readAll(csv.replace(";", ","), Map).toList()
+
+        then:
+        header.columns() as Set == ["kind", "label", "outer_radius", "side_length"] as Set
+        records == [
+            [kind: "circle", label: "c", outer_radius: "3", side_length: null],
+            [kind: "square", label: "s", outer_radius: null, side_length: "4"]
+        ].collect { row -> header.columns().collectEntries { [it, row[it]] } }
+        mapper.readValues(new ByteArrayInputStream(csv.bytes), StandardCharsets.UTF_8, type, header).toList() == values
+    }
+
+    void "polymorphic records round trip without a supplied header"() {
+        given:
+        def type = Argument.of(CsvShape)
+        List<CsvShape> values = [new CsvShapeCircle("c", 3), new CsvShapeSquare("s", 4)]
+
+        when:
+        def csv = mapper.writeToString(type, values)
+        def single = mapper.writeValueAsBytes(type, values[0])
+
+        then:
+        mapper.readAll(csv, CsvShape).toList() == values
+        mapper.readValues(new StringReader(csv), type).toList() == values
+        mapper.readValue(single, type) == values[0]
+
+        when:
+        mapper.readValue(csv.bytes, type)
+
+        then:
+        thrown(CsvShapeException)
+    }
+
+    void "a bean with an inline property round trips through a tree"() {
+        given:
+        def value = new CsvInlineProperty("1", new Person("Alice", 30))
+
+        when:
+        def tree = mapper.writeValueToTree(value)
+
+        then:
+        tree.get("person").isObject()
+        mapper.readValueFromTree(tree, Argument.of(CsvInlineProperty)) == value
+    }
+
+    void "string-backed records with a header can be iterated repeatedly"() {
+        when:
+        def values = mapper.readAll("name,age\nAlice,30\nBob,25\n", Person, CsvHeader.of("name", "age"), CsvListOptions.DEFAULT)
+
+        then:
+        values.toList() == [new Person("Alice", 30), new Person("Bob", 25)]
+        values.toList() == [new Person("Alice", 30), new Person("Bob", 25)]
+    }
+
+    void "a nested write does not affect the document being written"() {
+        given:
+        def nested = []
+        Iterable<Person> people = () -> [1, 2].stream().map { index ->
+            nested << new String(mapper.writeValueAsBytes(new Person("Nested" + index, index)), StandardCharsets.UTF_8)
+            nested << mapper.writeToString(Argument.of(Person), [new Person("Other", 0)])
+            new Person("Outer" + index, index)
+        }.iterator()
+
+        when:
+        def csv = mapper.writeToString(Argument.of(Person), people)
+
+        then:
+        csv == "Outer1,1\nOuter2,2\n"
+        nested == ["Nested1,1\n", "Other,0\n", "Nested2,2\n", "Other,0\n"]
+    }
+
+    void "ignored properties keep their initial value"() {
+        when:
+        def value = mapper.readAll("name,source,revision\nAlice,changed,9\n", CsvIgnoredDefaults).first()
+
+        then:
+        value.name == "Alice"
+        value.source == "initial"
+        value.revision == 7
+    }
+
+    void "explicit columns do not include ignored or write-only properties"() {
+        given:
+        def value = new CsvRenamedIgnored("1", "Alice", "S3CR3T", "S3CR3T", "S3CR3T")
+
+        when:
+        def csv = mapper.writeToString(Argument.of(CsvRenamedIgnored), [value])
+
+        then:
+        csv == "full_name,password,id\nAlice,,1\n"
+        mapper.readAll("full_name,password,id,token,secret\nAlice,pw,1,t,s\n", CsvRenamedIgnored).toList() ==
+            [new CsvRenamedIgnored("1", "Alice", null, null, "pw")]
+    }
+
+    void "views declared on the type apply when writing and reading"() {
+        given:
+        def type = Argument.of(CsvClassView)
+        def value = new CsvClassView("S3CR3T", "Alice")
+        def publicMapper = (CsvObjectMapper) mapper.cloneWithViewClass(CsvViewBean.CsvViews.Public)
+
+        expect:
+        mapper.writeToString(type, [value]) == "secret,name\nS3CR3T,Alice\n"
+        // The hidden cell is empty, so the name stays below its header
+        publicMapper.writeToString(type, [value]) == "secret,name\n,Alice\n"
+        new String(publicMapper.writeValueAsBytes(type, value), StandardCharsets.UTF_8) == "secret,name\n,Alice\n"
+        publicMapper.readAll("secret,name\nS3CR3T,Alice\n", CsvClassView).toList() == [new CsvClassView(null, "Alice")]
+    }
+
+    void "inline formats of properties with the same name are independent"() {
+        given:
+        def person = new Person("Alice", 30)
+        def pipe = new CsvInlineFormats.Pipe(person)
+        def slash = new CsvInlineFormats.Slash(person)
+
+        expect:
+        mapper.writeAsLine(pipe) == ["Alice|30"]
+        mapper.writeAsLine(slash) == ["30/Alice"]
+        mapper.readAll("person\nAlice|30\n", CsvInlineFormats.Pipe).toList() == [pipe]
+        mapper.readAll("person\n30/Alice\n", CsvInlineFormats.Slash).toList() == [slash]
+    }
+
+    void "columns named after another property are not mixed up"() {
+        given:
+        def value = new CsvSwappedNames("A", "B")
+
+        when:
+        def csv = mapper.writeToString(Argument.of(CsvSwappedNames), [value], ["a", "b"])
+
+        then:
+        csv == "a,b\nB,A\n"
+        mapper.readAll(csv, CsvSwappedNames).toList() == [value]
+    }
+
+    void "nested inline records are bounded by the configured depth"() {
+        given:
+        def configuration = Stub(SerdeConfiguration) {
+            getMaximumNestingDepth() >> 2
+        }
+        def limited = (CsvObjectMapper) mapper.cloneWithConfiguration(configuration, null, null)
+        def two = new CsvNode("1", new CsvNode("2", null))
+        def three = new CsvNode("1", new CsvNode("2", new CsvNode("3", null)))
+        def twoCsv = mapper.writeToString(Argument.of(CsvNode), [two])
+        def threeCsv = mapper.writeToString(Argument.of(CsvNode), [three])
+
+        expect:
+        mapper.readAll(threeCsv, CsvNode).toList() == [three]
+        limited.readAll(twoCsv, CsvNode).toList() == [two]
+        limited.readValue(twoCsv.bytes, Argument.of(CsvNode)) == two
+
+        when:
+        limited.readAll(threeCsv, CsvNode).toList()
+
+        then:
+        def listError = thrown(Exception)
+        rootCause(listError).message.contains("Maximum depth exceeded")
+
+        when:
+        limited.readValue(threeCsv.bytes, Argument.of(CsvNode))
+
+        then:
+        def valueError = thrown(Exception)
+        rootCause(valueError).message.contains("Maximum depth exceeded")
     }
 }

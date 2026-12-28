@@ -32,6 +32,9 @@ import java.math.BigInteger;
 import java.nio.charset.Charset;
 import java.util.List;
 
+/**
+ * CSV encoder writing rows with the Jackson CSV streaming generator.
+ */
 @Internal
 public class JacksonCsvEncoder extends CsvEncoder {
 

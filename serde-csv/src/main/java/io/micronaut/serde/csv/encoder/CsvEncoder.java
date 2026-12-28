@@ -248,8 +248,14 @@ public abstract class CsvEncoder implements Encoder, KeysAwareEncoder {
                 + type.getType().getName() + ") as a CSV cell: annotate the property with "
                 + "@CsvFormat to encode it as a single delimited value.");
         }
-        valueFrames.push(new ValueFrame(columnValues, CsvIntrospection.formatFor(type), currentKey));
-        columnValues = new ArrayList<>();
+        CsvFormatConfig format = CsvIntrospection.formatFor(type);
+        CsvColumnLayout layout = null;
+        if (format.explicitColumns()) {
+            // The configured columns can differ from the order of the serializer
+            layout = CsvColumnLayout.of(format.columns(), format.propertyNames(), CsvUnknownColumnPolicy.IGNORE);
+        }
+        valueFrames.push(new ValueFrame(columnValues, format, currentKey, layout));
+        columnValues = layout == null ? new ArrayList<>() : new ArrayList<>(Collections.nCopies(layout.size(), null));
         return this;
     }
 
@@ -375,7 +381,13 @@ public abstract class CsvEncoder implements Encoder, KeysAwareEncoder {
      */
     public void addColumn(String key, @Nullable Object value) throws IOException {
         CsvColumnLayout layout = columnLayout;
-        if (layout != null && valueFrames.isEmpty()) {
+        ValueFrame frame = valueFrames.peek();
+        if (frame != null && frame.layout != null) {
+            Integer idx = frame.layout.indexOf(key);
+            if (idx != null) {
+                columnValues.set(idx, value);
+            }
+        } else if (layout != null && frame == null) {
             Integer idx = layout.indexOf(key);
             if (idx != null) {
                 if (projectedRow != null && idx < projectedRow.size()) {
@@ -405,7 +417,8 @@ public abstract class CsvEncoder implements Encoder, KeysAwareEncoder {
      * @param outer  The cell collection to append the rendered value to
      * @param format The format used to render the value
      * @param key    The property key of the value
+     * @param layout The configured columns of the value, or {@code null} to append the cells
      */
-    private record ValueFrame(List<@Nullable Object> outer, CsvFormatConfig format, String key) {
+    private record ValueFrame(List<@Nullable Object> outer, CsvFormatConfig format, String key, @Nullable CsvColumnLayout layout) {
     }
 }

@@ -44,6 +44,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * CSV decoder reading rows with the Jackson CSV streaming parser.
+ */
 @Internal
 public class JacksonCsvDecoder extends AbstractCsvStreamDecoder {
 
@@ -61,7 +64,7 @@ public class JacksonCsvDecoder extends AbstractCsvStreamDecoder {
     @Nullable
     private volatile Map<String, @Nullable String> currentRowMap;
     @Nullable
-    private Class<?> formatType;
+    private Argument<?> formatType;
     private CsvFormatConfig format = CsvFormatConfig.DEFAULT;
     private CsvRecordMappings.ColumnMapping columnMapping = CsvRecordMappings.mapping(CsvFormatConfig.DEFAULT);
     private final LimitingStream.RemainingLimits streamLimits;
@@ -234,12 +237,11 @@ public class JacksonCsvDecoder extends AbstractCsvStreamDecoder {
      * @return The resolved format
      */
     private CsvFormatConfig formatFor(Argument<?> type) {
-        Class<?> rawType = type.getType();
-        if (formatType != rawType) {
-            CsvFormatConfig resolved = CsvIntrospection.formatFor(rawType);
+        if (formatType != type) {
+            CsvFormatConfig resolved = CsvIntrospection.recordFormatFor(type);
             format = resolved;
             columnMapping = CsvRecordMappings.mapping(resolved);
-            formatType = rawType;
+            formatType = type;
         }
         return format;
     }
@@ -267,8 +269,24 @@ public class JacksonCsvDecoder extends AbstractCsvStreamDecoder {
         if (inputStream == null && reader == null && parser == null) {
             return false;
         }
-        ensureParser(formatFor(type));
+        return hasNextRow(formatFor(type));
+    }
+
+    @Override
+    public boolean hasNextRow(CsvFormatConfig format) {
+        ensureParser(format);
         return currentRowMap != null || loadNextRowQuietly();
+    }
+
+    @Override
+    public Map<String, @Nullable String> nextRow(CsvFormatConfig format) throws IOException {
+        ensureParser(format);
+        if (currentRowMap == null) {
+            loadNextRow();
+        }
+        Map<String, @Nullable String> record = currentRowMap;
+        currentRowMap = null;
+        return record == null ? new LinkedHashMap<>() : record;
     }
 
     private boolean loadNextRowQuietly() {
@@ -285,31 +303,7 @@ public class JacksonCsvDecoder extends AbstractCsvStreamDecoder {
             return currentRow.decodeObject(type);
         }
         CsvFormatConfig config = formatFor(type);
-        ensureParser(config);
-        if (currentRowMap == null) {
-            loadNextRow();
-        }
-        Map<String, @Nullable String> record = currentRowMap;
-        currentRowMap = null;
-        if (record == null) {
-            record = new LinkedHashMap<>();
-        }
-        List<String> columns = headerColumns();
-        if (columns.isEmpty()) {
-            columns = config.columns();
-        }
-        Map<String, @Nullable String> row;
-        if (columns.isEmpty()) {
-            row = record;
-        } else {
-            row = new LinkedHashMap<>(columns.size());
-            for (String column : columns) {
-                if (record.containsKey(column)) {
-                    row.put(column, record.get(column));
-                }
-            }
-        }
-        Map<String, @Nullable String> propertyRow = CsvRecordMappings.toPropertyMap(config, row, columnMapping);
+        Map<String, @Nullable String> propertyRow = CsvRecordMappings.toPropertyMap(config, nextRow(config), columnMapping);
         CsvDecoder rowDecoder = CsvDecoder.forRow(propertyRow, config.nullOnEmpty(), lineDecoder, streamLimits);
         // Don't cache currentRow for Reader-based decoders so each call advances to next row
         if (inputStream != null) {

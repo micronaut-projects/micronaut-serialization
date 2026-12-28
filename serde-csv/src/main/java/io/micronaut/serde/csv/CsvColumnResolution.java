@@ -17,8 +17,8 @@ package io.micronaut.serde.csv;
 
 import io.micronaut.core.beans.BeanIntrospection;
 import io.micronaut.core.beans.BeanProperty;
-import io.micronaut.serde.csv.annotation.CsvProperty;
 import io.micronaut.serde.csv.introspection.CsvFormatConfig;
+import io.micronaut.serde.csv.introspection.CsvIntrospection;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -35,12 +35,12 @@ final class CsvColumnResolution {
 
     static List<String> resolveColumns(CsvFormatConfig fmt, BeanIntrospection<?> introspection) {
         List<String> columns = fmt.columns();
-        if (!columns.isEmpty()) {
+        if (!columns.isEmpty() || fmt.explicitColumns()) {
             return columns;
         }
         List<String> resolved = new ArrayList<>(introspection.getBeanProperties().size());
         for (BeanProperty<?, ?> p : introspection.getBeanProperties()) {
-            if (!isIgnored(p)) {
+            if (!CsvIntrospection.isIgnored(p)) {
                 resolved.add(p.getName());
             }
         }
@@ -53,17 +53,10 @@ final class CsvColumnResolution {
         }
         List<String> resolved = new ArrayList<>(introspection.getBeanProperties().size());
         for (BeanProperty<?, ?> p : introspection.getBeanProperties()) {
-            if (!isIgnored(p)) {
+            if (!CsvIntrospection.isIgnored(p)) {
                 resolved.add(p.getName());
             }
         }
         return resolved;
-    }
-
-    private static boolean isIgnored(BeanProperty<?, ?> property) {
-        return property.getAnnotationMetadata()
-            .findAnnotation(CsvProperty.class)
-            .map(csvProperty -> csvProperty.booleanValue("ignore").orElse(false))
-            .orElse(false);
     }
 }

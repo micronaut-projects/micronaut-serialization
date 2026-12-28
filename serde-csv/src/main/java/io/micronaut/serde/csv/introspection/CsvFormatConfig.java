@@ -90,21 +90,20 @@ public record CsvFormatConfig(
 
     /**
      * Creates a CSV format configuration from a {@link CsvFormat} annotation value and a base format.
+     * The columns are taken from the base format: configured columns have to be resolved against the
+     * properties of the bean, which {@link CsvIntrospection} does before calling this method.
      *
      * @param format The CSV format annotation value
      * @param base   The base format configuration
      * @return The resolved format configuration
      */
     public static CsvFormatConfig of(AnnotationValue<CsvFormat> format, CsvFormatConfig base) {
-        String[] configuredColumns = format.stringValues("columns");
-        List<String> columns = configuredColumns.length > 0 ? List.of(configuredColumns) : base.columns();
-        List<String> propertyNames = configuredColumns.length > 0 ? columns : base.propertyNames();
         return new CsvFormatConfig(
             true,
-            format.enumValue("header", CsvFormat.Header.class).orElse(CsvFormat.Header.INFER),
-            configuredColumns.length > 0,
-            columns,
-            propertyNames,
+            format.contains("header") ? format.enumValue("header", CsvFormat.Header.class).orElse(base.header()) : base.header(),
+            base.explicitColumns(),
+            base.columns(),
+            base.propertyNames(),
             format.contains("delimiter") ? format.charValue("delimiter").orElse(base.delimiter()) : base.delimiter(),
             format.contains("quote") ? format.charValue("quote").orElse(base.quote()) : base.quote(),
             format.contains("escape") ? format.charValue("escape").orElse(base.escape()) : base.escape(),

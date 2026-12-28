@@ -367,4 +367,32 @@ abstract class AbstractCsvMessageHandlerSpec extends Specification {
         body.contains("Alice,30,alice@example.com")
         body.contains("Bob,25,bob@example.com")
     }
+
+    void "maps with a format on the type argument round trip over http"() {
+        when:
+        def body = client.toBlocking().retrieve(
+                HttpRequest.POST("/csv-maps/echo", "name,id\nAlice,1\nBob,2\n")
+                        .contentType(MediaType.TEXT_CSV)
+                        .accept(MediaType.TEXT_CSV),
+                String)
+
+        then:
+        body == "id,name\n1,Alice\n2,Bob\n"
+    }
+
+    void "polymorphic lists round trip over http"() {
+        given:
+        def csv = csvObjectMapper.writeToString(Argument.of(CsvShape), [new CsvShapeCircle("c", 3)])
+
+        when:
+        def body = client.toBlocking().retrieve(
+                HttpRequest.POST("/csv-maps/shapes", csv)
+                        .contentType(MediaType.TEXT_CSV)
+                        .accept(MediaType.TEXT_CSV),
+                String)
+
+        then:
+        csv.contains("outer_radius")
+        body == csv
+    }
 }

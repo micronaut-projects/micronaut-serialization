@@ -115,7 +115,15 @@ public final class CsvRecordMappings {
         return result;
     }
 
-    private static Map<String, @Nullable String> normalizeValues(CsvFormatConfig config, Map<String, @Nullable String> values) {
+    /**
+     * Trims the values and converts the null representation of the format, keeping the keys.
+     *
+     * @param config The resolved CSV format
+     * @param values The values keyed by CSV column name
+     * @return A new map with the normalized values
+     * @since 3.3.0
+     */
+    public static Map<String, @Nullable String> normalizeValues(CsvFormatConfig config, Map<String, @Nullable String> values) {
         Map<String, @Nullable String> result = new LinkedHashMap<>(values.size());
         values.forEach((key, value) -> result.put(key, normalize(config, value)));
         return result;

@@ -6,7 +6,7 @@ import io.micronaut.serde.csv.annotation.CsvFormat;
 
 @Serdeable
 @Introspected(accessKind = Introspected.AccessKind.FIELD)
-@CsvFormat
+@CsvFormat(header = CsvFormat.Header.PRESENT)
 public class FlatUser {
     public Long id;
     public String name;

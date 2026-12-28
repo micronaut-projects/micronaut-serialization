@@ -47,13 +47,6 @@ public final class CsvFormats {
         .get();
 
     /**
-     * Cache of parser formats built by {@link #from(CsvFormatConfig)}: header-aware,
-     * multi-line document parsing (attaches header columns and skips the header record
-     * when {@link CsvFormatConfig#hasHeader()} is true).
-     */
-    private static final ConcurrentHashMap<IdentityKey, CSVFormat> FROM_CACHE = new ConcurrentHashMap<>();
-
-    /**
      * Cache of parser formats built by {@link #parseLineFormat(CsvFormatConfig)}: single
      * inline record parsing with no header handling and empty lines preserved
      * ({@code ignoreEmptyLines=false}).
@@ -70,25 +63,6 @@ public final class CsvFormats {
      * Reused StringWriter for inline line encoding to avoid allocation per inline cell.
      */
     private static final ThreadLocal<StringWriter> LINE_WRITER = ThreadLocal.withInitial(() -> new StringWriter(256));
-
-    /**
-     * Identity-based key wrapper for {@link CsvFormatConfig} to avoid structural hash/equals
-     * in caches. Configs are canonical per type via {@link CsvIntrospection}, so identity
-     * equality is correct and avoids walking 15 components on every lookup.
-     */
-    private record IdentityKey(CsvFormatConfig config) {
-        @Override
-        public int hashCode() {
-            return System.identityHashCode(config);
-        }
-
-        @Override
-        public boolean equals(Object obj) {
-            return this == obj || (obj instanceof IdentityKey(
-                CsvFormatConfig config1
-            ) && this.config == config1);
-        }
-    }
 
     private CsvFormats() {
     }
@@ -119,25 +93,22 @@ public final class CsvFormats {
     }
 
     /**
-     * Builds a parser {@link CSVFormat} from a resolved {@link CsvFormatConfig}.
+     * Builds a parser {@link CSVFormat} from a resolved {@link CsvFormatConfig}. The column names
+     * are read from the header row when there is one, so cells are bound by the names in the file
+     * even if the columns of the format are in a different order.
+     *
+     * <p>The result is not cached: it is only needed once per document, and the header a caller
+     * supplies can make the format specific to that document.</p>
      *
      * @param config The resolved CSV format
      * @return The Apache Commons CSV format
      */
     public static CSVFormat from(CsvFormatConfig config) {
-        return FROM_CACHE.computeIfAbsent(new IdentityKey(config), k -> {
-            CsvFormatConfig c = k.config();
-            CSVFormat.Builder builder = apply(c);
-            if (c.hasHeader()) {
-                if (c.explicitColumns()) {
-                    builder.setHeader(c.columns().toArray(new String[0]));
-                } else {
-                    builder.setHeader();
-                }
-                builder.setSkipHeaderRecord(true);
-            }
-            return builder.get();
-        });
+        CSVFormat.Builder builder = apply(config);
+        if (config.hasHeader()) {
+            builder.setHeader().setSkipHeaderRecord(true);
+        }
+        return builder.get();
     }
 
     /**
@@ -191,6 +162,30 @@ public final class CsvFormats {
     /**
      * Key for {@link #FORMAT_CACHE}: a resolved config plus whether the printer should
      * attach a header row.
+     *
+     * @param configKey  The key of the config
+     * @param withHeader Whether a header row is attached
      */
     private record FormatKey(IdentityKey configKey, boolean withHeader) { }
+
+    /**
+     * Identity-based key wrapper for {@link CsvFormatConfig} to avoid structural hash/equals
+     * in caches. Configs are canonical per type via {@link CsvIntrospection}, so identity
+     * equality is correct and avoids walking 15 components on every lookup.
+     *
+     * @param config The config compared by identity
+     */
+    private record IdentityKey(CsvFormatConfig config) {
+        @Override
+        public int hashCode() {
+            return System.identityHashCode(config);
+        }
+
+        @Override
+        public boolean equals(Object obj) {
+            return this == obj || (obj instanceof IdentityKey(
+                CsvFormatConfig config1
+            ) && this.config == config1);
+        }
+    }
 }

@@ -18,6 +18,7 @@ package io.micronaut.serde.csv;
 import io.micronaut.serde.annotation.Serdeable;
 import io.micronaut.serde.csv.annotation.CsvFormat;
 import io.micronaut.serde.csv.annotation.CsvProperty;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Test fixture: explicit columns but with @CsvProperty(ignore=true) on properties.
@@ -27,7 +28,7 @@ import io.micronaut.serde.csv.annotation.CsvProperty;
 @CsvFormat(columns = {"name", "id"})
 public record CsvExplicitIgnored(
     String name,
-    @CsvProperty(ignore = true) String secret,
+    @CsvProperty(ignore = true) @Nullable String secret,
     String id
 ) {
 }

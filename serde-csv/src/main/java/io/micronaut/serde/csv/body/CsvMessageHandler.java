@@ -52,7 +52,6 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -164,12 +163,16 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
 
     @Nullable
     private CsvHeader deriveHeaderFromType(Argument<?> type, Argument<?> elementType) {
+        if (csvObjectMapper.isPolymorphic(elementType)) {
+            // The columns depend on the subtypes that are present, so they are taken from the body
+            return null;
+        }
         // Try to get columns from @CsvFormat on the element type or on the Argument itself
-        CsvFormatConfig format = CsvIntrospection.formatFor(elementType);
+        CsvFormatConfig format = CsvIntrospection.recordFormatFor(elementType);
         if (!format.columns().isEmpty()) {
             return new CsvHeader(format.columns(), format.header());
         }
-        CsvFormatConfig argFormat = CsvIntrospection.formatFor(type);
+        CsvFormatConfig argFormat = CsvIntrospection.recordFormatFor(type);
         if (!argFormat.columns().isEmpty()) {
             return new CsvHeader(argFormat.columns(), argFormat.header());
         }
@@ -275,33 +278,27 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
             // property introspection. Never infer columns or element type from runtime elements.
             if (elementRawType != null && elementRawType != Object.class && !Map.class.isAssignableFrom(elementRawType)
                     && elementType != null && isBeanType(elementRawType)) {
-                CsvFormatConfig format = CsvIntrospection.formatFor(elementRawType);
-                List<String> columns = !format.columns().isEmpty()
-                    ? format.columns()
-                    : format.propertyNames();
-                if (columns.isEmpty()) {
+                if (!csvObjectMapper.isPolymorphic(elementType)
+                    && CsvIntrospection.recordFormatFor(elementType).columns().isEmpty()) {
                     throw new CodecException("Cannot write CSV list without column information on the element type "
                         + elementRawType.getName() + ". Annotate with @CsvFormat(columns={...}).");
                 }
-                CsvHeader header = new CsvHeader(columns, format.header());
                 @SuppressWarnings("unchecked")
                 Argument<Object> arg = (Argument<Object>) elementType;
-                csvObjectMapper.writeValues(outputStream, charset, arg, iterable, header);
+                csvObjectMapper.writeValues(outputStream, charset, arg, iterable);
                 return;
             }
 
             // Map elements: require @CsvFormat(columns=...) on the element type.
             // Never peek at the first element to derive column names.
             if (elementRawType != null && Map.class.isAssignableFrom(elementRawType) && elementType != null) {
-                CsvFormatConfig format = CsvIntrospection.formatFor(elementRawType);
-                if (format.columns().isEmpty()) {
+                if (CsvIntrospection.recordFormatFor(elementType).columns().isEmpty()) {
                     throw new CodecException("Cannot write CSV list of maps without @CsvFormat(columns=...) on the element type "
                         + elementRawType.getName() + ". Please annotate the element type with @CsvFormat(columns={...}).");
                 }
-                CsvHeader header = new CsvHeader(format.columns(), format.header());
                 @SuppressWarnings("unchecked")
                 Argument<Object> arg = (Argument<Object>) elementType;
-                csvObjectMapper.writeValues(outputStream, charset, arg, iterable, header);
+                csvObjectMapper.writeValues(outputStream, charset, arg, iterable);
                 return;
             }
 

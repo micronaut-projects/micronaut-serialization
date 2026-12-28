@@ -15,24 +15,32 @@
  */
 package io.micronaut.serde.csv;
 
+import io.micronaut.core.annotation.AnnotationMetadata;
 import io.micronaut.core.beans.BeanIntrospection;
 import io.micronaut.core.beans.BeanIntrospector;
 import io.micronaut.core.beans.BeanProperty;
 import io.micronaut.core.type.Argument;
 import io.micronaut.serde.Decoder;
 import io.micronaut.serde.Deserializer;
+import io.micronaut.serde.config.annotation.SerdeConfig;
 import io.micronaut.serde.csv.annotation.CsvFormat;
 import io.micronaut.serde.csv.decoder.CsvDecoder;
 import io.micronaut.serde.csv.decoder.CsvLineDecoder;
+import io.micronaut.serde.csv.error.CsvException;
 import io.micronaut.serde.csv.introspection.CsvFormatConfig;
 import io.micronaut.serde.csv.introspection.CsvIntrospection;
+import io.micronaut.serde.support.util.SerdeAnnotationUtil;
+import io.micronaut.serde.util.SerdePropertyAccess;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 /**
  * CSV-aware {@link Deserializer} for bean types. Drives {@link CsvDecoder} from
@@ -67,7 +75,7 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
 
     @Override
     public Object deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super Object> type) throws IOException {
-        return java.util.Objects.requireNonNull(deserializeNullable(decoder, context, type));
+        return Objects.requireNonNull(deserializeNullable(decoder, context, type));
     }
 
     @Override
@@ -84,154 +92,75 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
         } else {
             objectDecoder = decoder.decodeObject(type);
         }
+        if (!(objectDecoder instanceof CsvDecoder rowDecoder)) {
+            throw new CsvException("The CSV bean deserializer requires a CSV decoder");
+        }
         BeanIntrospection<?> introspection = plan.introspection();
         if (introspection == null) {
-            throw new IOException("No bean introspection for " + this.type);
+            throw new CsvException("No bean introspection for " + this.type.getName());
         }
+        // The rows are keyed by property name
         Map<String, @Nullable String> row = new LinkedHashMap<>();
         String key;
-        while ((key = objectDecoder.decodeKey()) != null) {
-            row.put(key, objectDecoder.decodeNull() ? null : objectDecoder.decodeString());
+        while ((key = rowDecoder.decodeKey()) != null) {
+            row.put(key, rowDecoder.decodeNull() ? null : rowDecoder.decodeString());
         }
-        Map<String, String> propToCol = plan.propToColumn();
-        if (propToCol.isEmpty() && !row.isEmpty()) {
-            // fall back to row keys
-            propToCol = new LinkedHashMap<>();
-            List<String> cols = new ArrayList<>(row.keySet());
-            for (String col : cols) {
-                propToCol.put(col, col);
+        Argument<?>[] constructorArguments = introspection.getConstructorArguments();
+        @Nullable Object[] args = new Object[constructorArguments.length];
+        for (int i = 0; i < constructorArguments.length; i++) {
+            Argument<?> argument = constructorArguments[i];
+            PropertyPlan property = plan.properties().get(argument.getName());
+            if (property != null && property.isReadable(context)) {
+                args[i] = readProperty(property, row, rowDecoder);
+            } else if (argument.isPrimitive()) {
+                // A property that is not read still needs a value to construct the bean
+                args[i] = defaultValue(argument.getType());
             }
         }
-        Map<String, Object> valueByPropName = new LinkedHashMap<>();
-        List<BeanProperty<?, ?>> props = plan.props();
-        for (BeanProperty<?, ?> bp : props) {
-            String propName = bp.getName();
-            String col = propToCol.get(propName);
-            if (col == null) {
-                valueByPropName.put(propName, null);
+        Object instance = introspection.instantiate(args);
+        for (PropertyPlan property : plan.setters()) {
+            // The initial value of a property that is not read is retained
+            if (!property.isReadable(context)) {
                 continue;
             }
-            String cell = row.get(col);
-            if (cell == null) {
-                cell = row.get(propName);
-            }
-            valueByPropName.put(propName, cell == null ? null : decodeProperty(bp, cell));
-        }
-        // Assemble constructor arguments in the order of constructor arguments,
-        // then set remaining writable properties. This handles immutable beans
-        // where constructor parameter order differs from property declaration order.
-        List<Argument<?>> ctorArgs = new ArrayList<>();
-        List<BeanProperty<?, ?>> ctorProps = new ArrayList<>();
-        if (introspection != null) {
-            // Get constructor arguments in declaration order
-            for (Argument<?> ctorArg : introspection.getConstructorArguments()) {
-                String propName = ctorArg.getName();
-                if (propName != null) {
-                    ctorArgs.add(ctorArg);
-                    BeanProperty<?, ?> bp = plan.propMap().get(propName);
-                    if (bp != null) {
-                        ctorProps.add(bp);
-                    }
-                }
-            }
-        }
-        Object[] args = new Object[ctorArgs.size()];
-        for (int i = 0; i < ctorArgs.size(); i++) {
-            args[i] = valueByPropName.get(ctorArgs.get(i).getName());
-        }
-        Object instance;
-        boolean fallbackUsed = false;
-        try {
-            instance = introspection.instantiate(args);
-        } catch (io.micronaut.core.reflect.exception.InstantiationException e) {
-            fallbackUsed = true;
-            try {
-                instance = introspection.instantiate(new Object[0]);
-                // Set constructor properties
-                for (int i = 0; i < ctorArgs.size(); i++) {
-                    String propName = ctorArgs.get(i).getName();
-                    Object v = args[i];
-                    if (propName != null) {
-                        BeanProperty<?, ?> bp = plan.propMap().get(propName);
-                        if (bp != null) {
-                            try {
-                                ((BeanProperty<Object, Object>) bp).set(instance, v);
-                            } catch (UnsupportedOperationException _ignored) {
-                                // read-only property: skip
-                            }
-                        }
-                    }
-                }
-                // Set remaining writable properties not covered by constructor
-                for (BeanProperty<?, ?> bp : props) {
-                    String propName = bp.getName();
-                    if (!ctorProps.contains(bp)) {
-                        Object v = valueByPropName.get(propName);
-                        try {
-                            ((BeanProperty<Object, Object>) bp).set(instance, v);
-                        } catch (UnsupportedOperationException _ignored) {
-                            // read-only property: skip
-                        }
-                    }
-                }
-            } catch (Exception e2) {
-                Object[] defaults = new Object[args.length];
-                System.arraycopy(args, 0, defaults, 0, args.length);
-                try {
-                    instance = introspection.instantiate(defaults);
-                } catch (Exception e3) {
-                    instance = introspection.instantiate(new Object[0]);
-                    for (int i = 0; i < ctorArgs.size(); i++) {
-                        String propName = ctorArgs.get(i).getName();
-                        Object v = defaults[i];
-                        if (propName != null) {
-                            BeanProperty<?, ?> bp = plan.propMap().get(propName);
-                            if (bp != null) {
-                                try {
-                                    ((BeanProperty<Object, Object>) bp).set(instance, v);
-                                } catch (UnsupportedOperationException _ignored) {
-                                }
-                            }
-                        }
-                    }
-                    for (BeanProperty<?, ?> bp : props) {
-                        if (!ctorProps.contains(bp)) {
-                            Object v = valueByPropName.get(bp.getName());
-                            try {
-                                ((BeanProperty<Object, Object>) bp).set(instance, v);
-                            } catch (UnsupportedOperationException _ignored) {
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        // A bean instantiated through its no-arg constructor has no constructor arguments, so
-        // writable properties must be applied here. The fallback path already set them.
-        if (!fallbackUsed) {
-            for (BeanProperty<?, ?> bp : props) {
-                if (!ctorProps.contains(bp)) {
-                    try {
-                        ((BeanProperty<Object, Object>) bp).set(instance, valueByPropName.get(bp.getName()));
-                    } catch (UnsupportedOperationException _ignored) {
-                        // read-only property: skip
-                    }
-                }
+            Object value = readProperty(property, row, rowDecoder);
+            if (value != null || !property.argument().isPrimitive()) {
+                ((BeanProperty<Object, @Nullable Object>) property.property()).set(instance, value);
             }
         }
         return instance;
     }
 
-    private Object decodeProperty(BeanProperty<?, ?> bp, String cell) throws IOException {
+    private @Nullable Object readProperty(PropertyPlan property,
+                                          Map<String, @Nullable String> row,
+                                          CsvDecoder rowDecoder) throws IOException {
+        String cell = row.get(property.property().getName());
+        return cell == null ? null : decodeProperty(property, cell, rowDecoder);
+    }
+
+    private static Object defaultValue(Class<?> primitiveType) {
+        return switch (primitiveType.getName()) {
+            case "boolean" -> false;
+            case "char" -> '\0';
+            case "byte" -> (byte) 0;
+            case "short" -> (short) 0;
+            case "int" -> 0;
+            case "long" -> 0L;
+            case "float" -> 0f;
+            default -> 0d;
+        };
+    }
+
+    private Object decodeProperty(PropertyPlan property, String cell, CsvDecoder rowDecoder) throws IOException {
+        BeanProperty<?, ?> bp = property.property();
         CsvFormatConfig fmt = plan.format();
         String normalized = fmt.trim() ? cell.trim() : cell;
-        Deserializer<?> deserializer = propertyDeserializer(bp);
-        Argument<Object> arg = plan.propArguments().get(bp.getName());
-        if (deserializer != null && arg != null) {
-            CsvDecoder propDecoder = CsvDecoder.forRow(Map.of(bp.getName(), normalized), fmt.nullOnEmpty(), codec);
-            // Position the decoder at the cell value so inherited coercion applies.
-            propDecoder.nextToken(); // START_OBJECT -> KEY
-            propDecoder.nextToken(); // KEY -> STRING
+        Argument<Object> arg = property.argument();
+        Deserializer<?> deserializer = propertyDeserializer(arg);
+        if (deserializer != null) {
+            // The decoder is positioned at the cell value so inherited coercion applies, and it
+            // continues with the limits of the row so nested records are bounded.
+            CsvDecoder propDecoder = rowDecoder.decodeCell(bp.getName(), normalized, fmt.nullOnEmpty(), codec);
             Object result;
             if (isInlineBeanProperty(arg)) {
                 // A nested bean annotated with @CsvFormat is encoded inline in a single cell.
@@ -275,14 +204,10 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
      * row being decoded, and each property is decoded at most once per row, so the result is
      * used directly instead of being cached.
      *
-     * @param bp The bean property
+     * @param arg The property argument
      * @return The deserializer, or {@code null} when the property falls back to conversion
      */
-    private @Nullable Deserializer<?> propertyDeserializer(BeanProperty<?, ?> bp) {
-        Argument<Object> arg = plan.propArguments().get(bp.getName());
-        if (arg == null) {
-            return null;
-        }
+    private @Nullable Deserializer<?> propertyDeserializer(Argument<Object> arg) {
         try {
             if (CsvObjectMapper.needsCsvBeanSerde(arg.getType())) {
                 return new CsvBeanDeserializer(arg.getType(), codec, context);
@@ -302,44 +227,50 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
 
         private final @Nullable BeanIntrospection<?> introspection;
         private final CsvFormatConfig format;
-        private final Map<String, String> propToColumn;
-        private final Map<String, BeanProperty<?, ?>> propMap;
-        private final List<BeanProperty<?, ?>> props;
-        private final Map<String, Argument<Object>> propArguments;
+        private final Map<String, PropertyPlan> properties;
+        private final List<PropertyPlan> setters;
 
-        @SuppressWarnings("unchecked")
         TypePlan(Class<?> type) {
             BeanIntrospection<?> bi = BeanIntrospector.SHARED.findIntrospection(type).orElse(null);
             this.introspection = bi;
             CsvFormatConfig f = CsvIntrospection.formatFor(type);
             this.format = f;
-            List<String> cols;
-            List<String> pNames;
             if (bi == null) {
-                cols = new ArrayList<>(f.columns());
-                pNames = new ArrayList<>(f.propertyNames());
-            } else {
-                cols = CsvColumnResolution.resolveColumns(f, bi);
-                pNames = CsvColumnResolution.resolvePropNames(f, bi, cols);
+                this.properties = Map.of();
+                this.setters = List.of();
+                return;
             }
-            Map<String, String> ptc = new LinkedHashMap<>();
-            for (int i = 0; i < cols.size(); i++) {
-                String col = cols.get(i);
-                String propName = (i < pNames.size()) ? pNames.get(i) : col;
-                ptc.put(propName, col);
+            List<String> columns = CsvColumnResolution.resolveColumns(f, bi);
+            List<String> propertyNames = CsvColumnResolution.resolvePropNames(f, bi, columns);
+            Set<String> mapped = new HashSet<>(propertyNames.isEmpty() ? columns : propertyNames);
+            Set<String> constructorNames = new HashSet<>();
+            for (Argument<?> argument : bi.getConstructorArguments()) {
+                constructorNames.add(argument.getName());
             }
-            this.propToColumn = Map.copyOf(ptc);
-            Map<String, BeanProperty<?, ?>> pm = new LinkedHashMap<>();
-            Map<String, Argument<Object>> args = new LinkedHashMap<>();
-            if (bi != null) {
-                for (BeanProperty<?, ?> bp : bi.getBeanProperties()) {
-                    pm.put(bp.getName(), bp);
-                    args.put(bp.getName(), (Argument<Object>) bp.asArgument());
+            Map<String, PropertyPlan> plans = new LinkedHashMap<>();
+            List<PropertyPlan> writable = new ArrayList<>();
+            for (BeanProperty<?, ?> property : bi.getBeanProperties()) {
+                String name = property.getName();
+                AnnotationMetadata metadata = property.getAnnotationMetadata();
+                if (!mapped.contains(name)
+                    || CsvIntrospection.isIgnored(property)
+                    || metadata.booleanValue(SerdeConfig.class, SerdeConfig.IGNORED_DESERIALIZATION).orElse(false)
+                    || !SerdePropertyAccess.canDeserialize(metadata)) {
+                    continue;
+                }
+                @SuppressWarnings("unchecked")
+                PropertyPlan plan = new PropertyPlan(
+                    property,
+                    (Argument<Object>) property.asArgument(),
+                    SerdeAnnotationUtil.resolveViews(bi, metadata)
+                );
+                plans.put(name, plan);
+                if (!constructorNames.contains(name) && !property.isReadOnly()) {
+                    writable.add(plan);
                 }
             }
-            this.propMap = Map.copyOf(pm);
-            this.propArguments = Map.copyOf(args);
-            this.props = bi == null ? List.of() : List.copyOf(bi.getBeanProperties());
+            this.properties = Map.copyOf(plans);
+            this.setters = List.copyOf(writable);
         }
 
         @Nullable BeanIntrospection<?> introspection() {
@@ -350,20 +281,34 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
             return format;
         }
 
-        Map<String, String> propToColumn() {
-            return propToColumn;
+        /**
+         * Returns the properties that can be read from CSV by name.
+         */
+        Map<String, PropertyPlan> properties() {
+            return properties;
         }
 
-        Map<String, BeanProperty<?, ?>> propMap() {
-            return propMap;
+        /**
+         * Returns the properties that are set after the bean has been constructed.
+         */
+        List<PropertyPlan> setters() {
+            return setters;
         }
+    }
 
-        List<BeanProperty<?, ?>> props() {
-            return props;
-        }
+    /**
+     * A property that has a CSV column.
+     *
+     * @param property The bean property
+     * @param argument The property argument
+     * @param views    The views the property is restricted to
+     */
+    private record PropertyPlan(BeanProperty<?, ?> property,
+                                Argument<Object> argument,
+                                Class<?> @Nullable [] views) {
 
-        Map<String, Argument<Object>> propArguments() {
-            return propArguments;
+        boolean isReadable(Deserializer.DecoderContext context) {
+            return views == null || context.hasView(views);
         }
     }
 }

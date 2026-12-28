@@ -161,6 +161,24 @@ public abstract class CsvDecoder extends AbstractStreamDecoder implements CsvStr
         return forRow(propertyValues, format.nullOnEmpty(), decoder, getLimits());
     }
 
+    /**
+     * Creates a decoder positioned at a single cell of this row, which inherits the remaining
+     * limits of this decoder.
+     *
+     * @param key         The property name
+     * @param value       The cell value
+     * @param nullOnEmpty Whether missing values are decoded as null
+     * @param codec       The codec used to decode a nested record from the cell
+     * @return The decoder positioned at the value
+     * @since 3.3.0
+     */
+    public CsvDecoder decodeCell(String key, String value, boolean nullOnEmpty, @Nullable CsvLineDecoder codec) {
+        CsvDecoder cell = forRow(Map.of(key, value), nullOnEmpty, codec, getLimits());
+        cell.nextToken(); // START_OBJECT -> KEY
+        cell.nextToken(); // KEY -> STRING
+        return cell;
+    }
+
     @Override
     protected String getCurrentKey() {
         return Objects.requireNonNull(currentKey, "Not at a field name");
