@@ -274,7 +274,7 @@ public final class CsvIntrospection {
             if (order >= 0) {
                 hasExplicitOrder = true;
             }
-            columns.add(new Column(name, originalName, originalName, order, index++));
+            columns.add(new Column(name, originalName, serializedName(property), order, index++));
         }
         String[] unifiedOrder = metadata.stringValues(SerdeConfig.META_ANNOTATION_PROPERTY_ORDER);
         if (unifiedOrder.length > 0) {
@@ -296,7 +296,7 @@ public final class CsvIntrospection {
     private static void sortByPropertyOrder(List<Column> columns, String[] order) {
         Set<String> serializedNames = new HashSet<>(columns.size());
         for (Column column : columns) {
-            serializedNames.add(column.propertyName());
+            serializedNames.add(column.serializedName());
         }
         columns.sort(Comparator
             .comparingInt((Column column) -> propertyOrderIndex(order, column, serializedNames))
@@ -306,8 +306,8 @@ public final class CsvIntrospection {
     private static int propertyOrderIndex(String[] order, Column column, Set<String> serializedNames) {
         for (int i = 0; i < order.length; i++) {
             String entry = order[i];
-            if (column.propertyName().equals(entry)
-                || (column.originalName().equals(entry) && !serializedNames.contains(entry))) {
+            if (column.serializedName().equals(entry)
+                || (column.propertyName().equals(entry) && !serializedNames.contains(entry))) {
                 return i;
             }
         }
@@ -325,7 +325,7 @@ public final class CsvIntrospection {
         return BeanIntrospector.SHARED.findIntrospection(type).orElse(null);
     }
 
-    private record Column(String name, String propertyName, String originalName, int order, int index) {
+    private record Column(String name, String propertyName, String serializedName, int order, int index) {
     }
 
     /**

@@ -2036,4 +2036,16 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         def e = thrown(CsvException)
         e.message.contains("Unknown column 'east'")
     }
+
+    void "json property order applies to serialized names"() {
+        given:
+        def value = new CsvSerializedOrder("1", "Alice")
+
+        when:
+        def csv = mapper.writeToString(Argument.of(CsvSerializedOrder), [value])
+
+        then:
+        csv == "display_name,id\nAlice,1\n"
+        mapper.readAll(csv, CsvSerializedOrder).toList() == [value]
+    }
 }
