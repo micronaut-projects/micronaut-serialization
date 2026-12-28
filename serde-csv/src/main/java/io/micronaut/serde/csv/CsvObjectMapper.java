@@ -422,7 +422,7 @@ public abstract class CsvObjectMapper implements ObjectMapper {
                                          List<String> columns,
                                          boolean writeHeader,
                                          CsvListOptions options) throws IOException {
-        if (columns.isEmpty()) {
+        if (columns.isEmpty() && !format.explicitColumns()) {
             // Without known columns the cells are appended in the order they are serialized
             return;
         }
@@ -433,7 +433,7 @@ public abstract class CsvObjectMapper implements ObjectMapper {
         }
         encoder.configureColumns(CsvColumnLayout.of(
             columns, propertyNames, CsvIntrospection.formatFor(type.getType()), options.unknownColumns()));
-        if (writeHeader) {
+        if (writeHeader && !columns.isEmpty()) {
             encoder.writeHeader(columns);
         }
     }
@@ -1248,7 +1248,8 @@ public abstract class CsvObjectMapper implements ObjectMapper {
             }
             String discriminatorValue = names.discriminator() == null ? null : row.get(names.discriminator());
             if (discriminatorValue == null) {
-                return null;
+                // An empty cell is an unknown name too, but a missing column is not
+                return row.containsKey(names.discriminator()) ? (Class<? extends T>) names.defaultType() : null;
             }
             Class<?> subtype = names.types().getOrDefault(discriminatorValue, names.defaultType());
             if (subtype == null && names.strict()) {

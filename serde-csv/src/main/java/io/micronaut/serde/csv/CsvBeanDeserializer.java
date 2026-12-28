@@ -168,9 +168,10 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
         if (deserializer != null) {
             // The decoder is positioned at the cell value so inherited coercion applies, and it
             // continues with the limits of the row so nested records are bounded.
-            CsvDecoder propDecoder = rowDecoder.decodeCell(bp.getName(), normalized, fmt.nullOnEmpty(), codec);
             CsvFormatConfig inlineFormat = resolved.inlineFormat();
-            if (inlineFormat != null) {
+            CsvDecoder propDecoder = rowDecoder.decodeCell(
+                bp.getName(), normalized, fmt.nullOnEmpty(), codec, resolved.custom() ? inlineFormat : null);
+            if (inlineFormat != null && !resolved.custom()) {
                 propDecoder = propDecoder.decodeInlineObject(inlineFormat);
             }
             Object result = ((Deserializer<Object>) deserializer).deserializeNullable(propDecoder, context, arg);
@@ -212,7 +213,7 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
             .classValue(SerdeConfig.class, SerdeConfig.DESERIALIZER_CLASS).orElse(null);
         if (custom != null) {
             Deserializer<Object> deserializer = context.findCustomDeserializer((Class<? extends Deserializer<Object>>) custom);
-            return new PropertyDeserializer(deserializer.createSpecific(context, arg), null, true);
+            return new PropertyDeserializer(deserializer.createSpecific(context, arg), customInlineFormat(arg), true);
         }
         if (isInlineBeanProperty(arg)) {
             // A nested bean annotated with @CsvFormat is encoded inline in a single cell, which is
@@ -230,6 +231,24 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
             // Fall back to conversion for this property
             return new PropertyDeserializer(null, null, false);
         }
+    }
+
+    /**
+     * Returns the format of a cell that is read by a deserializer the property selects. The
+     * record in the cell is keyed by the names the type declares, not by property names.
+     */
+    private static @Nullable CsvFormatConfig customInlineFormat(Argument<?> arg) {
+        if (!arg.getAnnotationMetadata().hasAnnotation(CsvFormat.class)) {
+            return null;
+        }
+        CsvFormatConfig format = CsvIntrospection.formatFor(arg);
+        CsvFormatConfig declared = CsvIntrospection.formatFor(arg.getType());
+        List<String> keys = new ArrayList<>(format.columns().size());
+        for (int i = 0; i < format.columns().size(); i++) {
+            int index = declared.propertyNames().indexOf(format.propertyNames().get(i));
+            keys.add(index < 0 ? format.columns().get(i) : declared.columns().get(index));
+        }
+        return format.withColumns(format.explicitColumns(), format.columns(), keys);
     }
 
     /**
@@ -286,7 +305,8 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
                 @SuppressWarnings("unchecked")
                 PropertyPlan plan = new PropertyPlan(
                     property,
-                    (Argument<Object>) CsvBeanSerializer.declaredAs(property.asArgument(), SerdeConfig.DESERIALIZE_AS),
+                    (Argument<Object>) CsvBeanSerializer.declaredAs(
+                        property.asArgument(), SerdeConfig.DESERIALIZE_AS, SerdeConfig.DESERIALIZER_CLASS),
                     SerdeAnnotationUtil.resolveViews(bi, metadata)
                 );
                 plans.put(name, plan);
