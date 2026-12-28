@@ -2027,4 +2027,13 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         !records.contains("Pen")
         !records.contains("S3CR3T")
     }
+
+    void "a serde selected by a property cannot write a name that is not a configured column"() {
+        when:
+        mapper.writeToString(Argument.of(CsvUnknownKeyCodec), [new CsvUnknownKeyCodec(new CsvUnknownKeyCodec.Point(1, 2))])
+
+        then:
+        def e = thrown(CsvException)
+        e.message.contains("Unknown column 'east'")
+    }
 }

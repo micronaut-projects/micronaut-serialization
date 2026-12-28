@@ -18,7 +18,6 @@ package io.micronaut.serde.csv.apache.commons;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.serde.csv.error.CsvException;
 import io.micronaut.serde.csv.introspection.CsvFormatConfig;
-import io.micronaut.serde.csv.introspection.CsvIntrospection;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVPrinter;
 import org.apache.commons.csv.QuoteMode;
@@ -51,7 +50,7 @@ public final class CsvFormats {
      * inline record parsing with no header handling and empty lines preserved
      * ({@code ignoreEmptyLines=false}).
      */
-    private static final ConcurrentHashMap<IdentityKey, CSVFormat> PARSE_LINE_CACHE = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<CsvFormatConfig, CSVFormat> PARSE_LINE_CACHE = new ConcurrentHashMap<>();
 
     /**
      * Cache of printer formats built by {@link #format(CsvFormatConfig, boolean)}:
@@ -119,7 +118,7 @@ public final class CsvFormats {
      * @return The Apache Commons CSV format
      */
     public static CSVFormat parseLineFormat(CsvFormatConfig config) {
-        return PARSE_LINE_CACHE.computeIfAbsent(new IdentityKey(config), k -> apply(k.config())
+        return PARSE_LINE_CACHE.computeIfAbsent(config, k -> apply(k)
             .setIgnoreEmptyLines(false)
             .get());
     }
@@ -132,11 +131,11 @@ public final class CsvFormats {
      * @return The Apache Commons CSV format
      */
     public static CSVFormat format(CsvFormatConfig config, boolean withHeader) {
-        FormatKey key = new FormatKey(new IdentityKey(config), withHeader);
+        FormatKey key = new FormatKey(config, withHeader);
         return FORMAT_CACHE.computeIfAbsent(key, k -> {
-            CSVFormat.Builder builder = apply(k.configKey().config());
-            if (k.withHeader() && !k.configKey().config().columns().isEmpty()) {
-                builder.setHeader(k.configKey().config().columns().toArray(new String[0]));
+            CSVFormat.Builder builder = apply(k.config());
+            if (k.withHeader() && !k.config().columns().isEmpty()) {
+                builder.setHeader(k.config().columns().toArray(new String[0]));
             }
             return builder.get();
         });
@@ -163,29 +162,8 @@ public final class CsvFormats {
      * Key for {@link #FORMAT_CACHE}: a resolved config plus whether the printer should
      * attach a header row.
      *
-     * @param configKey  The key of the config
+     * @param config     The resolved config
      * @param withHeader Whether a header row is attached
      */
-    private record FormatKey(IdentityKey configKey, boolean withHeader) { }
-
-    /**
-     * Identity-based key wrapper for {@link CsvFormatConfig} to avoid structural hash/equals
-     * in caches. Configs are canonical per type via {@link CsvIntrospection}, so identity
-     * equality is correct and avoids walking 15 components on every lookup.
-     *
-     * @param config The config compared by identity
-     */
-    private record IdentityKey(CsvFormatConfig config) {
-        @Override
-        public int hashCode() {
-            return System.identityHashCode(config);
-        }
-
-        @Override
-        public boolean equals(Object obj) {
-            return this == obj || (obj instanceof IdentityKey(
-                CsvFormatConfig config1
-            ) && this.config == config1);
-        }
-    }
+    private record FormatKey(CsvFormatConfig config, boolean withHeader) { }
 }

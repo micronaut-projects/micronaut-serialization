@@ -23,7 +23,6 @@ import io.micronaut.core.beans.BeanIntrospector;
 import io.micronaut.core.beans.BeanProperty;
 import io.micronaut.core.type.Argument;
 import io.micronaut.serde.config.annotation.SerdeConfig;
-import io.micronaut.serde.csv.CsvMetadataRegistry;
 import io.micronaut.serde.csv.annotation.CsvFormat;
 import io.micronaut.serde.csv.annotation.CsvProperty;
 import org.jspecify.annotations.Nullable;
@@ -35,6 +34,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Resolves the CSV format and column layout for a bean type from the compile-time generated
@@ -53,6 +53,18 @@ public final class CsvIntrospection {
         @Override
         protected CsvFormatConfig computeValue(Class<?> type) {
             return resolve(type);
+        }
+    };
+
+    /**
+     * The formats of arguments that override the format of their type. They are cached with the
+     * type, like the formats of the types, so equal arguments always resolve to the same instance.
+     * The equality of an argument does not cover its annotations, so the annotation is the key.
+     */
+    private static final ClassValue<Map<ArgumentFormat, CsvFormatConfig>> ARGUMENT_CACHE = new ClassValue<>() {
+        @Override
+        protected Map<ArgumentFormat, CsvFormatConfig> computeValue(Class<?> type) {
+            return new ConcurrentHashMap<>();
         }
     };
 
@@ -84,11 +96,7 @@ public final class CsvIntrospection {
      * @return The resolved format
      */
     public static CsvFormatConfig formatFor(Argument<?> type) {
-        CsvMetadataRegistry meta = CsvMetadataRegistry.instance();
-        if (meta != null) {
-            return meta.formatConfigFor(type);
-        }
-        return CsvMetadataRegistry.computeFormatConfig(type);
+        return argumentFormat(type, true);
     }
 
     /**
@@ -102,11 +110,20 @@ public final class CsvIntrospection {
      * @since 3.3.0
      */
     public static CsvFormatConfig recordFormatFor(Argument<?> type) {
-        CsvMetadataRegistry meta = CsvMetadataRegistry.instance();
-        if (meta != null) {
-            return meta.recordFormatConfigFor(type);
+        return argumentFormat(type, false);
+    }
+
+    private static CsvFormatConfig argumentFormat(Argument<?> argument, boolean inline) {
+        Class<?> type = argument.getType();
+        AnnotationValue<CsvFormat> annotation = argument.getAnnotationMetadata().findAnnotation(CsvFormat.class).orElse(null);
+        if (annotation == null) {
+            return formatFor(type);
         }
-        return CsvMetadataRegistry.computeRecordFormatConfig(type);
+        return ARGUMENT_CACHE.get(type).computeIfAbsent(new ArgumentFormat(annotation, inline), key -> {
+            CsvFormatConfig format = applyFormat(type, annotation);
+            // An inline value never has its own header row
+            return inline ? format.withHeader(CsvFormat.Header.ABSENT) : format;
+        });
     }
 
     /**
@@ -309,6 +326,15 @@ public final class CsvIntrospection {
     }
 
     private record Column(String name, String propertyName, String originalName, int order, int index) {
+    }
+
+    /**
+     * Identifies the format of an argument of a type.
+     *
+     * @param annotation The annotation of the argument
+     * @param inline     Whether the value is an inline cell
+     */
+    private record ArgumentFormat(AnnotationValue<CsvFormat> annotation, boolean inline) {
     }
 
     private record ResolvedColumns(List<String> columns, List<String> propertyNames) {
