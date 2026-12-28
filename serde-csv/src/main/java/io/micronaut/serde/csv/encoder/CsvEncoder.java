@@ -265,12 +265,21 @@ public abstract class CsvEncoder implements Encoder, KeysAwareEncoder {
      * Returns the layout of an inline value. It is reused for all values of the same type and
      * format in the document.
      */
-    private @Nullable CsvColumnLayout inlineLayout(Argument<?> type, CsvFormatConfig format) {
-        if (format.columns().isEmpty() && !format.explicitColumns()) {
+    private @Nullable CsvColumnLayout inlineLayout(Argument<?> type, CsvFormatConfig format) throws CsvException {
+        boolean noColumns = format.columns().isEmpty();
+        if (noColumns && !format.explicitColumns() && !Map.class.isAssignableFrom(type.getType())) {
             return null;
         }
         boolean custom = type.getAnnotationMetadata()
             .classValue(SerdeConfig.class, SerdeConfig.SERIALIZER_CLASS).isPresent();
+        if (noColumns && !custom && Map.class.isAssignableFrom(type.getType())) {
+            // The cell has only the values, so the keys could not be restored when reading
+            throw new CsvException("Cannot encode the map '" + currentKey + "' as a CSV cell: "
+                + "set the columns of its @CsvFormat to the keys of the map.");
+        }
+        if (noColumns && !format.explicitColumns()) {
+            return null;
+        }
         InlineType inlineType = new InlineType(type.getType(), format, custom);
         CsvColumnLayout cached = inlineLayouts.get(inlineType);
         if (cached != null) {

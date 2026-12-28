@@ -2082,4 +2082,15 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         then:
         values == [value]
     }
+
+    void "an inline map property without columns is rejected when writing"() {
+        when:
+        mapper.writeToString(Argument.of(CsvInlineMapWithoutColumns),
+            [new CsvInlineMapWithoutColumns("1", [color: "Silver"])])
+
+        then:
+        def e = thrown(CsvException)
+        e.message.contains("'attrs'")
+        e.message.contains("columns")
+    }
 }
