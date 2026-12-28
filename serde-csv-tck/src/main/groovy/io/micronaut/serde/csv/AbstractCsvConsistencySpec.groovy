@@ -2027,4 +2027,25 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         !records.contains("Pen")
         !records.contains("S3CR3T")
     }
+
+    void "a serde selected by a property cannot write a name that is not a configured column"() {
+        when:
+        mapper.writeToString(Argument.of(CsvUnknownKeyCodec), [new CsvUnknownKeyCodec(new CsvUnknownKeyCodec.Point(1, 2))])
+
+        then:
+        def e = thrown(CsvException)
+        e.message.contains("Unknown column 'east'")
+    }
+
+    void "json property order applies to serialized names"() {
+        given:
+        def value = new CsvSerializedOrder("1", "Alice")
+
+        when:
+        def csv = mapper.writeToString(Argument.of(CsvSerializedOrder), [value])
+
+        then:
+        csv == "display_name,id\nAlice,1\n"
+        mapper.readAll(csv, CsvSerializedOrder).toList() == [value]
+    }
 }

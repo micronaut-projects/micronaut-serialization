@@ -32,6 +32,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CsvIntrospectionTest {
@@ -112,5 +113,16 @@ class CsvIntrospectionTest {
     private static Argument<?> propertyArgument(Class<?> type, String property) {
         BeanIntrospection<?> introspection = BeanIntrospector.SHARED.findIntrospection(type).orElseThrow();
         return introspection.getProperty(property).orElseThrow().asArgument();
+    }
+
+    @Test
+    void reusesTheFormatOfAnArgument() {
+        BeanIntrospection<CsvNestedProperty> introspection = BeanIntrospection.getIntrospection(CsvNestedProperty.class);
+        Argument<?> argument = introspection.getRequiredProperty("person", Person.class).asArgument();
+        // No application context has created the metadata registry
+        CsvFormatConfig config = CsvIntrospection.formatFor(argument);
+        assertEquals('|', config.delimiter());
+        assertSame(config, CsvIntrospection.formatFor(argument));
+        assertSame(CsvIntrospection.recordFormatFor(argument), CsvIntrospection.recordFormatFor(argument));
     }
 }

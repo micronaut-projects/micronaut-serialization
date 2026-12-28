@@ -15,8 +15,13 @@
  */
 package io.micronaut.serde.csv.apache.commons;
 
+import io.micronaut.serde.csv.introspection.CsvFormatConfig;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class CsvFormatsTest {
@@ -26,5 +31,15 @@ class CsvFormatsTest {
         var format = CsvFormats.DEFAULT;
         assertEquals("", format.getNullString());
         assertEquals(null, format.getCommentMarker());
+    }
+
+    @Test
+    void equalConfigsShareOneParserFormat() {
+        CsvFormatConfig first = CsvFormatConfig.DEFAULT.withColumns(true, List.of("x", "y"), List.of("x", "y"));
+        CsvFormatConfig second = CsvFormatConfig.DEFAULT.withColumns(true, List.of("x", "y"), List.of("x", "y"));
+
+        assertNotSame(first, second);
+        assertSame(CsvFormats.parseLineFormat(first), CsvFormats.parseLineFormat(second));
+        assertSame(CsvFormats.format(first, true), CsvFormats.format(second, true));
     }
 }
