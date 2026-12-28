@@ -60,12 +60,12 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.Reader;
 import java.io.UncheckedIOException;
+import java.io.Writer;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.AbstractList;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Deque;
 import java.util.Iterator;
@@ -84,12 +84,13 @@ import java.util.Objects;
  * @since 3.2.5
  */
 @SuppressWarnings("checkstyle:DesignForExtension")
-
 public abstract class CsvObjectMapper implements ObjectMapper {
+
     /**
      * The CSV object mapper bean qualifier.
      */
     public static final String CSV_MAPPER_NAME = "csv";
+
     /**
      * The default charset used when reading or writing CSV without an explicit charset.
      */
@@ -193,6 +194,8 @@ public abstract class CsvObjectMapper implements ObjectMapper {
 
     protected abstract CsvEncoder newEncoder(OutputStream outputStream, Charset charset);
 
+    protected abstract CsvEncoder newEncoder(Writer writer);
+
     protected abstract CsvStreamDecoder newDecoder(InputStream inputStream, Charset charset);
 
     protected abstract CsvStreamDecoder newDecoder(Reader reader);
@@ -230,17 +233,10 @@ public abstract class CsvObjectMapper implements ObjectMapper {
     @Override
     public <T> @Nullable T readValueFromTree(JsonNode tree, Argument<T> type) throws IOException {
         JsonNodeDecoder decoder = JsonNodeDecoder.create(tree, streamLimits, coercionPolicy);
-        // Tree input uses JSON token structure (property keys), not CSV column structure, so
-        // resolve the registry deserializer instead of the CSV-aware row deserializer
-        // (createDeserializer would select CsvBeanDeserializer for CSV-annotated types). This
-        // keeps readValueFromTree symmetric with writeValueToTree, which uses the registry
-        // serializer for tree output. CSV-annotated beans therefore round-trip their JSON tree
-        // representation, including nested objects, using property keys rather than column names.
-        try (Deserializer.DecoderContext context = registry.newDecoderContext(
-                JsonViewUtil.extractView(serdeConfiguration, type, view))) {
-            Deserializer<? extends T> deserializer = context.findDeserializer(type)
-                .createSpecific(context, type);
-            return deserializer.deserializeNullable(decoder, context, type);
+        // A tree has no cells: it is written by the serializers of the registry, so it is read by
+        // the matching deserializers instead of the CSV-aware ones.
+        try (Deserializer.DecoderContext context = registry.newDecoderContext(JsonViewUtil.extractView(serdeConfiguration, type, view))) {
+            return context.findDeserializer(type).createSpecific(context, type).deserializeNullable(decoder, context, type);
         }
     }
 
@@ -250,7 +246,10 @@ public abstract class CsvObjectMapper implements ObjectMapper {
     }
 
     public <T> @Nullable T readValue(InputStream inputStream, Charset charset, Argument<T> type) throws IOException {
-        CsvFormat.Shape shape = CsvIntrospection.formatFor(type).shape();
+        if (isRecordCollection(type.getType()) && type.getFirstTypeVariable().isPresent()) {
+            return readCollection(inputStream, charset, type, type.getFirstTypeVariable().get());
+        }
+        CsvFormat.Shape shape = CsvIntrospection.recordFormatFor(type).shape();
         if (shape == CsvFormat.Shape.INFER) {
             shape = CsvFormat.Shape.SINGLE;
         }
@@ -260,6 +259,9 @@ public abstract class CsvObjectMapper implements ObjectMapper {
             throw new CsvShapeException(
                 "MULTI shape requires an Iterable target; use readValues() to read " + type.getType().getName(),
                 CsvFormat.Shape.MULTI, 2, null);
+        }
+        if (isPolymorphic(type)) {
+            return readPolymorphicValue(newDecoder(inputStream, charset), type, shape);
         }
         try (CsvStreamDecoder decoder = newDecoder(inputStream, charset)) {
             if (!decoder.hasNextRow(type)) {
@@ -278,6 +280,80 @@ public abstract class CsvObjectMapper implements ObjectMapper {
                 }
                 return result;
             }
+        }
+    }
+
+    /**
+     * Checks whether every element of a type is a record. An introspected bean that is also
+     * iterable is a record itself.
+     */
+    private static boolean isRecordCollection(Class<?> type) {
+        return Iterable.class.isAssignableFrom(type)
+            && BeanIntrospector.SHARED.findIntrospection(type).isEmpty();
+    }
+
+    private <T> T readCollection(InputStream inputStream,
+                                 Charset charset,
+                                 Argument<T> type,
+                                 Argument<?> elementType) throws IOException {
+        List<Object> records = new ArrayList<>();
+        try {
+            readValues(inputStream, charset, elementType).forEach(records::add);
+        } catch (UncheckedIOException e) {
+            throw e.getCause();
+        }
+        if (type.getType().isInstance(records)) {
+            return type.getType().cast(records);
+        }
+        try (Deserializer.DecoderContext context = registry.newDecoderContext(view)) {
+            return context.getConversionService().convert(records, type.getType())
+                .orElseThrow(() -> new CsvException("Cannot read CSV records into a " + type.getType().getName()));
+        }
+    }
+
+    /**
+     * Returns the type of the records of a collection. It is taken from the elements if the
+     * declared type does not include it.
+     */
+    @SuppressWarnings("unchecked")
+    private static Argument<Object> recordType(Argument<?> type, Iterable<?> records) throws CsvException {
+        Argument<?> declared = type.getFirstTypeVariable().orElse(null);
+        if (declared != null && declared.getType() != Object.class) {
+            return (Argument<Object>) declared;
+        }
+        Class<?> recordType = null;
+        if (records instanceof Collection<?> collection) {
+            for (Object item : collection) {
+                if (item == null || (recordType != null && recordType != item.getClass())) {
+                    recordType = null;
+                    break;
+                }
+                recordType = item.getClass();
+            }
+        }
+        if (recordType == null) {
+            throw new CsvException("Cannot determine the record type of a " + type.getType().getName()
+                + ". Pass an Argument with the element type.");
+        }
+        return (Argument<Object>) Argument.of(recordType);
+    }
+
+    private <T> @Nullable T readPolymorphicValue(CsvStreamDecoder decoder, Argument<T> type, CsvFormat.Shape shape) throws IOException {
+        CsvRowIterator<T> rows = new CsvRowIterator<>(
+            decoder, type, CsvFormat.Shape.MULTI, null, CsvRowTypeResolver.none(), CsvListOptions.DEFAULT);
+        try {
+            if (!rows.hasNext()) {
+                return null;
+            }
+            T result = rows.next();
+            if (shape == CsvFormat.Shape.SINGLE && rows.hasNext()) {
+                throw new CsvShapeException(CsvFormat.Shape.SINGLE, 2);
+            }
+            return result;
+        } catch (UncheckedIOException e) {
+            throw e.getCause();
+        } finally {
+            rows.close();
         }
     }
 
@@ -320,19 +396,7 @@ public abstract class CsvObjectMapper implements ObjectMapper {
         if (object == null) {
             return;
         }
-        CsvFormatConfig format = CsvIntrospection.formatFor(type.getType());
-        CsvColumnResolution.ResolvedColumns effective = effectiveColumns(type, null);
-        try (CsvEncoder encoder = newEncoder(outputStream, DEFAULT_CHARSET)) {
-            encoder.setLineEncoder(this::encodeCsvLine);
-            encoder.configure(format);
-            if (!effective.columns().isEmpty()) {
-                encoder.configureColumns(CsvColumnLayout.of(effective.columns(), effective.propertyNames(), null));
-            }
-            if (format.writeHeader() && !effective.columns().isEmpty()) {
-                encoder.writeHeader(effective.columns());
-            }
-            serialize(encoder, object, type);
-        }
+        writeValue(outputStream, type, object, DEFAULT_CHARSET);
     }
 
     @Internal
@@ -340,29 +404,57 @@ public abstract class CsvObjectMapper implements ObjectMapper {
         if (object == null) {
             return;
         }
-        CsvFormatConfig format = CsvIntrospection.formatFor(type.getType());
-        CsvColumnResolution.ResolvedColumns effective = effectiveColumns(type, null);
+        if (object instanceof Iterable<?> records && isRecordCollection(type.getType())) {
+            if (records instanceof Collection<?> collection && collection.isEmpty()
+                && type.getFirstTypeVariable().isEmpty()) {
+                return;
+            }
+            writeValues(outputStream, charset, recordType(type, records), records);
+            return;
+        }
+        if (isPolymorphic(type)) {
+            // The discriminator and the columns depend on the runtime type of the value
+            writeValues(outputStream, charset, type, List.of(object));
+            return;
+        }
+        CsvFormatConfig format = CsvIntrospection.recordFormatFor(type);
         try (CsvEncoder encoder = newEncoder(outputStream, charset)) {
             encoder.setLineEncoder(this::encodeCsvLine);
             encoder.configure(format);
-            if (!effective.columns().isEmpty()) {
-                encoder.configureColumns(CsvColumnLayout.of(effective.columns(), effective.propertyNames(), null));
-            }
-            if (format.writeHeader() && !effective.columns().isEmpty()) {
-                encoder.writeHeader(effective.columns());
-            }
+            configureColumns(encoder, type, format, format.columns(), format.writeHeader(), CsvListOptions.DEFAULT);
             serialize(encoder, object, type);
+        }
+    }
+
+    /**
+     * Fixes the columns of the document, so every record has the same cells whether or not the
+     * serializer writes all properties, and writes the header row.
+     */
+    private static void configureColumns(CsvEncoder encoder,
+                                         Argument<?> type,
+                                         CsvFormatConfig format,
+                                         List<String> columns,
+                                         boolean writeHeader,
+                                         CsvListOptions options) throws IOException {
+        if (columns.isEmpty()) {
+            // Without known columns the cells are appended in the order they are serialized
+            return;
+        }
+        List<String> propertyNames = new ArrayList<>(columns.size());
+        for (String column : columns) {
+            int index = format.columns().indexOf(column);
+            propertyNames.add(index < 0 ? column : format.propertyNames().get(index));
+        }
+        encoder.configureColumns(CsvColumnLayout.of(
+            columns, propertyNames, CsvIntrospection.formatFor(type.getType()), options.unknownColumns()));
+        if (writeHeader) {
+            encoder.writeHeader(columns);
         }
     }
 
     public <T> void writeValues(OutputStream out, Charset charset,
                                 Argument<T> elementType, Iterable<? extends T> values) throws IOException {
-        CsvFormatConfig format = CsvIntrospection.formatFor(elementType);
-        List<String> headerCols = format.columns();
-        CsvHeader header = format.writeHeader() && !headerCols.isEmpty()
-            ? new CsvHeader(headerCols, format.header())
-            : null;
-        writeValuesWithHeader(out, values, elementType, header, CsvListOptions.DEFAULT, charset);
+        writeValuesWithHeader(out, values, elementType, null, CsvListOptions.DEFAULT, charset);
     }
 
     // Header-aware API
@@ -376,6 +468,18 @@ public abstract class CsvObjectMapper implements ObjectMapper {
                                 Argument<T> elementType, Iterable<? extends T> values,
                                 CsvHeader header, CsvListOptions options) throws IOException {
         writeValuesWithHeader(out, values, elementType, header, options, charset);
+    }
+
+    public <T> void writeValues(Writer writer,
+                                Argument<T> elementType, Iterable<? extends T> values,
+                                CsvHeader header) throws IOException {
+        writeValuesWithHeader(writer, values, elementType, header, CsvListOptions.DEFAULT);
+    }
+
+    public <T> void writeValues(Writer writer,
+                                Argument<T> elementType, Iterable<? extends T> values,
+                                CsvHeader header, CsvListOptions options) throws IOException {
+        writeValuesWithHeader(writer, values, elementType, header, options);
     }
 
     private <T> void writeValuesWithHeader(OutputStream outputStream,
@@ -393,48 +497,18 @@ public abstract class CsvObjectMapper implements ObjectMapper {
         );
     }
 
-    /**
-     * Resolves the columns to write for the given element type, applying the current JSON view
-     * and CSV ignore rules. When an explicit header is supplied, the caller's column order is
-     * preserved but excluded columns are removed and the aligned property names are returned.
-     *
-     * @param elementType The element type
-     * @param header      The caller-supplied header, or {@code null} to derive columns from the type
-     * @return The effective columns and aligned property names
-     * @since 3.3.0
-     */
-    private CsvColumnResolution.ResolvedColumns effectiveColumns(Argument<?> elementType, @Nullable CsvHeader header) {
-        CsvFormatConfig format = CsvIntrospection.formatFor(elementType.getType());
-        BeanIntrospection<?> introspection = BeanIntrospector.SHARED.findIntrospection(elementType.getType()).orElse(null);
-        if (introspection == null) {
-            List<String> columns = header != null ? header.columns() : format.columns();
-            return new CsvColumnResolution.ResolvedColumns(columns, columns);
-        }
-        if (header == null) {
-            return CsvColumnResolution.resolveColumns(format, introspection, view);
-        }
-        Map<String, String> columnToProperty = new LinkedHashMap<>();
-        List<String> formatColumns = format.columns();
-        List<String> formatProperties = format.propertyNames();
-        for (int i = 0; i < formatColumns.size(); i++) {
-            String property = i < formatProperties.size() ? formatProperties.get(i) : formatColumns.get(i);
-            columnToProperty.put(formatColumns.get(i), property);
-            columnToProperty.put(property, property);
-        }
-        List<String> columns = new ArrayList<>(header.columns().size());
-        List<String> propertyNames = new ArrayList<>(header.columns().size());
-        for (String column : header.columns()) {
-            String property = columnToProperty.getOrDefault(column, column);
-            BeanProperty<?, ?> beanProperty = introspection.getProperty(property).orElse(null);
-            if (beanProperty != null
-                && (CsvColumnResolution.isIgnored(beanProperty)
-                    || !CsvColumnResolution.hasView(CsvColumnResolution.propertyViews(beanProperty), view))) {
-                continue;
-            }
-            columns.add(column);
-            propertyNames.add(property);
-        }
-        return new CsvColumnResolution.ResolvedColumns(List.copyOf(columns), List.copyOf(propertyNames));
+    private <T> void writeValuesWithHeader(Writer writer,
+                              Iterable<? extends T> values,
+                              Argument<T> elementType,
+                              @Nullable CsvHeader header,
+                              CsvListOptions options) throws IOException {
+        writeValuesInternal(
+            values,
+            elementType,
+            header,
+            options,
+            () -> newEncoder(writer)
+        );
     }
 
     private <T> void writeValuesInternal(Iterable<? extends T> values,
@@ -442,41 +516,32 @@ public abstract class CsvObjectMapper implements ObjectMapper {
                                          @Nullable CsvHeader header,
                                          CsvListOptions options,
                                          EncoderSupplier encoderSupplier) throws IOException {
-        CsvFormatConfig format = CsvIntrospection.formatFor(elementType);
+        CsvFormatConfig format = CsvIntrospection.recordFormatFor(elementType);
+        SubtypeInfo subtypeInfo = isPolymorphic(elementType) ? subtypeInfo(elementType.getType()) : null;
         try (CsvEncoder encoder = encoderSupplier.get()) {
-            List<String> cols;
             encoder.setLineEncoder(this::encodeCsvLine);
             encoder.configure(format);
-            // Configure column projection for heterogeneous lists. Only when there are
-            // columns to project onto; an empty column set disables projection (legacy
-            // append mode) so values are not silently dropped.
-            CsvColumnResolution.ResolvedColumns effective = effectiveColumns(elementType, header);
-            cols = effective.columns();
-            if (!cols.isEmpty()) {
-                CsvColumnLayout layout = CsvColumnLayout.of(cols, effective.propertyNames(), options.unknownColumns());
-                encoder.configureColumns(layout);
+            boolean writeHeader = (header == null || header.mode() == CsvFormat.Header.INFER)
+                ? format.writeHeader()
+                : header.writeHeader();
+            List<String> columns = header != null ? header.columns() : recordColumns(elementType, format);
+            if (subtypeInfo != null && !columns.contains(subtypeInfo.discriminatorName())) {
+                throw new CsvException("The columns of the polymorphic type " + elementType.getType().getName()
+                    + " do not include the discriminator column '" + subtypeInfo.discriminatorName() + "'");
             }
-            if (header != null) {
-                // An explicit header was provided. Write it when the mode is PRESENT, or
-                // when the mode is INFER and the underlying format requests a header.
-                boolean writeHeader = header.mode() == CsvFormat.Header.PRESENT
-                    || (header.mode() == CsvFormat.Header.INFER && format.writeHeader());
-                if (writeHeader) {
-                    encoder.writeHeader(cols);
-                }
-            } else if (format.writeHeader()) {
-                // No explicit header passed, but the format requests one:
-                // use the effective columns (view-filtered) if configured, otherwise property names.
-                if (!cols.isEmpty()) {
-                    encoder.writeHeader(cols);
-                }
-            }
+            configureColumns(encoder, elementType, format, columns, writeHeader, options);
             try (Serializer.EncoderContext context = registry.newEncoderContext(JsonViewUtil.extractView(serdeConfiguration, elementType, view))) {
-                boolean isPolymorphic = hasSubtypes(elementType.getType());
-                Serializer<? super T> registrySerializer = null;
+                Serializer<? super T> declaredSerializer = null;
+                if (hasSubtypes(elementType.getType())) {
+                    // For polymorphic parents, use the registry serializer (RuntimeTypeSerializer)
+                    // which emits the discriminator and delegates to the runtime subtype serializer.
+                    // This preserves subtype-only fields while still writing the discriminator column.
+                    declaredSerializer = context.findSerializer(elementType).createSpecific(context, elementType);
+                }
                 // Single-slot per-row serializer cache by runtime value class for non-heterogeneous
                 // iterables (matches legacy writeValuesLegacy). Resolving only the declared serializer
                 // breaks List<Map> data declared as String, where each row's runtime class differs.
+                Map<Class<?>, CsvBeanSerializer> subtypeSerializers = new HashMap<>();
                 Serializer<Object> cachedSerializer = null;
                 Class<?> cachedType = null;
                 Argument<Object> cachedArgument = null;
@@ -484,38 +549,29 @@ public abstract class CsvObjectMapper implements ObjectMapper {
                 for (T value : values) {
                     requireWritable(value);
                     try {
-                        Class<?> valueType = value.getClass();
-                        if (isPolymorphic && NEEDS_CSV_BEAN_SERDE.get(valueType)
-                            && subtypeWritesDiscriminatorAsProperty(valueType, elementType.getType())) {
-                            // Use the runtime subtype's CSV serializer so renamed CSV columns
-                            // (@CsvProperty(name = ...)) are emitted under their CSV names. The
-                            // discriminator is written through the subtype's property when its
-                            // CSV layout includes it.
-                            csvBeanSerializers.get(valueType).serialize(encoder, context, Argument.of(valueType), value);
-                            continue;
-                        }
-                        if (isPolymorphic) {
-                            if (registrySerializer == null) {
-                                // For polymorphic parents without a CSV layout for the discriminator,
-                                // use the registry serializer (RuntimeTypeSerializer) which emits the
-                                // discriminator and delegates to the runtime subtype serializer.
-                                registrySerializer = context.findSerializer(elementType).createSpecific(context, elementType);
-                            }
-                            registrySerializer.serialize(encoder, context, elementType, value);
-                            continue;
-                        }
-                        Serializer<Object> serializer;
-                        if (valueType == cachedType && cachedSerializer != null && cachedArgument != null) {
-                            serializer = cachedSerializer;
+                        encoder.setCurrentRowSubtype(value.getClass());
+                        if (declaredSerializer != null && NEEDS_CSV_BEAN_SERDE.get(value.getClass())) {
+                            // The registry serializer writes the serialized names, so the CSV mapping
+                            // of a subtype needs the CSV-aware serializer and the discriminator.
+                            CsvBeanSerializer subtypeSerializer = subtypeSerializers.computeIfAbsent(
+                                value.getClass(), subtype -> csvBeanSerializers.get(subtype).forDocument());
+                            serializeSubtype(subtypeSerializer, encoder, context, subtypeInfo, value);
+                        } else if (declaredSerializer != null) {
+                            declaredSerializer.serialize(encoder, context, elementType, value);
                         } else {
-                            @SuppressWarnings("unchecked")
-                            Argument<Object> valueArg = (Argument<Object>) Argument.of(valueType);
-                            serializer = resolveSerializer(encoder, valueType, valueArg, context);
-                            cachedSerializer = serializer;
-                            cachedType = valueType;
-                            cachedArgument = valueArg;
+                            Class<?> valueType = value.getClass();
+                            if (valueType == cachedType && cachedSerializer != null && cachedArgument != null) {
+                                cachedSerializer.serialize(encoder, context, cachedArgument, value);
+                            } else {
+                                @SuppressWarnings("unchecked")
+                                Argument<Object> valueArg = (Argument<Object>) Argument.of(valueType);
+                                Serializer<Object> serializer = resolveSerializer(encoder, valueType, valueArg, context);
+                                cachedSerializer = serializer;
+                                cachedType = valueType;
+                                cachedArgument = valueArg;
+                                serializer.serialize(encoder, context, valueArg, value);
+                            }
                         }
-                        serializer.serialize(encoder, context, Argument.of(valueType), value);
                     } catch (IOException e) {
                         throw e;
                     } catch (Exception e) {
@@ -526,12 +582,112 @@ public abstract class CsvObjectMapper implements ObjectMapper {
         }
     }
 
+    private static void serializeSubtype(CsvBeanSerializer serializer,
+                                         CsvEncoder encoder,
+                                         Serializer.EncoderContext context,
+                                         @Nullable SubtypeInfo subtypeInfo,
+                                         Object value) throws IOException {
+        Class<?> valueType = value.getClass();
+        serializer.serialize(
+            encoder,
+            context,
+            Argument.of(valueType),
+            value,
+            subtypeInfo == null ? null : subtypeInfo.discriminatorName(),
+            subtypeInfo == null ? null : discriminatorValue(subtypeInfo, valueType)
+        );
+    }
+
+    private static @Nullable String discriminatorValue(SubtypeInfo subtypeInfo, Class<?> valueType) {
+        String[] names = subtypeInfo.subtypes().get(valueType);
+        if (names == null || names.length == 0) {
+            names = BeanIntrospector.SHARED.findIntrospection(valueType)
+                .map(introspection -> introspection.stringValues(SerdeConfig.class, SerdeConfig.TYPE_NAMES))
+                .orElse(null);
+        }
+        if (names == null || names.length == 0) {
+            return null;
+        }
+        return typeName(valueType, names[0]);
+    }
+
+    /**
+     * Resolves the names of the subtypes. They include the subtypes the parent does not list, which
+     * are identified by their own type name.
+     */
+    private SubtypeNames resolveSubtypeNames(Class<?> type) {
+        Collection<? extends BeanIntrospection<?>> subtypes = registry.getDeserializableSubtypes(type);
+        SubtypeInfo info = BeanIntrospector.SHARED.findIntrospection(type)
+            .map(introspection -> SubtypeInfo.createForType(introspection.getAnnotationMetadata()))
+            .orElse(null);
+        Map<String, Class<?>> types = new LinkedHashMap<>();
+        if (info != null) {
+            info.subtypes().forEach((subtype, names) -> {
+                for (String name : names) {
+                    types.putIfAbsent(typeName(subtype, name), subtype);
+                }
+            });
+        }
+        String firstColumn = null;
+        for (BeanIntrospection<?> subtype : subtypes) {
+            Class<?> beanType = subtype.getBeanType();
+            subtype.stringValue(SerdeConfig.class, SerdeConfig.TYPE_NAME)
+                .ifPresent(name -> types.putIfAbsent(typeName(beanType, name), beanType));
+            for (String name : subtype.stringValues(SerdeConfig.class, SerdeConfig.TYPE_NAMES)) {
+                types.putIfAbsent(typeName(beanType, name), beanType);
+            }
+            List<String> columns = CsvIntrospection.columnsFor(beanType);
+            if (firstColumn == null && !columns.isEmpty()) {
+                firstColumn = columns.getFirst();
+            }
+        }
+        return info == null
+            ? new SubtypeNames(firstColumn, types, null, false)
+            : new SubtypeNames(info.discriminatorName(), types, info.defaultImpl(), true);
+    }
+
+    private static String typeName(Class<?> type, String name) {
+        return SerdeConfig.TYPE_NAME_CLASS_SIMPLE_NAME_PLACEHOLDER.equals(name) ? type.getSimpleName() : name;
+    }
+
+    /**
+     * Checks whether the runtime type of the records of the given type is identified by a
+     * discriminator column.
+     *
+     * @param type The declared type of the records
+     * @return Whether the type is polymorphic
+     * @since 3.3.0
+     */
+    @Internal
+    public final boolean isPolymorphic(Argument<?> type) {
+        return subtypeInfo(type.getType()) != null && hasSubtypes(type.getType());
+    }
+
+    /**
+     * Returns the subtype metadata of a type that writes its discriminator as a property. It is
+     * read from the introspection, because an argument created from a class has no annotations.
+     */
+    private static @Nullable SubtypeInfo subtypeInfo(Class<?> type) {
+        BeanIntrospection<?> introspection = BeanIntrospector.SHARED.findIntrospection(type).orElse(null);
+        SubtypeInfo info = introspection == null ? null : SubtypeInfo.createForType(introspection.getAnnotationMetadata());
+        return info != null && !info.deduct() && info.discriminatorType() == SerdeConfig.SerSubtyped.DiscriminatorType.PROPERTY
+            ? info : null;
+    }
+
+    /**
+     * Returns the columns of the records when the caller does not supply a header. The records of a
+     * polymorphic type have the columns of all subtypes, unless the columns are configured.
+     */
+    private List<String> recordColumns(Argument<?> elementType, CsvFormatConfig format) {
+        if (!format.explicitColumns() && isPolymorphic(elementType)) {
+            return CsvHeader.forType(elementType, registry).columns();
+        }
+        return format.columns();
+    }
+
     private boolean hasSubtypes(Class<?> type) {
         try {
-            @SuppressWarnings("unchecked")
-            Collection<BeanIntrospection<?>> subtypes = (Collection<BeanIntrospection<?>>)
-                registry.getDeserializableSubtypes(type);
-            return !subtypes.isEmpty();
+            return !registry.getDeserializableSubtypes(type).isEmpty();
         } catch (Exception e) {
             return false;
         }
@@ -539,23 +695,9 @@ public abstract class CsvObjectMapper implements ObjectMapper {
 
     private Serializer<Object> resolveSerializer(Encoder encoder, Class<?> valueType, Argument<Object> valueArg, Serializer.EncoderContext context) throws IOException {
         if (encoder instanceof CsvEncoder && NEEDS_CSV_BEAN_SERDE.get(valueType)) {
-            return csvBeanSerializers.get(valueType);
+            return csvBeanSerializers.get(valueType).forDocument();
         }
         return context.findSerializer(valueArg).createSpecific(context, valueArg);
-    }
-
-    private boolean subtypeWritesDiscriminatorAsProperty(Class<?> subtypeType, Class<?> parentType) {
-        BeanIntrospection<?> parentIntrospection = BeanIntrospector.SHARED.findIntrospection(parentType).orElse(null);
-        if (parentIntrospection == null) {
-            return false;
-        }
-        SubtypeInfo info = SubtypeInfo.createForType(parentIntrospection.getAnnotationMetadata());
-        if (info == null) {
-            return false;
-        }
-        CsvFormatConfig subtypeFormat = CsvIntrospection.formatFor(subtypeType);
-        return subtypeFormat.columns().contains(info.discriminatorName())
-            || subtypeFormat.propertyNames().contains(info.discriminatorName());
     }
 
     private static void requireWritable(@Nullable Object value) throws IOException {
@@ -574,123 +716,56 @@ public abstract class CsvObjectMapper implements ObjectMapper {
     }
 
     public <T> Iterable<T> readValues(InputStream inputStream, Charset charset, Argument<T> elementType) {
-        CsvFormatConfig format = CsvIntrospection.formatFor(elementType.getType());
-        CsvFormat.Shape shape = format.shape();
-        if (shape == CsvFormat.Shape.INFER) {
-            shape = CsvFormat.Shape.MULTI;
-        }
-        final CsvFormat.Shape resolvedShape = shape;
-        // Create decoder lazily per iterator to support multiple iterations on re-readable sources
-        // (for InputStream this is a one-shot; caller must provide fresh stream per iteration)
-        return () -> {
-            CsvStreamDecoder decoder = newDecoder(inputStream, charset);
-            return new CsvRowIterator<>(decoder, elementType, resolvedShape, null, false, CsvRowTypeResolver.none(), CsvListOptions.DEFAULT);
-        };
+        // For an InputStream this is a one-shot; the caller must provide a fresh stream per iteration
+        return readValues(() -> newDecoder(inputStream, charset), elementType, null, CsvRowTypeResolver.none(), CsvListOptions.DEFAULT);
     }
 
     // Header-aware read API
     public <T> Iterable<T> readValues(InputStream in, Charset charset,
                                       Argument<T> elementType, CsvHeader header) {
-        return readValues(in, charset, elementType, header, CsvRowTypeResolver.none(), CsvListOptions.DEFAULT);
+        return readValues(in, charset, elementType, header, CsvListOptions.DEFAULT);
     }
 
     public <T> Iterable<T> readValues(InputStream in, Charset charset,
                                       Argument<T> elementType, CsvHeader header,
                                       CsvListOptions options) {
-        return readValues(in, charset, elementType, header, CsvRowTypeResolver.none(), options);
+        return readValues(() -> newDecoder(in, charset), elementType, header, CsvRowTypeResolver.none(), options);
     }
 
     public <T> Iterable<T> readValues(InputStream in, Charset charset,
                                       Argument<T> elementType, CsvHeader header,
                                       CsvRowTypeResolver<T> resolver) {
-        return readValues(in, charset, elementType, header, resolver, CsvListOptions.DEFAULT);
-    }
-
-    private <T> Iterable<T> readValues(InputStream in, Charset charset,
-                                       Argument<T> elementType, CsvHeader header,
-                                       CsvRowTypeResolver<T> resolver, CsvListOptions options) {
-        CsvFormatConfig format = CsvIntrospection.formatFor(elementType);
-        CsvFormat.Shape shape = format.shape();
-        if (shape == CsvFormat.Shape.INFER) {
-            shape = CsvFormat.Shape.MULTI;
-        }
-        final CsvFormat.Shape resolvedShape = shape;
-        final boolean subtypeRouting = findSubtypeRouting(elementType);
-        // Create decoder lazily per iterator to support multiple iterations on re-readable sources
-        return () -> {
-            CsvStreamDecoder decoder = newDecoder(in, charset);
-            configureHeaderFormat(decoder, elementType, header);
-            return new CsvRowIterator<>(decoder, elementType, resolvedShape, header, subtypeRouting, resolver, options);
-        };
+        return readValues(() -> newDecoder(in, charset), elementType, header, resolver, CsvListOptions.DEFAULT);
     }
 
     /**
-     * Applies a caller-supplied ABSENT header to the stream decoder so the first record is not
-     * consumed as a header row. For raw map-like targets the supplied column names become the
-     * map keys; for beans the type's CSV columns are kept and only the header mode changes.
-     *
-     * @param decoder The stream decoder
-     * @param elementType The element type
-     * @param header The caller-supplied header
+     * Reads records lazily. The decoder is opened when an iterator is created, so the result can
+     * be iterated again if the supplier opens the input from the start.
      */
-    private static void configureHeaderFormat(CsvStreamDecoder decoder, Argument<?> elementType, CsvHeader header) {
-        if (header.mode() != CsvFormat.Header.ABSENT) {
-            return;
-        }
-        CsvFormatConfig base = CsvIntrospection.formatFor(elementType.getType());
-        CsvFormatConfig config = base.withHeader(CsvFormat.Header.ABSENT);
-        if (base.columns().isEmpty()) {
-            // No derived columns (e.g. raw map): project onto the caller-supplied header columns.
-            config = config.withColumns(header.columns(), header.columns());
-        }
-        decoder.configureFormat(config);
+    private <T> Iterable<T> readValues(DecoderSupplier decoder, Argument<T> elementType, @Nullable CsvHeader header,
+                                       CsvRowTypeResolver<T> resolver, CsvListOptions options) {
+        CsvFormat.Shape shape = CsvIntrospection.recordFormatFor(elementType).shape();
+        CsvFormat.Shape resolvedShape = shape == CsvFormat.Shape.INFER ? CsvFormat.Shape.MULTI : shape;
+        return () -> new CsvRowIterator<>(decoder.get(), elementType, resolvedShape, header, resolver, options);
     }
 
     public <T> Iterable<T> readValues(Reader reader, Argument<T> elementType) {
-        CsvFormatConfig format = CsvIntrospection.formatFor(elementType.getType());
-        CsvFormat.Shape shape = format.shape();
-        if (shape == CsvFormat.Shape.INFER) {
-            shape = CsvFormat.Shape.MULTI;
-        }
-        final CsvFormat.Shape resolvedShape = shape;
-        // Create decoder lazily per iterator. For Reader this is a one-shot;
-        // caller must provide fresh reader per iteration.
-        return () -> {
-            CsvStreamDecoder decoder = newDecoder(reader);
-            return new CsvRowIterator<>(decoder, elementType, resolvedShape, null, false, CsvRowTypeResolver.none(), CsvListOptions.DEFAULT);
-        };
+        // For a Reader this is a one-shot; the caller must provide a fresh reader per iteration
+        return readValues(() -> newDecoder(reader), elementType, null, CsvRowTypeResolver.none(), CsvListOptions.DEFAULT);
     }
 
     public <T> Iterable<T> readValues(Reader reader, Argument<T> elementType, CsvHeader header) {
-        return readValues(reader, elementType, header, CsvRowTypeResolver.none(), CsvListOptions.DEFAULT);
+        return readValues(reader, elementType, header, CsvListOptions.DEFAULT);
     }
 
     public <T> Iterable<T> readValues(Reader reader, Argument<T> elementType, CsvHeader header,
                                       CsvListOptions options) {
-        return readValues(reader, elementType, header, CsvRowTypeResolver.none(), options);
+        return readValues(() -> newDecoder(reader), elementType, header, CsvRowTypeResolver.none(), options);
     }
 
     public <T> Iterable<T> readValues(Reader reader, Argument<T> elementType, CsvHeader header,
                                       CsvRowTypeResolver<T> resolver) {
-        return readValues(reader, elementType, header, resolver, CsvListOptions.DEFAULT);
-    }
-
-    private <T> Iterable<T> readValues(Reader reader, Argument<T> elementType, CsvHeader header,
-                                       CsvRowTypeResolver<T> resolver, CsvListOptions options) {
-        CsvFormatConfig format = CsvIntrospection.formatFor(elementType);
-        CsvFormat.Shape shape = format.shape();
-        if (shape == CsvFormat.Shape.INFER) {
-            shape = CsvFormat.Shape.MULTI;
-        }
-        final CsvFormat.Shape resolvedShape = shape;
-        final boolean subtypeRouting = findSubtypeRouting(elementType);
-        // Create decoder lazily per iterator. For Reader this is a one-shot;
-        // caller must provide fresh reader per iteration.
-        return () -> {
-            CsvStreamDecoder decoder = newDecoder(reader);
-            configureHeaderFormat(decoder, elementType, header);
-            return new CsvRowIterator<>(decoder, elementType, resolvedShape, header, subtypeRouting, resolver, options);
-        };
+        return readValues(() -> newDecoder(reader), elementType, header, resolver, CsvListOptions.DEFAULT);
     }
 
     // Convenience methods mirroring the legacy CsvMapper API for test compatibility
@@ -701,7 +776,9 @@ public abstract class CsvObjectMapper implements ObjectMapper {
     }
 
     public <T> Iterable<T> readAll(String value, Class<T> type, CsvHeader header, CsvListOptions options) {
-        return readValues(new ByteArrayInputStream(value.getBytes(DEFAULT_CHARSET)), DEFAULT_CHARSET, Argument.of(type), header, options);
+        byte[] bytes = value.getBytes(DEFAULT_CHARSET);
+        return readValues(() -> newDecoder(new ByteArrayInputStream(bytes), DEFAULT_CHARSET),
+            Argument.of(type), header, CsvRowTypeResolver.none(), options);
     }
 
     public <T> Iterable<T> read(InputStream input, Charset charset, Class<T> type) throws IOException {
@@ -715,28 +792,6 @@ public abstract class CsvObjectMapper implements ObjectMapper {
     // Reader-based streaming methods for true streaming without InputStream charset overhead
     public <T> Iterable<T> read(Reader reader, Class<T> type) throws IOException {
         return readValues(reader, Argument.of(type));
-    }
-
-    // Helper for subtype routing (used by CsvRowIterator)
-    private boolean findSubtypeRouting(Argument<?> elementType) {
-        Class<?> rawType = elementType.getType();
-        // Argument.of(Class) carries empty annotation metadata; @JsonTypeInfo/@JsonSubTypes are
-        // converted to SerdeConfig.SerSubtyped on the generated BeanIntrospection, so read it
-        // there rather than from the Argument's own (empty) metadata.
-        BeanIntrospection<?> introspection = BeanIntrospector.SHARED.findIntrospection(rawType).orElse(null);
-        SubtypeInfo info = introspection != null ? SubtypeInfo.createForType(introspection.getAnnotationMetadata()) : null;
-        if (info != null) {
-            return true;
-        }
-        Collection<BeanIntrospection<?>> subtypes;
-        try {
-            @SuppressWarnings("unchecked")
-            var s = (Collection<BeanIntrospection<?>>) registry.getDeserializableSubtypes(rawType);
-            subtypes = s;
-        } catch (Exception e) {
-            return false;
-        }
-        return !subtypes.isEmpty();
     }
 
     public <T> @Nullable T read(List<String> value, Class<T> type) throws IOException {
@@ -771,32 +826,24 @@ public abstract class CsvObjectMapper implements ObjectMapper {
     }
 
     public <T> String writeToString(Argument<T> elementType, Iterable<? extends T> values) throws IOException {
-        ByteArrayOutputStream baos = buffer();
+        ByteArrayOutputStream output = buffer();
         try {
-            writeValues(baos, DEFAULT_CHARSET, elementType, values);
-            return baos.toString(DEFAULT_CHARSET);
+            writeValues(output, DEFAULT_CHARSET, elementType, values);
+            return output.toString(DEFAULT_CHARSET);
         } finally {
-            releaseBuffer(baos);
+            releaseBuffer(output);
         }
     }
 
     public <T> String writeToString(Argument<T> elementType, Iterable<? extends T> values,
                                     Collection<String> header) throws IOException {
-        ByteArrayOutputStream baos = buffer();
+        ByteArrayOutputStream output = buffer();
         try {
-            CsvFormatConfig format = CsvIntrospection.formatFor(elementType);
-            List<String> headerCols = format.columns();
-            CsvHeader csvHeader = format.writeHeader() && !headerCols.isEmpty()
-                ? new CsvHeader(headerCols, format.header())
-                : null;
-            // If an explicit header is provided, it takes precedence over the format-derived one.
-            if (!header.isEmpty()) {
-                csvHeader = new CsvHeader(new ArrayList<>(header), CsvFormat.Header.PRESENT);
-            }
-            writeValuesWithHeader(baos, values, elementType, csvHeader, CsvListOptions.DEFAULT, DEFAULT_CHARSET);
-            return baos.toString(DEFAULT_CHARSET);
+            CsvHeader csvHeader = header.isEmpty() ? null : new CsvHeader(new ArrayList<>(header), CsvFormat.Header.PRESENT);
+            writeValuesWithHeader(output, values, elementType, csvHeader, CsvListOptions.DEFAULT, DEFAULT_CHARSET);
+            return output.toString(DEFAULT_CHARSET);
         } finally {
-            releaseBuffer(baos);
+            releaseBuffer(output);
         }
     }
 
@@ -890,7 +937,7 @@ public abstract class CsvObjectMapper implements ObjectMapper {
             if (encoder instanceof CsvEncoder && NEEDS_CSV_BEAN_SERDE.get(type.getType())) {
                 // The registry serde does not understand CSV column semantics (renames, order,
                 // ignores or inline cells), so use the CSV-aware runtime serde for this format.
-                serializer = csvBeanSerializers.get(type.getType());
+                serializer = csvBeanSerializers.get(type.getType()).forDocument();
             } else {
                 serializer = context.findSerializer(type).createSpecific(context, type);
             }
@@ -943,7 +990,7 @@ public abstract class CsvObjectMapper implements ObjectMapper {
     @SuppressWarnings("unchecked")
     private <T> Deserializer<? extends T> createDeserializer(Deserializer.DecoderContext context, Argument<T> type) throws IOException {
         if (NEEDS_CSV_BEAN_SERDE.get(type.getType())) {
-            return (Deserializer<? extends T>) new CsvBeanDeserializer(type.getType(), this::decodeCsvLine, context, streamLimits);
+            return (Deserializer<? extends T>) new CsvBeanDeserializer(type.getType(), this::decodeCsvLine, context);
         }
         return context.findDeserializer(type).createSpecific(context, type);
     }
@@ -991,8 +1038,7 @@ public abstract class CsvObjectMapper implements ObjectMapper {
         private final CsvFormat.Shape shape;
         private final List<T> cache = new ArrayList<>();
         @Nullable
-        private CsvStreamDecoder decoder;
-        private boolean exhausted;
+        private CsvRowIterator<T> rows;
 
         LazyCsvList(byte[] bytes, Argument<T> type, CsvFormat.Shape shape) {
             this.bytes = bytes;
@@ -1000,132 +1046,32 @@ public abstract class CsvObjectMapper implements ObjectMapper {
             this.shape = shape;
         }
 
-        private void fill(int index) throws IOException {
-            if (decoder == null) {
-                decoder = newDecoder(new ByteArrayInputStream(bytes), DEFAULT_CHARSET);
+        private void fill(int index) {
+            if (rows == null) {
+                rows = iterator();
             }
-            while (!exhausted && cache.size() <= index) {
-                // FIRST ends the list after the first record without decoding the next one,
-                // mirroring CsvRowIterator.
-                if (shape == CsvFormat.Shape.FIRST && !cache.isEmpty()) {
-                    exhausted = true;
-                    decoder.close();
-                    break;
-                }
-                if (decoder.hasNextRow(type)) {
-                    // SINGLE rejects a second record before it is added to the cache.
-                    if (shape == CsvFormat.Shape.SINGLE && !cache.isEmpty()) {
-                        exhausted = true;
-                        decoder.close();
-                        throw new CsvShapeException(CsvFormat.Shape.SINGLE, cache.size() + 1);
-                    }
-                    cache.add(deserializeRow(decoder, type));
-                } else {
-                    exhausted = true;
-                    decoder.close();
-                }
+            while (cache.size() <= index && rows.hasNext()) {
+                cache.add(rows.next());
             }
         }
 
         @Override
         public T get(int index) {
-            try {
-                fill(index);
-                return cache.get(index);
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
+            fill(index);
+            return cache.get(index);
         }
 
         @Override
         public int size() {
-            try {
-                fill(Integer.MAX_VALUE);
-                return cache.size();
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
+            fill(Integer.MAX_VALUE);
+            return cache.size();
         }
 
         @Override
-        public Iterator<T> iterator() {
-            // Return a streaming iterator that doesn't cache - each iteration re-parses from bytes
-            // This is truly lazy and doesn't buffer all items in memory
-            return new Iterator<>() {
-                @Nullable
-                private CsvStreamDecoder iterDecoder;
-                private boolean iterPrepared;
-                private boolean iterAvailable;
-                private int iterCount;
-
-                private void ensureDecoder() {
-                    if (iterDecoder == null) {
-                        iterDecoder = newDecoder(new ByteArrayInputStream(bytes), DEFAULT_CHARSET);
-                    }
-                }
-
-                @Override
-                public boolean hasNext() {
-                    if (shape == CsvFormat.Shape.FIRST && iterCount >= 1) {
-                        // FIRST ends iteration after the first record, mirroring CsvRowIterator.
-                        if (iterDecoder != null) {
-                            try {
-                                iterDecoder.close();
-                            } catch (IOException ignored) {
-                                // Ignore close failures on exhaustion
-                            }
-                            iterDecoder = null;
-                        }
-                        iterAvailable = false;
-                        iterPrepared = true;
-                        return false;
-                    }
-                    if (!iterPrepared) {
-                        try {
-                            ensureDecoder();
-                            if (iterDecoder == null) {
-                                iterAvailable = false;
-                            } else {
-                                iterAvailable = iterDecoder.hasNextRow(type);
-                                if (!iterAvailable) {
-                                    iterDecoder.close();
-                                }
-                            }
-                            iterPrepared = true;
-                        } catch (IOException e) {
-                            throw new UncheckedIOException(e);
-                        }
-                    }
-                    return iterAvailable;
-                }
-
-                @Override
-                public T next() {
-                    if (!hasNext()) {
-                        throw new NoSuchElementException();
-                    }
-                    iterPrepared = false;
-                    try {
-                        ensureDecoder();
-                        if (iterDecoder == null) {
-                            throw new NoSuchElementException();
-                        }
-                        // SINGLE rejects a second record before decoding it, mirroring CsvRowIterator.
-                        if (shape == CsvFormat.Shape.SINGLE && iterCount >= 1) {
-                            iterDecoder.close();
-                            throw new CsvShapeException(CsvFormat.Shape.SINGLE, iterCount + 1);
-                        }
-                        T result = deserializeRow(iterDecoder, type);
-                        if (result == null) {
-                            throw new NoSuchElementException();
-                        }
-                        iterCount++;
-                        return result;
-                    } catch (IOException e) {
-                        throw new UncheckedIOException(e);
-                    }
-                }
-            };
+        public CsvRowIterator<T> iterator() {
+            // Every iterator parses the bytes again, so iteration does not buffer the items
+            return new CsvRowIterator<>(newDecoder(new ByteArrayInputStream(bytes), DEFAULT_CHARSET),
+                type, shape, null, CsvRowTypeResolver.none(), CsvListOptions.DEFAULT);
         }
     }
 
@@ -1137,10 +1083,13 @@ public abstract class CsvObjectMapper implements ObjectMapper {
         private final CsvHeader header;
         private final boolean hasSubtypeRouting;
         private final CsvRowTypeResolver<T> resolver;
+        /**
+         * The format used to parse the document, including the header supplied by the caller.
+         */
+        private final CsvFormatConfig documentFormat;
+        private final Map<Class<?>, RowReader<? extends T>> readers = new HashMap<>();
         private final CsvUnknownColumnPolicy unknownColumnPolicy;
         private Deserializer.@Nullable DecoderContext context;
-        @Nullable
-        private Deserializer<? extends T> deserializer;
         private int count = 0;
         private boolean prepared;
         private boolean available;
@@ -1148,32 +1097,45 @@ public abstract class CsvObjectMapper implements ObjectMapper {
         private boolean headerValidated;
         @Nullable
         private List<String> fileColumns;
+        private @Nullable SubtypeNames subtypeNames;
 
         CsvRowIterator(CsvStreamDecoder decoder,
                        Argument<T> type,
                        CsvFormat.Shape shape,
                        @Nullable CsvHeader header,
-                       boolean hasSubtypeRouting,
                        CsvRowTypeResolver<T> resolver,
                        CsvListOptions options) {
             this.decoder = decoder;
             this.type = type;
             this.shape = shape;
             this.header = header;
-            this.hasSubtypeRouting = hasSubtypeRouting;
+            this.hasSubtypeRouting = isPolymorphic(type) || (header != null && hasSubtypes(type.getType()));
             this.resolver = resolver;
             CsvUnknownColumnPolicy policy = options.unknownColumns();
             this.unknownColumnPolicy = policy == null ? CsvUnknownColumnPolicy.IGNORE : policy;
+            this.documentFormat = documentFormat(CsvIntrospection.recordFormatFor(type));
         }
 
-        private void ensureContext() throws IOException {
-            if (context == null) {
-                // Hoist DecoderContext and deserializer creation out of the per-row loop
-                context = registry.newDecoderContext(JsonViewUtil.extractView(serdeConfiguration, type, view));
-                if (!hasSubtypeRouting && Objects.equals(resolver, CsvRowTypeResolver.none())) {
-                    deserializer = createDeserializer(context, type);
-                }
+        private CsvFormatConfig documentFormat(CsvFormatConfig format) {
+            CsvFormatConfig result = format;
+            if (header != null && header.mode() != CsvFormat.Header.INFER) {
+                result = result.withHeader(header.mode());
             }
+            if (result.hasHeader()) {
+                return result;
+            }
+            // Without a header row the cells are bound to the columns by position
+            List<String> columns = header != null ? header.columns() : recordColumns(type, format);
+            return columns.equals(result.columns()) ? result : result.withColumns(true, columns);
+        }
+
+        private Deserializer.DecoderContext context() throws IOException {
+            Deserializer.DecoderContext current = context;
+            if (current == null) {
+                current = registry.newDecoderContext(JsonViewUtil.extractView(serdeConfiguration, type, view));
+                context = current;
+            }
+            return current;
         }
 
         @Override
@@ -1188,18 +1150,18 @@ public abstract class CsvObjectMapper implements ObjectMapper {
             }
             if (!prepared) {
                 try {
-                    ensureContext();
-                    // Use the element type for hasNextRow so the declared dialect (delimiter,
-                    // header mode, etc.) is preserved for polymorphic reads. The decoders
-                    // accept all columns via headerColumns() regardless of the type passed.
-                    available = decoder.hasNextRow(type);
+                    available = decoder.hasNextRow(documentFormat);
                     validateHeaderOnce();
                     prepared = true;
                     if (!available) {
                         close();
                     }
                 } catch (IOException e) {
+                    close();
                     throw new UncheckedIOException(e);
+                } catch (RuntimeException e) {
+                    close();
+                    throw e;
                 }
             }
             return available;
@@ -1216,10 +1178,12 @@ public abstract class CsvObjectMapper implements ObjectMapper {
                 return;
             }
             headerValidated = true;
+            if (!documentFormat.hasHeader()) {
+                return;
+            }
             fileColumns = decoder.headerColumns();
 
-            // If there's no file header (headerless input), we can't validate file columns.
-            // Missing requested columns will be handled as null during row projection.
+            // An empty document has no header to validate
             if (fileColumns.isEmpty()) {
                 return;
             }
@@ -1252,197 +1216,106 @@ public abstract class CsvObjectMapper implements ObjectMapper {
                 throw new NoSuchElementException();
             }
             prepared = false;
+            // SINGLE rejects a second record. FIRST ends the iteration in hasNext.
+            if (shape == CsvFormat.Shape.SINGLE && count >= 1) {
+                close();
+                throw new UncheckedIOException(new CsvShapeException(CsvFormat.Shape.SINGLE, count + 1));
+            }
             try {
-                ensureContext();
-                if (context == null) {
-                    throw new NoSuchElementException();
-                }
-                T result;
-                if (hasSubtypeRouting || !Objects.equals(resolver, CsvRowTypeResolver.none())) {
-                    // Heterogeneous list path: decode row as map, resolve subtype, then deserialize.
-                    // Use the element type so the declared dialect is preserved.
-                    CsvDecoder rowDecoder = decodeRowAsMap(type);
-                    Map<String, @Nullable String> rawRow = rowDecoder.row();
-                    Class<? extends T> runtimeType = resolveRuntimeType(rowDecoder);
-                    if (runtimeType != null) {
-                        Argument<? extends T> subtypeArg = Argument.of((Class<? extends T>) runtimeType);
-                        @SuppressWarnings("unchecked")
-                        Deserializer<? extends T> subtypeDeser = (Deserializer<? extends T>) new CsvBeanDeserializer(runtimeType, CsvObjectMapper.this::decodeCsvLine, context, streamLimits);
-                        // Project row onto requested header columns, supplying null for missing trailing cells
-                        CsvFormatConfig subtypeFormat = CsvIntrospection.formatFor(runtimeType);
-                        Map<String, @Nullable String> projectedRow = projectRow(rawRow, subtypeFormat);
-                        Map<String, @Nullable String> propRow = normalizeRow(subtypeFormat, projectedRow);
-                        CsvDecoder propDecoder = CsvDecoder.forRow(propRow, subtypeFormat.nullOnEmpty(), CsvObjectMapper.this::decodeCsvLine, streamLimits);
-                        result = (T) subtypeDeser.deserializeNullable(propDecoder, context, (Argument) subtypeArg);
-                    } else if (deserializer != null) {
-                        // Project row onto requested header columns
-                        CsvFormatConfig format = CsvIntrospection.formatFor(type);
-                        Map<String, @Nullable String> projectedRow = projectRow(rawRow, format);
-                        Map<String, @Nullable String> propRow = normalizeRow(format, projectedRow);
-                        CsvDecoder propDecoder = CsvDecoder.forRow(propRow, format.nullOnEmpty(), CsvObjectMapper.this::decodeCsvLine, streamLimits);
-                        result = deserializeRow(propDecoder, type, context, deserializer);
-                    } else {
-                        if (hasSubtypeRouting) {
-                            throw new CsvException("Cannot resolve runtime type for row: discriminator column is missing from the file header or row");
-                        }
-                        throw new NoSuchElementException();
-                    }
-                } else if (deserializer != null) {
-                    // Homogeneous path: decode row as map, project onto requested header columns
-                    CsvDecoder rowDecoder = decodeRowAsMap(type);
-                    Map<String, @Nullable String> rawRow = rowDecoder.row();
-                    CsvFormatConfig format = CsvIntrospection.formatFor(type);
-                    Map<String, @Nullable String> projectedRow = projectRow(rawRow, format);
-                    Map<String, @Nullable String> propRow = normalizeRow(format, projectedRow);
-                    CsvDecoder propDecoder = CsvDecoder.forRow(propRow, format.nullOnEmpty(), CsvObjectMapper.this::decodeCsvLine, streamLimits);
-                    result = deserializeRow(propDecoder, type, context, deserializer);
-                } else {
-                    throw new NoSuchElementException();
-                }
+                // The row keeps the column names of the file until the type of the record is known,
+                // because the mapping of the columns to properties depends on it
+                Map<String, @Nullable String> row = projectRow(decoder.nextRow(documentFormat));
+                T result = readRow(row, resolveRuntimeType(row));
                 if (result == null) {
                     throw new NoSuchElementException();
                 }
                 count++;
-                // Enforce shape: SINGLE rejects a second record. FIRST simply ends iteration
-                // after the first record (handled in hasNext), so it never reaches here.
-                if (shape == CsvFormat.Shape.SINGLE && count > 1) {
-                    close();
-                    throw new CsvShapeException(CsvFormat.Shape.SINGLE, count);
-                }
                 return result;
             } catch (IOException e) {
+                // The caller has no way to release the document
+                close();
                 throw new UncheckedIOException(e);
+            } catch (RuntimeException e) {
+                close();
+                throw e;
             }
         }
 
         /**
-         * Projects the raw row (keyed by file column names) onto the requested header columns,
-         * translating each file column to the matching bean property name using the format's
-         * column mapping so renamed columns (e.g. {@code bark_volume} -> {@code barkVolume})
-         * resolve correctly. Missing columns become null. Extra columns are dropped.
+         * Projects a row onto the requested header columns. Missing columns become null and extra
+         * columns are dropped.
          */
-        private Map<String, @Nullable String> projectRow(Map<String, @Nullable String> rawRow,
-                                                          CsvFormatConfig format) {
+        private Map<String, @Nullable String> projectRow(Map<String, @Nullable String> row) {
             if (header == null) {
-                return rawRow;
+                return row;
             }
-            List<String> columns = format.columns();
-            List<String> propertyNames = format.propertyNames();
             Map<String, @Nullable String> projected = new LinkedHashMap<>(header.columns().size());
-            for (String col : header.columns()) {
-                int idx = columns.indexOf(col);
-                String propName = (idx >= 0 && idx < propertyNames.size()) ? propertyNames.get(idx) : col;
-                // The raw row is keyed by the physical file columns, so look up the value by
-                // the file column rather than by the translated property name.
-                projected.put(propName, rawRow.get(col));
+            for (String column : header.columns()) {
+                projected.put(column, row.get(column));
             }
             return projected;
         }
 
-        /**
-         * Normalizes cell values (trimming, null-value conversion) for a property-name-keyed row.
-         * Replaces {@link CsvRecordMappings#toPropertyMap} after projection, since the keys are
-         * already property names and no further renaming is needed.
-         */
-        private static Map<String, @Nullable String> normalizeRow(CsvFormatConfig config,
-                                                                   Map<String, @Nullable String> values) {
-            Map<String, @Nullable String> result = new LinkedHashMap<>(values.size());
-            for (Map.Entry<String, @Nullable String> entry : values.entrySet()) {
-                String v = entry.getValue();
-                if (v == null) {
-                    result.put(entry.getKey(), null);
-                    continue;
-                }
-                String normalized = config.trim() ? v.trim() : v;
-                result.put(entry.getKey(), normalized.equals(config.nullValue()) ? null : normalized);
+        @SuppressWarnings("unchecked")
+        private @Nullable T readRow(Map<String, @Nullable String> row, @Nullable Class<? extends T> runtimeType) throws IOException {
+            if (runtimeType == null && hasSubtypeRouting && header != null) {
+                throw new CsvException("Cannot resolve runtime type for row: discriminator column is missing from the file header or row");
             }
-            return result;
+            Class<?> targetType = runtimeType == null ? type.getType() : runtimeType;
+            RowReader<? extends T> reader = readers.get(targetType);
+            if (reader == null) {
+                reader = runtimeType == null
+                    ? new RowReader<>(type, CsvIntrospection.recordFormatFor(type), createDeserializer(context(), type))
+                    : createSubtypeReader(runtimeType);
+                readers.put(targetType, reader);
+            }
+            return reader.read(row, context());
         }
 
-        private CsvDecoder decodeRowAsMap(Argument<?> arg) throws IOException {
-            Decoder rowDecoder = decoder.decodeObject(arg);
-            if (!(rowDecoder instanceof CsvDecoder csvDecoder)) {
-                throw new CsvException("Expected CsvDecoder for row decoding");
+        @SuppressWarnings("unchecked")
+        private <S extends T> RowReader<S> createSubtypeReader(Class<S> runtimeType) throws IOException {
+            if (!type.getType().isAssignableFrom(runtimeType)) {
+                throw new CsvException("The row describes a " + runtimeType.getName() + ", which is not a " + type.getType().getName());
             }
-            return csvDecoder;
+            // The declared type can be a map, which has no CSV mapping of its own
+            Deserializer<S> deserializer = (Deserializer<S>) (Deserializer<?>)
+                new CsvBeanDeserializer(runtimeType, CsvObjectMapper.this::decodeCsvLine, context());
+            return new RowReader<>(Argument.of(runtimeType), CsvIntrospection.formatFor(runtimeType), deserializer);
         }
 
-        private @Nullable Class<? extends T> resolveRuntimeType(CsvDecoder rowDecoder) throws IOException {
-            Map<String, @Nullable String> row = rowDecoder.row();
-            if (!Objects.equals(resolver, CsvRowTypeResolver.none())) {
+        private @Nullable Class<? extends T> resolveRuntimeType(Map<String, @Nullable String> rawRow) throws IOException {
+            boolean hasResolver = !Objects.equals(resolver, CsvRowTypeResolver.none());
+            if (!hasResolver && !hasSubtypeRouting) {
+                return null;
+            }
+            Map<String, @Nullable String> row = CsvRecordMappings.normalizeValues(documentFormat, rawRow);
+            if (hasResolver) {
                 Class<? extends T> resolved = resolver.resolve(row, type);
                 if (resolved != null) {
                     return resolved;
                 }
             }
-            if (hasSubtypeRouting) {
-                // Argument.of(Class) carries empty annotation metadata; resolve it via the
-                // BeanIntrospection so @JsonTypeInfo/@JsonSubTypes converted to SerSubtyped
-                // are visible, mirroring DeserBean/SerBean behaviour.
-                BeanIntrospection<? extends T> parentIntrospection = BeanIntrospector.SHARED
-                    .findIntrospection(type.getType()).orElse(null);
-                if (parentIntrospection != null) {
-                    SubtypeInfo info = SubtypeInfo.createForType(parentIntrospection.getAnnotationMetadata());
-                    if (info != null) {
-                        String discriminatorValue = row.get(info.discriminatorName());
-                        if (discriminatorValue != null) {
-                            for (Map.Entry<Class<?>, String[]> entry : info.subtypes().entrySet()) {
-                                for (String name : entry.getValue()) {
-                                    if (name.equals(discriminatorValue)) {
-                                        return (Class<? extends T>) entry.getKey();
-                                    }
-                                }
-                            }
-                            if (info.defaultImpl() != null) {
-                                return (Class<? extends T>) info.defaultImpl();
-                            }
-                            throw new CsvException("Unknown discriminator value '" + discriminatorValue +
-                                "' for type " + type.getType().getName() +
-                                ". Expected one of: " + info.subtypes().values().stream().flatMap(Arrays::stream).toList());
-                        }
-                    }
-                }
-                // Fall back to registry deserializable subtypes, matching the discriminator
-                // value against each subtype's SerdeConfig.TYPE_NAME / TYPE_NAMES.
-                Collection<BeanIntrospection<? extends T>> subtypes = registry.getDeserializableSubtypes(type.getType());
-                if (!subtypes.isEmpty()) {
-                    // Determine discriminator column: prefer SubtypeInfo name; otherwise
-                    // the first CSV column of the first subtype.
-                    String discriminatorColumn = null;
-                    if (parentIntrospection != null) {
-                        SubtypeInfo info = SubtypeInfo.createForType(parentIntrospection.getAnnotationMetadata());
-                        if (info != null) {
-                            discriminatorColumn = info.discriminatorName();
-                        }
-                    }
-                    if (discriminatorColumn == null) {
-                        for (BeanIntrospection<? extends T> subtype : subtypes) {
-                            CsvFormatConfig subFormat = CsvIntrospection.formatFor(subtype.getBeanType());
-                            if (!subFormat.columns().isEmpty()) {
-                                discriminatorColumn = subFormat.columns().getFirst();
-                                break;
-                            }
-                        }
-                    }
-                    if (discriminatorColumn != null) {
-                        String discriminatorValue = row.get(discriminatorColumn);
-                        if (discriminatorValue != null) {
-                            for (BeanIntrospection<? extends T> subtype : subtypes) {
-                                String typeName = subtype.stringValue(SerdeConfig.class, SerdeConfig.TYPE_NAME).orElse(null);
-                                if (typeName != null && typeName.equals(discriminatorValue)) {
-                                    return subtype.getBeanType();
-                                }
-                                for (String name : subtype.stringValues(SerdeConfig.class, SerdeConfig.TYPE_NAMES)) {
-                                    if (name.equals(discriminatorValue)) {
-                                        return subtype.getBeanType();
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+            return hasSubtypeRouting ? resolveSubtype(row) : null;
+        }
+
+        @SuppressWarnings("unchecked")
+        private @Nullable Class<? extends T> resolveSubtype(Map<String, @Nullable String> row) throws IOException {
+            SubtypeNames names = subtypeNames;
+            if (names == null) {
+                names = resolveSubtypeNames(type.getType());
+                subtypeNames = names;
             }
-            return null;
+            String discriminatorValue = names.discriminator() == null ? null : row.get(names.discriminator());
+            if (discriminatorValue == null) {
+                return null;
+            }
+            Class<?> subtype = names.types().getOrDefault(discriminatorValue, names.defaultType());
+            if (subtype == null && names.strict()) {
+                throw new CsvException("Unknown discriminator value '" + discriminatorValue
+                    + "' for type " + type.getType().getName()
+                    + ". Expected one of: " + names.types().keySet());
+            }
+            return (Class<? extends T>) subtype;
         }
 
         private void close() {
@@ -1464,8 +1337,54 @@ public abstract class CsvObjectMapper implements ObjectMapper {
         }
     }
 
+    /**
+     * Maps rows keyed by CSV column names to one type. The mapping is resolved once per type
+     * instead of once per row.
+     *
+     * @param <T> The type of the records
+     */
+    private final class RowReader<T> {
+        private final Argument<T> type;
+        private final CsvFormatConfig format;
+        private final CsvRecordMappings.ColumnMapping mapping;
+        private final Deserializer<? extends T> deserializer;
+
+        RowReader(Argument<T> type, CsvFormatConfig format, Deserializer<? extends T> deserializer) {
+            this.type = type;
+            this.format = format;
+            this.mapping = CsvRecordMappings.mapping(format);
+            this.deserializer = deserializer;
+        }
+
+        @Nullable T read(Map<String, @Nullable String> row, Deserializer.DecoderContext context) throws IOException {
+            Map<String, @Nullable String> propertyRow = CsvRecordMappings.toPropertyMap(format, row, mapping);
+            CsvDecoder rowDecoder = CsvDecoder.forRow(
+                propertyRow, format.nullOnEmpty(), CsvObjectMapper.this::decodeCsvLine, streamLimits);
+            return deserializeRow(rowDecoder, type, context, deserializer);
+        }
+    }
+
+    /**
+     * The subtypes of a type by discriminator value.
+     *
+     * @param discriminator The discriminator column, or {@code null} if there is none
+     * @param types         The subtypes by name
+     * @param defaultType   The type of records with an unknown name, or {@code null}
+     * @param strict        Whether a record with an unknown name is an error
+     */
+    private record SubtypeNames(@Nullable String discriminator,
+                                Map<String, Class<?>> types,
+                                @Nullable Class<?> defaultType,
+                                boolean strict) {
+    }
+
     @FunctionalInterface
     private interface EncoderSupplier {
         CsvEncoder get() throws IOException;
+    }
+
+    @FunctionalInterface
+    private interface DecoderSupplier {
+        CsvStreamDecoder get();
     }
 }

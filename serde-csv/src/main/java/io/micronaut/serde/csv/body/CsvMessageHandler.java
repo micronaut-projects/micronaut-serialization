@@ -52,7 +52,6 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -148,7 +147,7 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
     }
 
     @SuppressWarnings("unchecked")
-    private <E> T readIterable(Argument<T> type, Argument<E> elementType, InputStream inputStream, Charset charset) {
+    private <E> T readIterable(Argument<T> type, Argument<E> elementType, InputStream inputStream, Charset charset) throws IOException {
         // For HTTP list reads, the header is present in the body. Let the backend mapper
         // read it and project onto the declared CsvHeader derived from the element type.
         CsvHeader header = deriveHeaderFromType(type, elementType);
@@ -164,12 +163,16 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
 
     @Nullable
     private CsvHeader deriveHeaderFromType(Argument<?> type, Argument<?> elementType) {
+        if (csvObjectMapper.isPolymorphic(elementType)) {
+            // The columns depend on the subtypes that are present, so they are taken from the body
+            return null;
+        }
         // Try to get columns from @CsvFormat on the element type or on the Argument itself
-        CsvFormatConfig format = CsvIntrospection.formatFor(elementType);
+        CsvFormatConfig format = CsvIntrospection.recordFormatFor(elementType);
         if (!format.columns().isEmpty()) {
             return new CsvHeader(format.columns(), format.header());
         }
-        CsvFormatConfig argFormat = CsvIntrospection.formatFor(type);
+        CsvFormatConfig argFormat = CsvIntrospection.recordFormatFor(type);
         if (!argFormat.columns().isEmpty()) {
             return new CsvHeader(argFormat.columns(), argFormat.header());
         }
@@ -191,6 +194,7 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
      * @param <V>     The element type
      * @return A value assignable to the requested type
      */
+    @SuppressWarnings("unchecked")
     private static <V> Object materialize(Iterable<V> values, Class<?> rawType) {
         if (!isSupportedCollection(rawType)) {
             throw new IllegalArgumentException("Cannot decode CSV to " + rawType.getName()
@@ -268,42 +272,38 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
         if (Iterable.class.isAssignableFrom(rawType)) {
             Iterable<?> iterable = (Iterable<?>) object;
             Argument<?> elementType = type.getWrappedType();
-            Class<?> elementRawType = elementType.getType();
+            Class<?> elementRawType = elementType != null ? elementType.getType() : null;
 
             // Declared POJO element type: columns come from the declared type's @CsvFormat or
             // property introspection. Never infer columns or element type from runtime elements.
-            if (elementRawType != Object.class && !Map.class.isAssignableFrom(elementRawType) && isBeanType(elementRawType)) {
-                CsvFormatConfig format = CsvIntrospection.formatFor(elementRawType);
-                List<String> columns = format.columns();
-                if (columns.isEmpty()) {
+            if (elementRawType != null && elementRawType != Object.class && !Map.class.isAssignableFrom(elementRawType)
+                    && elementType != null && isBeanType(elementRawType)) {
+                if (!csvObjectMapper.isPolymorphic(elementType)
+                    && CsvIntrospection.recordFormatFor(elementType).columns().isEmpty()) {
                     throw new CodecException("Cannot write CSV list without column information on the element type "
-                        + elementRawType.getName() + ". Annotate properties with @CsvProperty(name=..., order=...).");
+                        + elementRawType.getName() + ". Annotate with @CsvFormat(columns={...}).");
                 }
-                CsvHeader header = new CsvHeader(columns, format.header());
                 @SuppressWarnings("unchecked")
                 Argument<Object> arg = (Argument<Object>) elementType;
-                csvObjectMapper.writeValues(outputStream, charset, arg, iterable, header);
+                csvObjectMapper.writeValues(outputStream, charset, arg, iterable);
                 return;
             }
 
             // Map elements: require @CsvFormat(columns=...) on the element type.
             // Never peek at the first element to derive column names.
-            if (Map.class.isAssignableFrom(elementRawType)) {
-                CsvFormatConfig format = CsvIntrospection.formatFor(elementRawType);
-                if (format.columns().isEmpty()) {
+            if (elementRawType != null && Map.class.isAssignableFrom(elementRawType) && elementType != null) {
+                if (CsvIntrospection.recordFormatFor(elementType).columns().isEmpty()) {
                     throw new CodecException("Cannot write CSV list of maps without @CsvFormat(columns=...) on the element type "
                         + elementRawType.getName() + ". Please annotate the element type with @CsvFormat(columns={...}).");
                 }
-                CsvHeader header = new CsvHeader(format.columns(), format.header());
                 @SuppressWarnings("unchecked")
                 Argument<Object> arg = (Argument<Object>) elementType;
-                csvObjectMapper.writeValues(outputStream, charset, arg, iterable, header);
+                csvObjectMapper.writeValues(outputStream, charset, arg, iterable);
                 return;
             }
 
             throw new CodecException("Cannot write CSV list without column information. "
-                + "Annotate the element type's properties with @CsvProperty(name=..., order=...) "
-                + "or provide an explicit header.");
+                + "Annotate the element type with @CsvFormat(columns={...}) or provide an explicit header.");
         } else {
             csvObjectMapper.writeValue(outputStream, type, object, charset);
         }

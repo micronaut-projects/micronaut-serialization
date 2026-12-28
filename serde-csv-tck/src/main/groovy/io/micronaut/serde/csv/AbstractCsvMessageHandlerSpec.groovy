@@ -28,7 +28,6 @@ import io.micronaut.http.client.annotation.Client
 import io.micronaut.serde.csv.body.CsvMessageHandler
 import io.micronaut.test.extensions.spock.annotation.MicronautTest
 import jakarta.inject.Inject
-import spock.lang.Ignore
 import spock.lang.Specification
 
 import java.nio.charset.Charset
@@ -132,59 +131,6 @@ abstract class AbstractCsvMessageHandlerSpec extends Specification {
         then:
         // Person has no @CsvFormat(header=PRESENT), so no header row is emitted.
         result == "Alice,30\nBob,25\n"
-    }
-
-    @Ignore("Objects w/o @CsvFormat is not supported for now.")
-    void "write list of maps infers columns from first element and writes header"() {
-        when:
-        def codec = createCodec()
-        def output = new ByteArrayOutputStream()
-        def type = Argument.of(ArrayList, Map)
-        def data = [
-            [name: "Alice", age: 30],
-            [name: "Bob", age: 25],
-        ]
-        codec.writeTo(type, new MediaType("text/csv"), data, null, output)
-        def result = output.toString(StandardCharsets.UTF_8)
-
-        then:
-        // Columns inferred from first map's keys, header written with PRESENT mode
-        result == "name,age\nAlice,30\nBob,25\n"
-    }
-
-    @Ignore("Objects w/o @CsvFormat is not supported for now.")
-    void "write list of maps with one-shot iterable replays first element"() {
-        when:
-        def codec = createCodec()
-        def output = new ByteArrayOutputStream()
-        def type = Argument.of(ArrayList, Map)
-        // Simulate a one-shot iterable (e.g. from an HTTP response body)
-        def data = [] as Iterable
-        def maps = [[name: "Alice", age: 30], [name: "Bob", age: 25]]
-        def iterator = maps.iterator()
-        data = { ->
-            return iterator as Iterator
-        }() as Iterable
-        codec.writeTo(type, new MediaType("text/csv"), data, null, output)
-        def result = output.toString(StandardCharsets.UTF_8)
-
-        then:
-        // First element is replayed, so both records appear in output
-        result == "name,age\nAlice,30\nBob,25\n"
-    }
-
-    @Ignore("Objects w/o @CsvFormat is not supported for now.")
-    void "write empty list of maps writes nothing"() {
-        when:
-        def codec = createCodec()
-        def output = new ByteArrayOutputStream()
-        def type = Argument.of(ArrayList, Map)
-        def data = [] as List<Map>
-        codec.writeTo(type, new MediaType("text/csv"), data, null, output)
-        def result = output.toString(StandardCharsets.UTF_8)
-
-        then:
-        result == ""
     }
 
     void "write single iterable-backed bean is not treated as a list"() {
@@ -420,5 +366,33 @@ abstract class AbstractCsvMessageHandlerSpec extends Specification {
         body.contains("name,age,email")
         body.contains("Alice,30,alice@example.com")
         body.contains("Bob,25,bob@example.com")
+    }
+
+    void "maps with a format on the type argument round trip over http"() {
+        when:
+        def body = client.toBlocking().retrieve(
+                HttpRequest.POST("/csv-maps/echo", "name,id\nAlice,1\nBob,2\n")
+                        .contentType(MediaType.TEXT_CSV)
+                        .accept(MediaType.TEXT_CSV),
+                String)
+
+        then:
+        body == "id,name\n1,Alice\n2,Bob\n"
+    }
+
+    void "polymorphic lists round trip over http"() {
+        given:
+        def csv = csvObjectMapper.writeToString(Argument.of(CsvShape), [new CsvShapeCircle("c", 3)])
+
+        when:
+        def body = client.toBlocking().retrieve(
+                HttpRequest.POST("/csv-maps/shapes", csv)
+                        .contentType(MediaType.TEXT_CSV)
+                        .accept(MediaType.TEXT_CSV),
+                String)
+
+        then:
+        csv.contains("outer_radius")
+        body == csv
     }
 }

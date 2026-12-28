@@ -1,12 +1,16 @@
 pluginManagement {
     repositories {
+        maven {
+            name = providers.gradleProperty("mavenCentralMirrorName").get()
+            url = uri(providers.gradleProperty("mavenCentralMirrorUrl").get())
+        }
         gradlePluginPortal()
         mavenCentral()
     }
 }
 
 plugins {
-    id("io.micronaut.build.shared.settings") version "8.2.3"
+    id("io.micronaut.build.shared.settings") version "8.3.0"
 }
 
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
@@ -80,6 +84,7 @@ include("benchmarks")
 
 include("test-suite-tck-jackson-databind")
 include("test-suite-tck-serde")
+include("test-suite-dev-reload")
 include("test-suite-http-server-tck-netty")
 include("test-suite-properties-jackson-databind")
 include("test-suite-yaml-serde")

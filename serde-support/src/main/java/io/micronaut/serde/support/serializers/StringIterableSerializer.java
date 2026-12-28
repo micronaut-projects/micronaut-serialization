@@ -24,6 +24,7 @@ import io.micronaut.serde.exceptions.path.ReferencePath;
 
 import java.io.IOException;
 import java.util.Collection;
+import java.util.List;
 
 /**
  * The String iterable serializer.
@@ -38,21 +39,46 @@ final class StringIterableSerializer extends AbstractIterableSerializer<String> 
     @Override
     public void serialize(Encoder encoder, EncoderContext context, Argument<? extends Iterable<String>> type, Iterable<String> values) throws IOException {
         final Encoder childEncoder = encoder.encodeArray(type);
+        if (isDirectIndexedList(values)) {
+            serializeIndexedList(childEncoder, type, (List<String>) values);
+        } else {
+            serializeIterable(childEncoder, type, values);
+        }
+        childEncoder.finishStructure();
+    }
+
+    private static void serializeIndexedList(Encoder childEncoder, Argument<? extends Iterable<String>> type, List<String> list) throws IOException {
+        int index = 0;
+        try {
+            int size = list.size();
+            for (; index < size; index++) {
+                encodeStringElement(childEncoder, list.get(index));
+            }
+        } catch (SerdeException e) {
+            e.getPath().add(ReferencePath.ofCollection(list.getClass(), type, index));
+            throw e;
+        }
+    }
+
+    private static void serializeIterable(Encoder childEncoder, Argument<? extends Iterable<String>> type, Iterable<String> values) throws IOException {
         int index = 0;
         try {
             for (String value : values) {
-                if (value == null) {
-                    childEncoder.encodeNull();
-                    continue;
-                }
-                childEncoder.encodeString(value);
+                encodeStringElement(childEncoder, value);
                 index++;
             }
         } catch (SerdeException e) {
             e.getPath().add(ReferencePath.ofCollection(values.getClass(), type, index));
             throw e;
         }
-        childEncoder.finishStructure();
+    }
+
+    private static void encodeStringElement(Encoder childEncoder, @Nullable String value) throws IOException {
+        if (value == null) {
+            childEncoder.encodeNull();
+        } else {
+            childEncoder.encodeString(value);
+        }
     }
 
     @Override

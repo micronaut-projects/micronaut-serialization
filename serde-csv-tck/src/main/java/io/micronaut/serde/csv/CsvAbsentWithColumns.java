@@ -19,10 +19,9 @@ import io.micronaut.serde.annotation.Serdeable;
 import io.micronaut.serde.csv.annotation.CsvFormat;
 
 /**
- * Test fixture: {@link CsvFormat.Header#ABSENT} must not write a header row.
- * Columns are derived from declaration order (id, name).
+ * Test fixture: ABSENT header with explicit columns must not write a header row.
  */
 @Serdeable
-@CsvFormat(header = CsvFormat.Header.ABSENT)
+@CsvFormat(header = CsvFormat.Header.ABSENT, columns = {"id", "name"})
 public record CsvAbsentWithColumns(String id, String name) {
 }

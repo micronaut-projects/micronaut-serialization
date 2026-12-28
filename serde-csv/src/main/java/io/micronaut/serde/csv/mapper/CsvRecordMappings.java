@@ -104,7 +104,7 @@ public final class CsvRecordMappings {
      * @param values The positional values
      * @return The values keyed by bean property name
      */
-    public static Map<String, @Nullable String> rowToPropertyMap(CsvFormatConfig config, List<@Nullable String> values) {
+    public static Map<String, @Nullable String> rowToPropertyMap(CsvFormatConfig config, List<String> values) {
         List<String> columns = config.columns();
         List<String> propertyNames = config.propertyNames();
         int size = Math.min(columns.size(), propertyNames.size());
@@ -115,7 +115,15 @@ public final class CsvRecordMappings {
         return result;
     }
 
-    private static Map<String, @Nullable String> normalizeValues(CsvFormatConfig config, Map<String, @Nullable String> values) {
+    /**
+     * Trims the values and converts the null representation of the format, keeping the keys.
+     *
+     * @param config The resolved CSV format
+     * @param values The values keyed by CSV column name
+     * @return A new map with the normalized values
+     * @since 3.3.0
+     */
+    public static Map<String, @Nullable String> normalizeValues(CsvFormatConfig config, Map<String, @Nullable String> values) {
         Map<String, @Nullable String> result = new LinkedHashMap<>(values.size());
         values.forEach((key, value) -> result.put(key, normalize(config, value)));
         return result;
@@ -138,7 +146,7 @@ public final class CsvRecordMappings {
             return null;
         }
         String normalized = config.trim() ? value.trim() : value;
-        return normalized.equals(config.nullValue()) ? null : normalized;
+        return normalized.equals(config.nullValue()) || (normalized.isEmpty() && config.nullOnEmpty()) ? null : normalized;
     }
 
     /**

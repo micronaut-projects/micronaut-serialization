@@ -51,6 +51,8 @@ import java.util.List;
 @SuppressWarnings("checkstyle:DesignForExtension")
 public abstract class CsvEncoder implements Encoder, KeysAwareEncoder {
 
+    private static final int CSV_KEYS_INDEX = KeysSupport.indexOf(new CsvKeysProvider());
+
     protected String currentKey = "";
     private @Nullable CsvLineEncoder lineEncoder;
     private char delimiter = CsvFormatConfig.DEFAULT.delimiter();
@@ -248,8 +250,15 @@ public abstract class CsvEncoder implements Encoder, KeysAwareEncoder {
                 + type.getType().getName() + ") as a CSV cell: annotate the property with "
                 + "@CsvFormat to encode it as a single delimited value.");
         }
-        valueFrames.push(new ValueFrame(columnValues, CsvIntrospection.formatFor(type), currentKey));
-        columnValues = new ArrayList<>();
+        CsvFormatConfig format = CsvIntrospection.formatFor(type);
+        CsvColumnLayout layout = null;
+        if (format.explicitColumns()) {
+            // The configured columns can differ from the order of the serializer
+            layout = CsvColumnLayout.of(format.columns(), format.propertyNames(),
+                CsvIntrospection.formatFor(type.getType()), CsvUnknownColumnPolicy.IGNORE);
+        }
+        valueFrames.push(new ValueFrame(columnValues, format, currentKey, layout));
+        columnValues = layout == null ? new ArrayList<>() : new ArrayList<>(Collections.nCopies(layout.size(), null));
         return this;
     }
 
@@ -290,11 +299,7 @@ public abstract class CsvEncoder implements Encoder, KeysAwareEncoder {
 
     @Override
     public void encodeKey(Keys keys, int index) throws IOException {
-        // Use the CSV KeysProvider contributor index, computed at build time.
-        // If the provider is registered (via META-INF/services/io.micronaut.serde.KeysProvider),
-        // CSV_KEYS_INDEX will be its position in the service loader order;
-        // otherwise it falls back to 0 (the current behavior).
-        String key = (String) KeysSupport.get(keys, CsvKeysProvider.CSV_KEYS_INDEX)[index];
+        String key = (String) KeysSupport.get(keys, CSV_KEYS_INDEX)[index];
         encodeKey(key);
     }
 
@@ -371,11 +376,22 @@ public abstract class CsvEncoder implements Encoder, KeysAwareEncoder {
      *
      * @param key The column name or property name
      * @param value The cell value
-     * @throws IOException If the unknown column policy is STRICT and an unknown key is encountered
+     * @throws IOException If no record is open, or if the unknown column policy is STRICT and an
+     *                     unknown key is encountered
      */
     public void addColumn(String key, @Nullable Object value) throws IOException {
+        if (!recordOpen) {
+            // The cell would never be written
+            throw new CsvException("Cannot write a scalar value as a CSV record. Use a bean or a map.");
+        }
         CsvColumnLayout layout = columnLayout;
-        if (layout != null && valueFrames.isEmpty()) {
+        ValueFrame frame = valueFrames.peek();
+        if (frame != null && frame.layout != null) {
+            Integer idx = frame.layout.indexOf(key);
+            if (idx != null) {
+                columnValues.set(idx, value);
+            }
+        } else if (layout != null && frame == null) {
             Integer idx = layout.indexOf(key);
             if (idx != null) {
                 if (projectedRow != null && idx < projectedRow.size()) {
@@ -405,7 +421,8 @@ public abstract class CsvEncoder implements Encoder, KeysAwareEncoder {
      * @param outer  The cell collection to append the rendered value to
      * @param format The format used to render the value
      * @param key    The property key of the value
+     * @param layout The configured columns of the value, or {@code null} to append the cells
      */
-    private record ValueFrame(List<@Nullable Object> outer, CsvFormatConfig format, String key) {
+    private record ValueFrame(List<@Nullable Object> outer, CsvFormatConfig format, String key, @Nullable CsvColumnLayout layout) {
     }
 }

@@ -33,6 +33,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.StringReader;
+import java.io.Writer;
 import java.nio.charset.Charset;
 import java.util.Iterator;
 import java.util.List;
@@ -63,6 +64,11 @@ public class ApacheCommonsCsvObjectMapper extends CsvObjectMapper {
     @Override
     protected CsvEncoder newEncoder(OutputStream outputStream, Charset charset) {
         return new CommonsCsvEncoder(outputStream, null, charset);
+    }
+
+    @Override
+    protected CsvEncoder newEncoder(Writer writer) {
+        return new CommonsCsvEncoder(writer);
     }
 
     @Override

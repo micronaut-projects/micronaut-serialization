@@ -153,7 +153,7 @@ class RuntimeBeanContextSerdeSpec extends Specification {
         }
 
         when: 'the property serializers the runtime bean serializers keep'
-        def beans = context.getBean(io.micronaut.serde.SerdeRegistry).@objectSerializer.@serBeanMap.values()*.get()
+        def beans = context.getBean(io.micronaut.serde.SerdeRegistry).@objectSerializer.@serBeanMap.values()
         def serializerOf = { Class type, String property ->
             beans.find { it.@introspection.beanType == type }.@writeProperties.find { it.name == property }.serializer.getClass().simpleName
         }

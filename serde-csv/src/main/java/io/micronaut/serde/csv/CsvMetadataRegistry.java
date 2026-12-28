@@ -59,7 +59,8 @@ public class CsvMetadataRegistry {
     private final Map<SerdeRegistry, ConcurrentHashMap<Argument<?>, CsvHeader>> headerCacheByRegistry =
         Collections.synchronizedMap(new WeakHashMap<>());
 
-    private final ConcurrentHashMap<Argument<?>, CsvFormatConfig> formatConfigCache = new ConcurrentHashMap<>();
+    // The equality of an Argument does not cover its annotations, so the annotation is part of the key.
+    private final ConcurrentHashMap<FormatKey, CsvFormatConfig> formatConfigCache = new ConcurrentHashMap<>();
 
     public CsvMetadataRegistry() {
         current = this;
@@ -100,7 +101,27 @@ public class CsvMetadataRegistry {
      * @return The resolved format
      */
     public CsvFormatConfig formatConfigFor(Argument<?> type) {
-        return formatConfigCache.computeIfAbsent(type, CsvMetadataRegistry::computeFormatConfig);
+        return cachedFormat(type, true);
+    }
+
+    /**
+     * Resolves and caches the {@link CsvFormatConfig} of the records described by the given
+     * argument, honouring any {@link CsvFormat} annotation carried by the argument itself.
+     *
+     * @param type The argument describing the records
+     * @return The resolved format
+     */
+    public CsvFormatConfig recordFormatConfigFor(Argument<?> type) {
+        return cachedFormat(type, false);
+    }
+
+    private CsvFormatConfig cachedFormat(Argument<?> type, boolean inline) {
+        AnnotationValue<CsvFormat> format = type.getAnnotationMetadata().findAnnotation(CsvFormat.class).orElse(null);
+        if (format == null) {
+            return CsvIntrospection.formatFor(type.getType());
+        }
+        return formatConfigCache.computeIfAbsent(new FormatKey(type.getType(), format, inline),
+            key -> inline ? computeFormatConfig(type) : computeRecordFormatConfig(type));
     }
 
     /**
@@ -116,7 +137,7 @@ public class CsvMetadataRegistry {
         Collection<? extends BeanIntrospection<? extends Object>> subtypes;
         try {
             @SuppressWarnings("unchecked")
-            var s = (Collection<BeanIntrospection<?>>) registry.getDeserializableSubtypes(rawType);
+            var s = (Collection<BeanIntrospection<? extends Object>>) registry.getDeserializableSubtypes(rawType);
             subtypes = s;
         } catch (Exception e) {
             subtypes = List.of();
@@ -131,7 +152,7 @@ public class CsvMetadataRegistry {
         List<String> union = new ArrayList<>();
         // First, collect discriminator column from parent/subtype metadata
         String discriminatorColumn = null;
-        BeanIntrospection<?> parentIntrospection;
+        BeanIntrospection<?> parentIntrospection = null;
         try {
             parentIntrospection = BeanIntrospector.SHARED.findIntrospection(rawType).orElse(null);
             if (parentIntrospection != null) {
@@ -171,16 +192,34 @@ public class CsvMetadataRegistry {
      * @return The resolved format
      */
     public static CsvFormatConfig computeFormatConfig(Argument<?> type) {
-        CsvFormatConfig base = CsvIntrospection.formatFor(type.getType());
-        AnnotationValue<CsvFormat> format = type.getAnnotationMetadata()
-            .findAnnotation(CsvFormat.class)
-            .orElse(null);
-        if (format == null) {
-            return base;
+        if (!type.getAnnotationMetadata().hasAnnotation(CsvFormat.class)) {
+            return CsvIntrospection.formatFor(type.getType());
         }
-        // Property-level CsvFormat annotations make the value inline, so header is always ABSENT.
-        // We apply the annotation on top of the base, but force header=ABSENT for inline properties.
-        CsvFormatConfig annotated = CsvFormatConfig.of(format, base);
-        return annotated.withHeader(CsvFormat.Header.ABSENT);
+        // An annotation on a property makes the value inline, so it never has its own header row.
+        return computeRecordFormatConfig(type).withHeader(CsvFormat.Header.ABSENT);
+    }
+
+    /**
+     * Computes the format config of the records described by an argument without caching. Used
+     * when no DI context is available.
+     *
+     * @param type The argument describing the records
+     * @return The resolved format
+     */
+    public static CsvFormatConfig computeRecordFormatConfig(Argument<?> type) {
+        return type.getAnnotationMetadata()
+            .findAnnotation(CsvFormat.class)
+            .map(format -> CsvIntrospection.applyFormat(type.getType(), format))
+            .orElseGet(() -> CsvIntrospection.formatFor(type.getType()));
+    }
+
+    /**
+     * Key of a format that is overridden by an annotation.
+     *
+     * @param type   The type of the value
+     * @param format The annotation
+     * @param inline Whether the value is an inline cell
+     */
+    private record FormatKey(Class<?> type, AnnotationValue<CsvFormat> format, boolean inline) {
     }
 }

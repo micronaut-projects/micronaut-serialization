@@ -28,8 +28,7 @@ import org.jspecify.annotations.Nullable;
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "type")
 @JsonSubTypes({
     @JsonSubTypes.Type(value = CsvHeterogeneousDog.class, name = "dog"),
-    @JsonSubTypes.Type(value = CsvHeterogeneousCat.class, name = "cat"),
-    @JsonSubTypes.Type(value = CsvHeterogeneousDogRenamed.class, name = "dog_renamed")
+    @JsonSubTypes.Type(value = CsvHeterogeneousCat.class, name = "cat")
 })
 public abstract class CsvHeterogeneousAnimal {
 

@@ -16,10 +16,8 @@
 package io.micronaut.serde.csv.keys;
 
 import io.micronaut.core.annotation.Internal;
-import io.micronaut.serde.Keys;
 import io.micronaut.serde.KeysProvider;
 import io.micronaut.serde.KeyDescriptor;
-import io.micronaut.serde.KeysSupport;
 import io.micronaut.serde.csv.encoder.CsvEncoder;
 
 import java.util.ArrayList;
@@ -30,8 +28,8 @@ import java.util.List;
  * <p>
  * The CSV keys provider returns the column header names as contributed key data.
  * When registered via {@code META-INF/services/io.micronaut.serde.KeysProvider},
- * its contributor index can be used by {@link CsvEncoder}
- * instead of the hardcoded contributor index 0.
+ * the names are created together with the keys. {@link CsvEncoder}
+ * resolves the index of this contribution.
  *
  * @author Denis Stepanov
  * @since 3.3.0
@@ -39,22 +37,9 @@ import java.util.List;
 @Internal
 public final class CsvKeysProvider implements KeysProvider {
 
-    /** The contributor index of this KeysProvider in the service loader order. */
-    public static final int CSV_KEYS_INDEX = computeIndex();
-
-    private static int computeIndex() {
-        try {
-            return KeysSupport.indexOf(new CsvKeysProvider());
-        } catch (Exception e) {
-            // Service loader not yet initialized or provider not registered;
-            // fall back to 0 (current behavior).
-            return 0;
-        }
-    }
-
     @Override
     public Class<?> keysType() {
-        return Keys.class;
+        return CsvKeysProvider.class;
     }
 
     @Override
@@ -65,8 +50,6 @@ public final class CsvKeysProvider implements KeysProvider {
     @Override
     public Object[] create(List<String> keys, boolean caseInsensitive) {
         // Return the column header names as contributed key data.
-        // The contributions array at CSV_KEYS_INDEX will contain these names,
-        // and [index] will retrieve the key at the given position.
         return keys.toArray();
     }
 

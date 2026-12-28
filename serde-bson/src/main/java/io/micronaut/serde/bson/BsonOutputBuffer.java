@@ -48,8 +48,14 @@ final class BsonOutputBuffer extends OutputBuffer {
     private static final VarHandle INT_HANDLE = MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.LITTLE_ENDIAN);
     private static final VarHandle LONG_HANDLE = MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.LITTLE_ENDIAN);
 
+    /**
+     * Strings are copied here before the ASCII scan, see {@link #writeCharacters(String, boolean)}.
+     */
+    private static final int CHUNK = 256;
+
     private byte[] buffer;
     private int position;
+    private final char[] chars = new char[CHUNK];
 
     BsonOutputBuffer() {
         this(INITIAL_SIZE);
@@ -112,17 +118,29 @@ final class BsonOutputBuffer extends OutputBuffer {
         ensure(length + 1);
         byte[] bytes = buffer;
         int start = position;
-        for (int i = 0; i < length; i++) {
-            char c = str.charAt(i);
-            if (c >= 0x80 || c == 0) {
-                if (c == 0 && !checkForNullCharacters) {
-                    bytes[start + i] = 0;
-                    continue;
+        char[] cs = chars;
+        // The characters are copied out with getChars (an array copy) and scanned from the copy, not
+        // read with String.charAt: once the application has used charAt on any non-Latin-1 string,
+        // C2 stops inlining part of charAt and a charAt loop runs about twice as slow (JDK-8364043)
+        int from = 0;
+        while (from < length) {
+            // computed from the remaining length so that it cannot overflow near Integer.MAX_VALUE
+            int to = from + Math.min(CHUNK, length - from);
+            str.getChars(from, to, cs, 0);
+            int base = start + from;
+            for (int i = 0, n = to - from; i < n; i++) {
+                char c = cs[i];
+                if (c >= 0x80 || c == 0) {
+                    if (c == 0 && !checkForNullCharacters) {
+                        bytes[base + i] = 0;
+                        continue;
+                    }
+                    // Not ASCII, or a null character in a C string: the general encoding handles it
+                    return writeCharactersSlow(str, checkForNullCharacters, start);
                 }
-                // Not ASCII, or a null character in a C string: the general encoding handles it
-                return writeCharactersSlow(str, checkForNullCharacters, start);
+                bytes[base + i] = (byte) c;
             }
-            bytes[start + i] = (byte) c;
+            from = to;
         }
         bytes[start + length] = 0;
         position = start + length + 1;

@@ -255,6 +255,12 @@ public final class ProtobufDecoder extends LimitingStream implements KeysAwareDe
 
     @Override
     public String decodeString() throws IOException {
+        ProtoProperty property = currentProperty;
+        if (property != null && property.opaqueWireType() && kind != Kind.PACKED && currentWireType == ProtoWire.VARINT) {
+            // An opaque property is serialized by a serde of its own choosing, and one that reads text, as the date
+            // and time serdes do, reads the integer it wrote as its text, as every other decoder gives it
+            return Long.toString(readIntegral());
+        }
         expectWireType(ProtoWire.LENGTH_DELIMITED, "a string");
         String value = input.readString(limit);
         valueConsumed();

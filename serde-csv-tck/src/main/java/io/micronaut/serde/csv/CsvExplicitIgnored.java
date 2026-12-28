@@ -18,16 +18,17 @@ package io.micronaut.serde.csv;
 import io.micronaut.serde.annotation.Serdeable;
 import io.micronaut.serde.csv.annotation.CsvFormat;
 import io.micronaut.serde.csv.annotation.CsvProperty;
+import org.jspecify.annotations.Nullable;
 
 /**
- * Test fixture: {@link CsvProperty#ignore()} on properties. The ignored property should not
- * appear in CSV output even though the format requests a header row.
+ * Test fixture: explicit columns but with @CsvProperty(ignore=true) on properties.
+ * The ignored properties should not appear in CSV output even with explicit columns.
  */
 @Serdeable
-@CsvFormat(header = CsvFormat.Header.PRESENT)
+@CsvFormat(columns = {"name", "id"})
 public record CsvExplicitIgnored(
     String name,
-    @CsvProperty(ignore = true) String secret,
+    @CsvProperty(ignore = true) @Nullable String secret,
     String id
 ) {
 }

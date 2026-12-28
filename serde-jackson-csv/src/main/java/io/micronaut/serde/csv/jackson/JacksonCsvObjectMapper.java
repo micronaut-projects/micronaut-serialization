@@ -38,16 +38,21 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.StringReader;
+import java.io.Writer;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * CSV object mapper backed by the Jackson CSV streaming API.
+ */
 @Singleton
 @Secondary
 @Internal
 @Named(CsvObjectMapper.CSV_MAPPER_NAME)
 public class JacksonCsvObjectMapper extends CsvObjectMapper {
+
     /**
      * Reused buffer for inline line encoding to avoid a fresh {@link ByteArrayOutputStream}
      * allocation per inline cell.
@@ -90,6 +95,11 @@ public class JacksonCsvObjectMapper extends CsvObjectMapper {
     @Override
     protected CsvEncoder newEncoder(OutputStream outputStream, Charset charset) {
         return new JacksonCsvEncoder(outputStream, charset);
+    }
+
+    @Override
+    protected CsvEncoder newEncoder(Writer writer) {
+        return new JacksonCsvEncoder(writer);
     }
 
     @Override
@@ -138,7 +148,7 @@ public class JacksonCsvObjectMapper extends CsvObjectMapper {
     }
 
     private CsvFactory lineWriteFactory(CsvFormatConfig config) {
-        return lineWriteFactoryCache.computeIfAbsent(config, _ -> CsvFactory.builder()
+        return lineWriteFactoryCache.computeIfAbsent(config, c -> CsvFactory.builder()
             .configure(CsvWriteFeature.STRICT_CHECK_FOR_QUOTING, true)
             .build());
     }

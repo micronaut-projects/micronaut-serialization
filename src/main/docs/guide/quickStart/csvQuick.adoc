@@ -1,20 +1,16 @@
-Micronaut Serialization reads and writes https://en.wikipedia.org/wiki/Comma-separated_values[CSV] through a small SPI module and one of two backends. The backend determines how Java objects are mapped: the Apache Commons CSV backend uses Micronaut Serialization's build-time serializers and deserializers, while the Jackson CSV backend maps objects with Jackson Databind.
+Micronaut Serialization reads and writes https://en.wikipedia.org/wiki/Comma-separated_values[CSV] through a shared module and one of two backends. The backend only parses and writes the CSV records. Both backends map the records to Java objects with the same serializers and deserializers that Micronaut Serialization generates at build time, so ann:serde.annotation.Serdeable[] types, the other Micronaut Serialization annotations and custom serdes behave the same with either backend.
 
 === Apache Commons CSV
 
-The Apache Commons CSV backend is the default choice. Apache Commons CSV parses and writes records only; every record is converted to and from a `JsonNode` tree and mapped by the Micronaut api:serde.ObjectMapper[] bean:
+The Apache Commons CSV backend is the default choice. It parses and writes records with https://commons.apache.org/proper/commons-csv/[Apache Commons CSV]:
 
 dependency:micronaut-serde-apache-commons-csv[groupId="io.micronaut.serde",scope="implementation"]
 
-NOTE: Object mapping is performed by the Micronaut `ObjectMapper`, so `@Serdeable` and the other Micronaut Serialization annotations behave as they do for JSON. Include a JSON mapper implementation, such as `micronaut-serde-jackson`, alongside the CSV backend.
-
 === Jackson CSV
 
-The Jackson CSV backend maps objects with Jackson Databind. It uses `tools.jackson.dataformat.csv.CsvMapper` for record parsing and generation, then maps the resulting records with Databind. ann:serde.csv.annotation.CsvFormat[] is applied to the generated `CsvSchema` through Micronaut's compile-time introspection:
+The Jackson CSV backend parses and writes records with the streaming `CsvFactory` of `tools.jackson.dataformat:jackson-dataformat-csv`. Jackson Databind is not used, so Databind modules and mapper settings have no effect:
 
 dependency:micronaut-serde-jackson-csv[groupId="io.micronaut.serde",scope="implementation"]
-
-NOTE: This backend honors Jackson annotations rather than Micronaut Serialization's build-time serializers. Column names, order, empty-line handling, trimming, and null values follow `@CsvFormat` and `@CsvProperty`, the same as the Apache Commons CSV backend.
 
 Jackson parses the header row natively and strictly enforces the column count derived from it: a data row with more cells than the header is rejected. Use the Apache Commons CSV backend when you need lenient extra-column handling.
 
@@ -24,16 +20,16 @@ With a backend in place you can define an object to be serialized:
 
 snippet::example.Person[project-base="doc-examples/example-csv", source="main"]
 
-<1> ann:serde.annotation.Serdeable[] enables Micronaut Serialization's build-time serializers and deserializers. The Apache Commons CSV backend uses them for object mapping; the Jackson CSV backend uses Jackson Databind.
+<1> ann:serde.annotation.Serdeable[] enables Micronaut Serialization's build-time serializers and deserializers, which both backends use for object mapping
 <2> ann:serde.csv.annotation.CsvFormat[] configures the CSV layout; here a header row is written and expected when reading
 
 Inject api:serde.csv.CsvObjectMapper[] to read and write CSV. By default, column names come from the introspected property names and follow the declaration order:
 
-snippet::example.PersonTest[project-base="doc-examples/example-csv"]
+snippet::example.PersonTest[project-base="doc-examples/example-csv", tags="mapper", indent=0]
 
-Encoding methods such as `writeToString` and `writeValue` return or write a trailing line separator. Reading a single value with `readAll(...).iterator().next()` is equivalent to `read(String, Class)`, which returns `null` for empty input.
+Encoding methods such as `writeToString` and `writeValue` return or write a trailing line separator. `readValue` reads a single value and returns `null` for empty input. With a collection type such as `Argument.listOf(Person.class)`, `readValue` and `writeValue` map every element to a record.
 
-Reading and writing are streaming: records are decoded and encoded one at a time without buffering all items in memory. The `readValues(InputStream, ...)` and `readValues(Reader, ...)` methods return a lazy `Iterable` that decodes records on demand during iteration. For writing, use the `Writer`-based overloads (`writeValue(Writer, ...)` and `writeValues(Writer, ...)`) to stream directly to a `Writer` without intermediate buffering.
+Reading and writing are streaming: records are decoded and encoded one at a time without buffering all items in memory. The `readValues(InputStream, ...)` and `readValues(Reader, ...)` methods return a lazy `Iterable` that decodes records on demand during iteration. For writing, use the `Writer`-based `writeValues(Writer, ...)` overloads to stream directly to a `Writer` without intermediate buffering.
 
 String-backed iterables (`readAll(String)`) can be iterated independently, including from multiple threads. Iterables backed by an `InputStream` or `Reader` are single-use because the stream cannot be replayed; consume them once, on one thread.
 
@@ -59,7 +55,7 @@ public record Person(String name, int age) {
 
 | `header`
 | `INFER`
-| Whether a header row is present when reading and written when writing. `INFER` expects a header when reading and does not write one.
+| Whether a header row is present when reading and written when writing. `INFER` expects a header when reading. When writing, it adds a header only if `columns` is set.
 
 | `columns`
 | `{}`
@@ -117,25 +113,9 @@ NOTE: Both backends honor `@CsvProperty`, including when the type does not decla
 
 `api:serde.csv.CsvObjectMapper[]` defaults to `StandardCharsets.UTF_8`. Each read/write method has a charset-accepting overload; the no-charset overloads keep the UTF-8 default:
 
-[source,java]
-----
-import java.nio.charset.StandardCharsets;
+snippet::example.PersonTest[project-base="doc-examples/example-csv", tags="charset", indent=0]
 
-import io.micronaut.core.type.Argument;
-import io.micronaut.serde.csv.CsvObjectMapper;
-
-CsvObjectMapper csv = ...;
-
-ByteArrayOutputStream out = new ByteArrayOutputStream();
-csv.writeValue(out, person, StandardCharsets.ISO_8859_1);
-csv.writeValues(out, people, StandardCharsets.ISO_8859_1);
-
-Person person = csv.readValue(inputStream, StandardCharsets.ISO_8859_1, Argument.of(Person.class));
-List<Person> people = csv.readValues(inputStream, StandardCharsets.ISO_8859_1, Argument.of(Person.class));
-Iterable<Person> streamed = csv.read(inputStream, "ISO-8859-1", Person.class);
-----
-
-The charset-accepting overloads are `writeValue(OutputStream, Object, Charset)`, `writeValues(OutputStream, Iterable, Charset)`, `readValue(InputStream, Charset, Argument)`, `readValues(InputStream, Charset, Argument)`, and `read(InputStream, Charset, Class)` (plus a `String` charset-name variant).
+The charset-accepting overloads are `writeValues(OutputStream, Charset, Argument, Iterable)`, `readValue(InputStream, Charset, Argument)`, `readValues(InputStream, Charset, Argument)`, and `read(InputStream, Charset, Class)` (plus a `String` charset-name variant). `readValues` and `read` return a lazy `Iterable`.
 
 HTTP content-type charset
 ~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -187,7 +167,7 @@ Columns outside the header are dropped on write under the default `IGNORE` polic
 
 === Heterogeneous lists
 
-A type with subtype metadata (`@JsonTypeInfo`/`@JsonSubTypes` or `@Serdeable.SubTypes`) can be read/written as a list: each row resolves to its runtime subtype from the discriminator column and maps onto that subtype's columns. The header must include the discriminator (hard error otherwise); `CsvHeader.forType` derives the union header across subtypes:
+A type with subtype metadata (`@JsonTypeInfo`/`@JsonSubTypes` or `@Serdeable.SubTypes`) can be read/written as a list: each row resolves to its runtime subtype from the discriminator column and maps onto that subtype's columns, including the names set with ann:serde.csv.annotation.CsvProperty[]. The columns are the union of the columns of all subtypes. A `CsvHeader` that is passed explicitly must include the discriminator (hard error otherwise); `CsvHeader.forType` derives the union header across subtypes:
 
 [source,csv]
 ----
@@ -227,4 +207,4 @@ The `shape` attribute is enforced by `CsvObjectMapper`. For a non-`Iterable` tar
 
 === Native image
 
-CSV format metadata (`@CsvFormat`, `@CsvProperty`, and column order) is read from the compile-time generated `BeanIntrospection`, so column discovery uses no reflection. With the Apache Commons CSV backend, object mapping is also reflection-free. The Jackson CSV backend maps objects with Jackson Databind; follow Jackson Databind's native-image guidance for your domain types.
+CSV format metadata (`@CsvFormat`, `@CsvProperty`, and column order) is read from the compile-time generated `BeanIntrospection`, so column discovery uses no reflection. Object mapping uses the build-time serializers and deserializers with both backends, so types annotated with ann:serde.annotation.Serdeable[] need no reflection configuration.

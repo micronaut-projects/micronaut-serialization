@@ -30,8 +30,10 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -90,6 +92,43 @@ public final class CsvIntrospection {
     }
 
     /**
+     * Resolves the CSV format of the records described by the given argument, for example the
+     * element type of a list. A {@link CsvFormat} annotation carried by the argument overrides
+     * the format of its type. Unlike {@link #formatFor(Argument)} the header mode is retained,
+     * because the values are records of a document instead of inline cells.
+     *
+     * @param type The argument describing the records
+     * @return The resolved format
+     * @since 3.3.0
+     */
+    public static CsvFormatConfig recordFormatFor(Argument<?> type) {
+        CsvMetadataRegistry meta = CsvMetadataRegistry.instance();
+        if (meta != null) {
+            return meta.recordFormatConfigFor(type);
+        }
+        return CsvMetadataRegistry.computeRecordFormatConfig(type);
+    }
+
+    /**
+     * Applies a {@link CsvFormat} annotation to the format of a type. Configured columns are
+     * matched to the properties of the type, and columns of ignored properties are dropped.
+     *
+     * @param type   The type of the values
+     * @param format The annotation to apply
+     * @return The resolved format
+     * @since 3.3.0
+     */
+    public static CsvFormatConfig applyFormat(Class<?> type, AnnotationValue<CsvFormat> format) {
+        CsvFormatConfig base = formatFor(type);
+        String[] configuredColumns = format.stringValues("columns");
+        if (configuredColumns.length > 0) {
+            ResolvedColumns resolved = resolveConfiguredColumns(findIntrospection(type), configuredColumns);
+            base = base.withColumns(true, resolved.columns(), resolved.propertyNames());
+        }
+        return CsvFormatConfig.of(format, base);
+    }
+
+    /**
      * Resolves the ordered column names for the given type.
      *
      * @param type The bean type
@@ -116,13 +155,90 @@ public final class CsvIntrospection {
         }
         AnnotationMetadata metadata = introspection.getAnnotationMetadata();
         AnnotationValue<CsvFormat> format = metadata.findAnnotation(CsvFormat.class).orElse(null);
-        ResolvedColumns resolved = resolveColumns(introspection, metadata);
+        String[] configuredColumns = format == null ? new String[0] : format.stringValues("columns");
+        boolean explicitColumns = configuredColumns.length > 0;
+        ResolvedColumns resolved = explicitColumns
+            ? resolveConfiguredColumns(introspection, configuredColumns)
+            : resolveColumns(introspection, metadata);
         CsvFormatConfig csvFormatConfig = CsvFormatConfig.DEFAULT
-            .withColumns(resolved.columns(), resolved.propertyNames());
+            .withColumns(explicitColumns, resolved.columns(), resolved.propertyNames());
         if (format == null) {
             return csvFormatConfig;
         }
         return CsvFormatConfig.of(format, csvFormatConfig);
+    }
+
+    /**
+     * Matches explicitly configured columns to the properties of a bean. A column names a property
+     * by its CSV name or by its bean property name. Columns of ignored properties are dropped, and
+     * a column without a property is kept as is, since the values can be maps.
+     */
+    private static ResolvedColumns resolveConfiguredColumns(@Nullable BeanIntrospection<?> introspection,
+                                                            String[] configuredColumns) {
+        if (introspection == null) {
+            List<String> columns = List.of(configuredColumns);
+            return new ResolvedColumns(columns, columns);
+        }
+        Map<String, String> propertyByName = new HashMap<>();
+        Map<String, String> propertyByColumn = new HashMap<>();
+        Set<String> ignored = new HashSet<>();
+        for (BeanProperty<?, ?> property : introspection.getBeanProperties()) {
+            String propertyName = property.getName();
+            String columnName = columnName(property);
+            if (isIgnored(property)) {
+                ignored.add(propertyName);
+                ignored.add(serializedName(property));
+                ignored.add(columnName);
+            } else {
+                propertyByName.put(propertyName, propertyName);
+                propertyByColumn.put(columnName, propertyName);
+            }
+        }
+        List<String> columns = new ArrayList<>(configuredColumns.length);
+        List<String> propertyNames = new ArrayList<>(configuredColumns.length);
+        for (String column : configuredColumns) {
+            String propertyName = propertyByColumn.get(column);
+            if (propertyName == null) {
+                propertyName = propertyByName.get(column);
+            }
+            if (propertyName == null) {
+                if (ignored.contains(column)) {
+                    continue;
+                }
+                propertyName = column;
+            }
+            columns.add(column);
+            propertyNames.add(propertyName);
+        }
+        return new ResolvedColumns(List.copyOf(columns), List.copyOf(propertyNames));
+    }
+
+    /**
+     * Checks whether a property is excluded from CSV, either by {@link CsvProperty} or by the
+     * annotations that exclude it from every serialization format.
+     *
+     * @param property The bean property
+     * @return Whether the property has no CSV column
+     * @since 3.3.0
+     */
+    public static boolean isIgnored(BeanProperty<?, ?> property) {
+        AnnotationMetadata metadata = property.getAnnotationMetadata();
+        return metadata.booleanValue(CsvProperty.class, "ignore").orElse(false)
+            || metadata.booleanValue(SerdeConfig.class, SerdeConfig.IGNORED).orElse(false);
+    }
+
+    private static String serializedName(BeanProperty<?, ?> property) {
+        return property.getAnnotationMetadata()
+            .stringValue(SerdeConfig.class, SerdeConfig.PROPERTY)
+            .filter(value -> !value.isEmpty())
+            .orElse(property.getName());
+    }
+
+    private static String columnName(BeanProperty<?, ?> property) {
+        return property.getAnnotationMetadata()
+            .stringValue(CsvProperty.class, "name")
+            .filter(value -> !value.isEmpty())
+            .orElseGet(() -> serializedName(property));
     }
 
     private static ResolvedColumns resolveColumns(BeanIntrospection<?> introspection,
@@ -131,25 +247,15 @@ public final class CsvIntrospection {
         int index = 0;
         boolean hasExplicitOrder = false;
         for (BeanProperty<?, ?> property : introspection.getBeanProperties()) {
-            AnnotationValue<CsvProperty> csvProperty = property.getAnnotationMetadata()
-                .findAnnotation(CsvProperty.class)
-                .orElse(null);
-            if (csvProperty != null && csvProperty.booleanValue("ignore").orElse(false)) {
+            if (isIgnored(property)) {
                 index++;
                 continue;
             }
             String originalName = property.getName();
-            String name = property.getAnnotationMetadata()
-                .stringValue(SerdeConfig.class, SerdeConfig.PROPERTY)
-                .filter(value1 -> !value1.isEmpty())
-                .orElse(originalName);
-            int order = -1;
-            if (csvProperty != null) {
-                name = csvProperty.stringValue("name").filter(value -> !value.isEmpty()).orElse(name);
-                order = csvProperty.intValue("order").orElse(-1);
-                if (order >= 0) {
-                    hasExplicitOrder = true;
-                }
+            String name = columnName(property);
+            int order = property.getAnnotationMetadata().intValue(CsvProperty.class, "order").orElse(-1);
+            if (order >= 0) {
+                hasExplicitOrder = true;
             }
             columns.add(new Column(name, originalName, originalName, order, index++));
         }

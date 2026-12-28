@@ -19,6 +19,7 @@ import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.type.Argument;
 import io.micronaut.serde.SerdeRegistry;
 import io.micronaut.serde.csv.annotation.CsvFormat;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
@@ -57,6 +58,21 @@ public record CsvHeader(List<String> columns, CsvFormat.Header mode) {
      */
     public static CsvHeader of(String... columns) {
         return new CsvHeader(List.of(columns), CsvFormat.Header.PRESENT);
+    }
+
+    /**
+     * Creates a header from a {@link CsvFormat} annotation's columns and header mode.
+     *
+     * @param format The CSV format annotation
+     * @return The header, or {@code null} if the annotation has no columns
+     * @since 3.3.0
+     */
+    public static @Nullable CsvHeader of(CsvFormat format) {
+        String[] configuredColumns = format.columns();
+        if (configuredColumns.length == 0) {
+            return null;
+        }
+        return new CsvHeader(List.of(configuredColumns), format.header());
     }
 
     /**

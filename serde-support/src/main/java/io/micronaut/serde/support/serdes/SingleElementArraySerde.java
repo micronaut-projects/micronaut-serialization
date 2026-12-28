@@ -120,7 +120,7 @@ public final class SingleElementArraySerde {
                               EncoderContext context,
                               Argument<? extends T> type,
                               T value) throws IOException {
-            JsonNodeEncoder nodeEncoder = JsonNodeEncoder.create(remainingLimits);
+            JsonNodeEncoder nodeEncoder = JsonNodeEncoder.create(remainingLimits, encoder);
             delegate.serialize(nodeEncoder, context, type, value);
             JsonNode node = nodeEncoder.getCompletedValue();
             if (node.isArray() && node.size() == 1) {

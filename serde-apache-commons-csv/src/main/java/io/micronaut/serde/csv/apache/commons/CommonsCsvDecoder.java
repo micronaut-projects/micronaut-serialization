@@ -63,10 +63,8 @@ public class CommonsCsvDecoder extends AbstractCsvStreamDecoder {
     private volatile Iterator<CSVRecord> recordIterator;
     private final Charset charset;
     @Nullable
-    private Class<?> formatType;
+    private Argument<?> formatType;
     private CsvFormatConfig format = CsvFormatConfig.DEFAULT;
-    @Nullable
-    private CsvFormatConfig formatOverride;
     private CsvRecordMappings.ColumnMapping columnMapping = CsvRecordMappings.mapping(CsvFormatConfig.DEFAULT);
     private final LimitingStream.RemainingLimits streamLimits;
 
@@ -125,7 +123,7 @@ public class CommonsCsvDecoder extends AbstractCsvStreamDecoder {
         if (p != null) {
             // One decoder instance supports only one format. The input stream/reader cannot be
             // rewound, so a config change cannot rebuild the parser.
-            if (!Objects.equals(cfg, config)) {
+            if (cfg != config && !Objects.equals(cfg, config)) {
                 throw new IllegalStateException("Cannot change CSV format mid-stream. One " +
                     "CommonsCsvDecoder instance supports only one CsvFormatConfig. " +
                     "Create a new decoder for each format.");
@@ -136,7 +134,7 @@ public class CommonsCsvDecoder extends AbstractCsvStreamDecoder {
             p = parser;
             cfg = parserConfig;
             if (p != null) {
-                if (!Objects.equals(cfg, config)) {
+                if (cfg != config && !Objects.equals(cfg, config)) {
                     throw new IllegalStateException("Cannot change CSV format mid-stream. " +
                         "One CommonsCsvDecoder instance supports only one CsvFormatConfig. " +
                         "Create a new decoder for each format.");
@@ -167,28 +165,13 @@ public class CommonsCsvDecoder extends AbstractCsvStreamDecoder {
      * @return The resolved format
      */
     private CsvFormatConfig formatFor(Argument<?> type) {
-        if (formatOverride != null) {
-            return formatOverride;
-        }
-        Class<?> rawType = type.getType();
-        if (formatType != rawType) {
-            CsvFormatConfig resolved = CsvIntrospection.formatFor(rawType);
+        if (formatType != type) {
+            CsvFormatConfig resolved = CsvIntrospection.recordFormatFor(type);
             format = resolved;
             columnMapping = CsvRecordMappings.mapping(resolved);
-            formatType = rawType;
+            formatType = type;
         }
         return format;
-    }
-
-    /**
-     * Overrides the format used to parse the stream, for example when the caller supplies a
-     * header with an ABSENT mode so the first record is not consumed as a header row.
-     *
-     * @param config The format to use for parsing
-     */
-    @Override
-    public void configureFormat(CsvFormatConfig config) {
-        this.formatOverride = config;
     }
 
     @Override
@@ -223,8 +206,24 @@ public class CommonsCsvDecoder extends AbstractCsvStreamDecoder {
         if (inputStream == null && reader == null && parser == null) {
             return false;
         }
-        ensureParser(formatFor(type));
+        return hasNextRow(formatFor(type));
+    }
+
+    @Override
+    public boolean hasNextRow(CsvFormatConfig format) {
+        ensureParser(format);
         return recordIterator != null && recordIterator.hasNext();
+    }
+
+    @Override
+    public Map<String, @Nullable String> nextRow(CsvFormatConfig format) {
+        if (!hasNextRow(format) || recordIterator == null) {
+            return new LinkedHashMap<>();
+        }
+        CSVRecord record = recordIterator.next();
+        // Use parsed header names from the file when available for correct binding by name
+        List<String> columns = headerColumns();
+        return CsvRecords.toMap(record, columns.isEmpty() ? format.columns() : columns);
     }
 
     @Override
@@ -233,21 +232,8 @@ public class CommonsCsvDecoder extends AbstractCsvStreamDecoder {
             return currentRow.decodeObject(type);
         }
         CsvFormatConfig config = formatFor(type);
-        ensureParser(config);
-        CsvDecoder rowDecoder;
-        if (recordIterator == null || !recordIterator.hasNext()) {
-            rowDecoder = CsvDecoder.forRow(new LinkedHashMap<>(), config.nullOnEmpty(), lineDecoder, streamLimits);
-        } else {
-            CSVRecord record = recordIterator.next();
-            // Use parsed header names from the file when available for correct binding by name
-            List<String> columns = headerColumns();
-            if (columns.isEmpty()) {
-                columns = config.columns();
-            }
-            Map<String, @Nullable String> row = CsvRecords.toMap(record, columns);
-            Map<String, @Nullable String> propertyRow = CsvRecordMappings.toPropertyMap(config, row, columnMapping);
-            rowDecoder = CsvDecoder.forRow(propertyRow, config.nullOnEmpty(), lineDecoder, streamLimits);
-        }
+        Map<String, @Nullable String> propertyRow = CsvRecordMappings.toPropertyMap(config, nextRow(config), columnMapping);
+        CsvDecoder rowDecoder = CsvDecoder.forRow(propertyRow, config.nullOnEmpty(), lineDecoder, streamLimits);
         // Each decodeObject call advances the stream and creates a fresh row decoder;
         // do not cache currentRow for stream decoders (single-row Map path uses the
         // constructor-provided currentRow via the fast path above).

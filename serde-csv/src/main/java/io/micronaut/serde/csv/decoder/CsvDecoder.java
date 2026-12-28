@@ -28,7 +28,6 @@ import org.jspecify.annotations.Nullable;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -42,12 +41,12 @@ public abstract class CsvDecoder extends AbstractStreamDecoder implements CsvStr
     private final Map<String, @Nullable String> row;
     private final boolean nullOnEmpty;
     private final @Nullable CsvLineDecoder lineDecoder;
-    private @Nullable TokenType token = AbstractStreamDecoder.TokenType.START_OBJECT;
+    private AbstractStreamDecoder.@Nullable TokenType token = AbstractStreamDecoder.TokenType.START_OBJECT;
     @Nullable
     private String currentKey;
     @Nullable
     private String currentValue;
-    private final Iterator<Map.Entry<String, @Nullable String>> entryIterator;
+    private java.util.Iterator<java.util.Map.Entry<String, @Nullable String>> entryIterator;
 
     protected CsvDecoder(Map<String, @Nullable String> row,
                          boolean nullOnEmpty,
@@ -102,10 +101,11 @@ public abstract class CsvDecoder extends AbstractStreamDecoder implements CsvStr
             return;
         }
         switch (t) {
-            case START_OBJECT, STRING, NULL -> advanceToKeyOrEnd();
+            case START_OBJECT -> advanceToKeyOrEnd();
             case KEY -> token = currentValue == null && nullOnEmpty
                 ? TokenType.NULL
                 : TokenType.STRING;
+            case STRING, NULL -> advanceToKeyOrEnd();
             case END_OBJECT -> token = null;
             default -> {
                 // no-op
@@ -138,18 +138,6 @@ public abstract class CsvDecoder extends AbstractStreamDecoder implements CsvStr
     }
 
     /**
-     * Returns the limits for a nested structure that is one level deeper than this decoder's.
-     * Used when opening an inline CSV record that represents a nested bean, so the configured
-     * maximum nesting depth is enforced per level instead of being inherited unchanged.
-     *
-     * @return The child limits
-     * @throws io.micronaut.serde.exceptions.SerdeException If the nesting depth limit is exceeded
-     */
-    public LimitingStream.RemainingLimits nestedLimits() throws io.micronaut.serde.exceptions.SerdeException {
-        return childLimits();
-    }
-
-    /**
      * Decodes the current cell as a self-contained inline CSV record using the given format and
      * returns a decoder over the resulting property row. A nested bean is encoded into a single
      * cell, so the deserializer that knows the target type asks for the inline record instead of
@@ -158,22 +146,8 @@ public abstract class CsvDecoder extends AbstractStreamDecoder implements CsvStr
      * @param format The format of the inline value
      * @return A decoder positioned at the start of the inline record
      * @throws IOException If the cell cannot be decoded
-     * @throws io.micronaut.serde.exceptions.SerdeException If the nesting depth limit is exceeded
      */
     public CsvDecoder decodeInlineObject(CsvFormatConfig format) throws IOException {
-        return decodeInlineObject(format, nestedLimits());
-    }
-
-    /**
-     * Decodes the current cell as a self-contained inline CSV record using the given format and
-     * limits, returning a decoder over the resulting property row.
-     *
-     * @param format The format of the inline value
-     * @param limits The limits for the nested record
-     * @return A decoder positioned at the start of the inline record
-     * @throws IOException If the cell cannot be decoded
-     */
-    public CsvDecoder decodeInlineObject(CsvFormatConfig format, LimitingStream.RemainingLimits limits) throws IOException {
         CsvLineDecoder decoder = lineDecoder;
         if (decoder == null) {
             throw createDeserializationException(
@@ -184,7 +158,25 @@ public abstract class CsvDecoder extends AbstractStreamDecoder implements CsvStr
         // The value decoder is independent of this row; move past the cell before returning it.
         nextToken();
         // Inherit limits from this decoder to respect mapper-configured limits
-        return forRow(propertyValues, format.nullOnEmpty(), decoder, limits);
+        return forRow(propertyValues, format.nullOnEmpty(), decoder, getLimits());
+    }
+
+    /**
+     * Creates a decoder positioned at a single cell of this row, which inherits the remaining
+     * limits of this decoder.
+     *
+     * @param key         The property name
+     * @param value       The cell value
+     * @param nullOnEmpty Whether missing values are decoded as null
+     * @param codec       The codec used to decode a nested record from the cell
+     * @return The decoder positioned at the value
+     * @since 3.3.0
+     */
+    public CsvDecoder decodeCell(String key, String value, boolean nullOnEmpty, @Nullable CsvLineDecoder codec) {
+        CsvDecoder cell = forRow(Map.of(key, value), nullOnEmpty, codec, getLimits());
+        cell.nextToken(); // START_OBJECT -> KEY
+        cell.nextToken(); // KEY -> STRING
+        return cell;
     }
 
     @Override

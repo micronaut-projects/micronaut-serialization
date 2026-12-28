@@ -33,6 +33,7 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
@@ -41,7 +42,7 @@ import java.util.Map;
  * uses the {@link io.micronaut.json.tree.JsonNode} abstraction.
  */
 @Internal
-public abstract sealed class JsonNodeDecoder extends LimitingStream implements Decoder permits JsonArrayNodeDecoder, JsonNodeDecoder.Buffered, JsonObjectNodeDecoder {
+public abstract sealed class JsonNodeDecoder extends LimitingStream implements Decoder, ExactDecimalDecoder permits JsonArrayNodeDecoder, JsonNodeDecoder.Buffered, JsonObjectNodeDecoder {
     private static final String NUMBER_TOKEN = "NUMBER";
 
     final CoercionPolicy coercionPolicy;
@@ -183,7 +184,10 @@ public abstract sealed class JsonNodeDecoder extends LimitingStream implements D
             }
         } else if ((peeked.isNumber() || peeked.isBoolean()) && coercionPolicy.isAllowed(Coercion.SCALAR_AS_STRING)) {
             skipValue();
-            return peeked.coerceStringValue();
+            // a buffered decimal is the text of its token, as the token read as a string is
+            return peeked.isNumber() && peeked.getNumberValue() instanceof BufferedDecimal buffered
+                ? buffered.text()
+                : peeked.coerceStringValue();
         } else {
             throw createDeserializationException("Not a string", toArbitrary(peeked));
         }
@@ -461,7 +465,8 @@ public abstract sealed class JsonNodeDecoder extends LimitingStream implements D
         JsonNode peeked = peekValue();
         if (peeked.isNumber()) {
             skipValue();
-            return peeked.getBigDecimalValue();
+            BigDecimal value = peeked.getBigDecimalValue();
+            return value instanceof BufferedDecimal buffered ? buffered.toExact() : value;
         } else if (peeked.isNull()) {
             throw unexpectedNullToken(NUMBER_TOKEN);
         } else if (peeked.isArray()) {
@@ -507,14 +512,106 @@ public abstract sealed class JsonNodeDecoder extends LimitingStream implements D
 
     @Override
     public @Nullable Object decodeArbitrary() throws IOException {
-        return toArbitrary(decodeNode());
+        return toArbitrary(decodeNodeExact());
+    }
+
+    @Override
+    public @Nullable Object decodeArbitraryExactDecimal() throws IOException {
+        JsonNode node = decodeNodeExact();
+        if (node.isArray() && node.size() == 1 && coercionPolicy.isAllowed(Coercion.UNWRAP_SINGLE_VALUE_ARRAY)) {
+            // a single element array is unwrapped to its element, as a scalar read unwraps it
+            node = node.values().iterator().next();
+        }
+        if (node.isNumber() && node.getNumberValue() instanceof BufferedDecimal buffered) {
+            return buffered.toExact();
+        }
+        return toArbitrary(node);
     }
 
     @Override
     public JsonNode decodeNode() throws IOException {
+        // a tree is read with the numbers it has unbuffered: a buffered decimal is the double it parses to
+        return withoutBufferedDecimals(decodeNodeExact());
+    }
+
+    /**
+     * Decodes the next value as {@link #decodeNode()} does, except that a decimal buffered with more digits than a
+     * {@code double} holds stays a {@link BufferedDecimal}, so that a decoder created from the node can still give an
+     * exact decimal. Only a copy of a buffered value that is decoded again wants it.
+     *
+     * @return The node
+     * @throws IOException If an unrecoverable error occurs
+     */
+    public JsonNode decodeNodeExact() throws IOException {
         JsonNode node = peekValue();
         skipValue();
         return node;
+    }
+
+    private static JsonNode withoutBufferedDecimals(JsonNode node) {
+        if (node.isNumber()) {
+            return node.getNumberValue() instanceof BufferedDecimal buffered
+                ? JsonNode.createNumberNode(buffered.doubleValue())
+                : node;
+        }
+        // a container is copied only once a child changes, with the children before it as they are
+        if (node.isArray()) {
+            return arrayWithoutBufferedDecimals(node);
+        }
+        if (node.isObject()) {
+            return objectWithoutBufferedDecimals(node);
+        }
+        return node;
+    }
+
+    private static JsonNode arrayWithoutBufferedDecimals(JsonNode node) {
+        List<JsonNode> values = null;
+        int index = 0;
+        for (JsonNode value : node.values()) {
+            JsonNode plain = withoutBufferedDecimals(value);
+            if (values == null && plain != value) {
+                values = copyOfFirst(node, index);
+            }
+            if (values != null) {
+                values.add(plain);
+            }
+            index++;
+        }
+        return values == null ? node : JsonNode.createArrayNode(values);
+    }
+
+    private static List<JsonNode> copyOfFirst(JsonNode array, int count) {
+        List<JsonNode> values = new ArrayList<>(array.size());
+        Iterator<JsonNode> before = array.values().iterator();
+        for (int i = 0; i < count; i++) {
+            values.add(before.next());
+        }
+        return values;
+    }
+
+    private static JsonNode objectWithoutBufferedDecimals(JsonNode node) {
+        Map<String, JsonNode> entries = null;
+        for (Map.Entry<String, JsonNode> entry : node.entries()) {
+            JsonNode plain = withoutBufferedDecimals(entry.getValue());
+            if (entries == null && plain != entry.getValue()) {
+                entries = copyBefore(node, entry.getKey());
+            }
+            if (entries != null) {
+                entries.put(entry.getKey(), plain);
+            }
+        }
+        return entries == null ? node : JsonNode.createObjectNode(entries);
+    }
+
+    private static Map<String, JsonNode> copyBefore(JsonNode object, String key) {
+        Map<String, JsonNode> entries = CollectionUtils.newLinkedHashMap(object.size());
+        for (Map.Entry<String, JsonNode> earlier : object.entries()) {
+            if (earlier.getKey().equals(key)) {
+                break;
+            }
+            entries.put(earlier.getKey(), earlier.getValue());
+        }
+        return entries;
     }
 
     @Nullable
@@ -522,7 +619,8 @@ public abstract sealed class JsonNodeDecoder extends LimitingStream implements D
         if (node.isNull()) {
             return null;
         } else if (node.isNumber()) {
-            return node.getNumberValue();
+            Number number = node.getNumberValue();
+            return number instanceof BufferedDecimal buffered ? buffered.toBufferedNumber() : number;
         } else if (node.isBoolean()) {
             return node.getBooleanValue();
         } else if (node.isString()) {
