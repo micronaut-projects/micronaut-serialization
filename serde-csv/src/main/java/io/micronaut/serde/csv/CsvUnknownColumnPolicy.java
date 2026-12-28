@@ -15,8 +15,6 @@
  */
 package io.micronaut.serde.csv;
 
-import io.micronaut.core.annotation.Internal;
-
 /**
  * Policy for handling a value key or file column that the explicit {@link CsvHeader} does not name.
  *
@@ -31,7 +29,6 @@ import io.micronaut.core.annotation.Internal;
  *
  * @since 3.3.0
  */
-@Internal
 public enum CsvUnknownColumnPolicy {
     /**
      * Ignore keys not in the header (projection behavior).

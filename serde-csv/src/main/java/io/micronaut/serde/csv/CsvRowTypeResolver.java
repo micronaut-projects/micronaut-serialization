@@ -15,7 +15,6 @@
  */
 package io.micronaut.serde.csv;
 
-import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.type.Argument;
 import org.jspecify.annotations.Nullable;
 
@@ -32,7 +31,6 @@ import java.util.Map;
  * @param <T> The declared element type (supertype)
  * @since 3.3.0
  */
-@Internal
 @FunctionalInterface
 public interface CsvRowTypeResolver<T> {
 

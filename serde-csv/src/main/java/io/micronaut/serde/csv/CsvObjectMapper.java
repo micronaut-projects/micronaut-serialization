@@ -64,10 +64,8 @@ import java.io.Writer;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.AbstractList;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Deque;
 import java.util.Iterator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -96,14 +94,7 @@ public abstract class CsvObjectMapper implements ObjectMapper {
      */
     public static final Charset DEFAULT_CHARSET = StandardCharsets.UTF_8;
 
-    /**
-     * A per-thread stack of reusable {@link ByteArrayOutputStream} buffers. A stack (rather than
-     * a single buffer) is required so that nested encodes - for example a custom serializer that
-     * calls {@link #writeValueAsBytes} while an outer encode is in progress - each get their own
-     * buffer instead of clobbering the active outer buffer.
-     */
-    private static final ThreadLocal<Deque<ByteArrayOutputStream>> BUFFER_STACK =
-        ThreadLocal.withInitial(ArrayDeque::new);
+    private static final int INITIAL_BUFFER_SIZE = 256;
 
     /**
      * Resolves whether a type needs the CSV-aware runtime serde instead of the serde the
@@ -826,25 +817,17 @@ public abstract class CsvObjectMapper implements ObjectMapper {
     }
 
     public <T> String writeToString(Argument<T> elementType, Iterable<? extends T> values) throws IOException {
-        ByteArrayOutputStream output = buffer();
-        try {
-            writeValues(output, DEFAULT_CHARSET, elementType, values);
-            return output.toString(DEFAULT_CHARSET);
-        } finally {
-            releaseBuffer(output);
-        }
+        ByteArrayOutputStream output = new ByteArrayOutputStream(INITIAL_BUFFER_SIZE);
+        writeValues(output, DEFAULT_CHARSET, elementType, values);
+        return output.toString(DEFAULT_CHARSET);
     }
 
     public <T> String writeToString(Argument<T> elementType, Iterable<? extends T> values,
                                     Collection<String> header) throws IOException {
-        ByteArrayOutputStream output = buffer();
-        try {
-            CsvHeader csvHeader = header.isEmpty() ? null : new CsvHeader(new ArrayList<>(header), CsvFormat.Header.PRESENT);
-            writeValuesWithHeader(output, values, elementType, csvHeader, CsvListOptions.DEFAULT, DEFAULT_CHARSET);
-            return output.toString(DEFAULT_CHARSET);
-        } finally {
-            releaseBuffer(output);
-        }
+        ByteArrayOutputStream output = new ByteArrayOutputStream(INITIAL_BUFFER_SIZE);
+        CsvHeader csvHeader = header.isEmpty() ? null : new CsvHeader(new ArrayList<>(header), CsvFormat.Header.PRESENT);
+        writeValuesWithHeader(output, values, elementType, csvHeader, CsvListOptions.DEFAULT, DEFAULT_CHARSET);
+        return output.toString(DEFAULT_CHARSET);
     }
 
     public List<@Nullable String> writeAsLine(@Nullable Object value) throws IOException {
@@ -862,53 +845,16 @@ public abstract class CsvObjectMapper implements ObjectMapper {
 
     @Override
     public byte[] writeValueAsBytes(@Nullable Object object) throws IOException {
-        ByteArrayOutputStream output = buffer();
-        try {
-            writeValue(output, object);
-            return output.toByteArray();
-        } finally {
-            releaseBuffer(output);
-        }
+        ByteArrayOutputStream output = new ByteArrayOutputStream(INITIAL_BUFFER_SIZE);
+        writeValue(output, object);
+        return output.toByteArray();
     }
 
     @Override
     public <T> byte[] writeValueAsBytes(Argument<T> type, @Nullable T object) throws IOException {
-        ByteArrayOutputStream output = buffer();
-        try {
-            writeValue(output, type, object);
-            return output.toByteArray();
-        } finally {
-            releaseBuffer(output);
-        }
-    }
-
-    /**
-     * Returns a reusable {@link ByteArrayOutputStream} for {@link #writeValueAsBytes} and
-     * {@link #writeToString}. The caller must hand the buffer back with {@link #releaseBuffer}
-     * (typically in a {@code finally} block) so it can be reused by the next invocation and so
-     * nested encodes restore the outer buffer on return.
-     *
-     * @return A reset output stream ready for writing
-     */
-    private ByteArrayOutputStream buffer() {
-        Deque<ByteArrayOutputStream> stack = BUFFER_STACK.get();
-        ByteArrayOutputStream output = stack.pollLast();
-        if (output == null) {
-            output = new ByteArrayOutputStream(256);
-        }
-        output.reset();
-        return output;
-    }
-
-    /**
-     * Returns a buffer previously obtained from {@link #buffer()} to the per-thread stack so it
-     * can be reused. Safe to call from a {@code finally} block.
-     *
-     * @param output The buffer to release
-     */
-    private static void releaseBuffer(ByteArrayOutputStream output) {
-        output.reset();
-        BUFFER_STACK.get().addLast(output);
+        ByteArrayOutputStream output = new ByteArrayOutputStream(INITIAL_BUFFER_SIZE);
+        writeValue(output, type, object);
+        return output.toByteArray();
     }
 
     @Override

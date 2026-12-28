@@ -15,7 +15,6 @@
  */
 package io.micronaut.serde.csv;
 
-import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.type.Argument;
 import io.micronaut.serde.SerdeRegistry;
 import io.micronaut.serde.csv.annotation.CsvFormat;
@@ -31,7 +30,6 @@ import java.util.List;
  * @param mode    The header mode ({@link CsvFormat.Header#PRESENT}, {@link CsvFormat.Header#ABSENT}, or {@link CsvFormat.Header#INFER})
  * @since 3.3.0
  */
-@Internal
 public record CsvHeader(List<String> columns, CsvFormat.Header mode) {
 
     public CsvHeader {
