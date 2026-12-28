@@ -15,7 +15,6 @@
  */
 package io.micronaut.serde.csv;
 
-import io.micronaut.core.annotation.Internal;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -25,7 +24,6 @@ import org.jspecify.annotations.Nullable;
  * @param unknownColumns What to do with a value key or file column not named in the {@link CsvHeader}.
  * @since 3.3.0
  */
-@Internal
 public record CsvListOptions(@Nullable CsvUnknownColumnPolicy unknownColumns) {
 
     /**
