@@ -15,6 +15,7 @@
  */
 package io.micronaut.serde.csv
 
+import io.micronaut.core.beans.BeanIntrospection
 import io.micronaut.core.type.Argument
 import io.micronaut.serde.config.SerdeConfiguration
 import io.micronaut.serde.csv.annotation.CsvFormat
@@ -1983,5 +1984,47 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         then:
         csv == "upper,dashed,plain\nA_C,a-c,ab\n"
         mapper.readAll(csv, CsvCustomSerdes).toList() == [value]
+    }
+
+    void "a serde selected by a property can write an object into a cell"() {
+        given:
+        def value = new CsvObjectCodecs(new CsvObjectCodecs.Point(1, 2), new CsvObjectCodecs.Size(3, 4))
+
+        when:
+        def csv = mapper.writeToString(Argument.of(CsvObjectCodecs), [value])
+
+        then:
+        csv == "point,size\n1|2,3/4\n"
+        mapper.readAll(csv, CsvObjectCodecs).toList() == [value]
+    }
+
+    void "an empty or unknown discriminator selects the default implementation"() {
+        given:
+        def type = Argument.of(CsvDefaultShape)
+        def header = CsvHeader.forType(type, mapper.serdeRegistry)
+
+        expect:
+        mapper.readValue("kind,label\n,a\n".bytes, type) == new CsvDefaultShape.Other("a")
+        mapper.readAll("kind,label\n,a\nnew,b\ndot,c\n", CsvDefaultShape).toList() == [
+            new CsvDefaultShape.Other("a"), new CsvDefaultShape.Other("b"), new CsvDefaultShape.Dot("c")
+        ]
+        mapper.readValues(new StringReader("kind,label\n,a\n"), type, header).toList() == [new CsvDefaultShape.Other("a")]
+    }
+
+    void "selecting only ignored columns does not write the other properties"() {
+        given:
+        def item = new CsvEmptySelection.Item("Pen", "S3CR3T")
+        def root = BeanIntrospection.getIntrospection(CsvEmptySelection).getRequiredProperty("item", CsvEmptySelection.Item).asArgument()
+
+        when:
+        def inline = mapper.writeToString(Argument.of(CsvEmptySelection), [new CsvEmptySelection(1, item)])
+        def records = mapper.writeToString(root, [item])
+
+        then:
+        inline.startsWith("id,item\n1,")
+        !inline.contains("Pen")
+        !inline.contains("S3CR3T")
+        !records.contains("Pen")
+        !records.contains("S3CR3T")
     }
 }

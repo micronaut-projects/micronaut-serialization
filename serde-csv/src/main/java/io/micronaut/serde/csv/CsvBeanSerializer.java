@@ -240,13 +240,18 @@ public final class CsvBeanSerializer implements Serializer<Object> {
     }
 
     /**
-     * Applies the type a property is declared to be converted as.
+     * Applies the type a property is declared to be converted as. A property that selects a serde
+     * keeps its own type.
      *
-     * @param arg    The property argument
-     * @param member The member of {@link SerdeConfig} that has the type
+     * @param arg          The property argument
+     * @param member       The member of {@link SerdeConfig} that has the type
+     * @param customMember The member of {@link SerdeConfig} that has the selected serde
      * @return The argument of the type to convert as
      */
-    static Argument<?> declaredAs(Argument<?> arg, String member) {
+    static Argument<?> declaredAs(Argument<?> arg, String member, String customMember) {
+        if (arg.getAnnotationMetadata().classValue(SerdeConfig.class, customMember).isPresent()) {
+            return arg;
+        }
         Class<?> type = arg.getAnnotationMetadata().classValue(SerdeConfig.class, member).orElse(null);
         return type == null ? arg : Argument.of(type, arg.getName(), arg.getAnnotationMetadata(), arg.getTypeParameters());
     }
@@ -274,7 +279,7 @@ public final class CsvBeanSerializer implements Serializer<Object> {
             } else {
                 properties.add(new ColumnProperty(
                     property,
-                    declaredAs(property.asArgument(), SerdeConfig.SERIALIZE_AS),
+                    declaredAs(property.asArgument(), SerdeConfig.SERIALIZE_AS, SerdeConfig.SERIALIZER_CLASS),
                     SerdeAnnotationUtil.resolveViews(introspection, property.getAnnotationMetadata())));
             }
         }

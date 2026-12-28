@@ -105,12 +105,28 @@ public final class CsvRecordMappings {
      * @return The values keyed by bean property name
      */
     public static Map<String, @Nullable String> rowToPropertyMap(CsvFormatConfig config, List<String> values) {
-        List<String> columns = config.columns();
-        List<String> propertyNames = config.propertyNames();
-        int size = Math.min(columns.size(), propertyNames.size());
+        return rowToMap(config, config.propertyNames(), values);
+    }
+
+    /**
+     * Converts a positional row to a record keyed by CSV column names.
+     *
+     * @param config The resolved CSV format
+     * @param values The positional values
+     * @return The values keyed by CSV column name
+     * @since 3.3.0
+     */
+    public static Map<String, @Nullable String> rowToColumnMap(CsvFormatConfig config, List<@Nullable String> values) {
+        return rowToMap(config, config.columns(), values);
+    }
+
+    private static Map<String, @Nullable String> rowToMap(CsvFormatConfig config,
+                                                          List<String> keys,
+                                                          List<? extends @Nullable String> values) {
+        int size = Math.min(config.columns().size(), keys.size());
         Map<String, @Nullable String> result = new LinkedHashMap<>(size);
         for (int i = 0; i < size && i < values.size(); i++) {
-            result.put(propertyNames.get(i), normalize(config, values.get(i)));
+            result.put(keys.get(i), normalize(config, values.get(i)));
         }
         return result;
     }

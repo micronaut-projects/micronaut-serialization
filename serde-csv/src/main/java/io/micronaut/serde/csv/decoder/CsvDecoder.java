@@ -46,6 +46,10 @@ public abstract class CsvDecoder extends AbstractStreamDecoder implements CsvStr
     private String currentKey;
     @Nullable
     private String currentValue;
+    /**
+     * The format of the record in the cell, if the reader of the cell can open it as an object.
+     */
+    private @Nullable CsvFormatConfig inlineFormat;
     private java.util.Iterator<java.util.Map.Entry<String, @Nullable String>> entryIterator;
 
     protected CsvDecoder(Map<String, @Nullable String> row,
@@ -148,13 +152,19 @@ public abstract class CsvDecoder extends AbstractStreamDecoder implements CsvStr
      * @throws IOException If the cell cannot be decoded
      */
     public CsvDecoder decodeInlineObject(CsvFormatConfig format) throws IOException {
+        return decodeInlineRecord(format, false);
+    }
+
+    private CsvDecoder decodeInlineRecord(CsvFormatConfig format, boolean keyedByColumn) throws IOException {
         CsvLineDecoder decoder = lineDecoder;
         if (decoder == null) {
             throw createDeserializationException(
                 "Cannot decode the inline CSV value: no CSV line decoder is configured.", currentValue);
         }
         List<@Nullable String> cells = decoder.decodeLine(format, currentValue == null ? "" : currentValue);
-        Map<String, @Nullable String> propertyValues = CsvRecordMappings.rowToPropertyMap(format, cells);
+        Map<String, @Nullable String> propertyValues = keyedByColumn
+            ? CsvRecordMappings.rowToColumnMap(format, cells)
+            : CsvRecordMappings.rowToPropertyMap(format, cells);
         // The value decoder is independent of this row; move past the cell before returning it.
         nextToken();
         // Inherit limits from this decoder to respect mapper-configured limits
@@ -177,6 +187,43 @@ public abstract class CsvDecoder extends AbstractStreamDecoder implements CsvStr
         cell.nextToken(); // START_OBJECT -> KEY
         cell.nextToken(); // KEY -> STRING
         return cell;
+    }
+
+    /**
+     * Creates a decoder like {@link #decodeCell(String, String, boolean, CsvLineDecoder)} for a
+     * deserializer that can read the cell as text or as an object.
+     *
+     * @param key          The property name
+     * @param value        The cell value
+     * @param nullOnEmpty  Whether missing values are decoded as null
+     * @param codec        The codec used to decode a nested record from the cell
+     * @param inlineFormat The format of the record in the cell, or {@code null} if it has none
+     * @return The decoder positioned at the value
+     * @since 3.3.0
+     */
+    public CsvDecoder decodeCell(String key,
+                                 String value,
+                                 boolean nullOnEmpty,
+                                 @Nullable CsvLineDecoder codec,
+                                 @Nullable CsvFormatConfig inlineFormat) {
+        CsvDecoder cell = decodeCell(key, value, nullOnEmpty, codec);
+        cell.inlineFormat = inlineFormat;
+        return cell;
+    }
+
+    @Override
+    protected AbstractStreamDecoder decodeObject0(TokenType currentToken) throws IOException {
+        CsvFormatConfig format = inlineFormat;
+        if (format == null || currentToken != TokenType.STRING) {
+            return super.decodeObject0(currentToken);
+        }
+        if (format.columns().isEmpty()) {
+            throw createDeserializationException("Cannot decode the value of '" + currentKey
+                + "' as an object: set the columns of its @CsvFormat.", currentValue);
+        }
+        // A selected serde reads and writes the column names of the format
+        CsvDecoder record = decodeInlineRecord(format, true);
+        return record.decodeObject0(record.currentToken());
     }
 
     @Override

@@ -21,6 +21,7 @@ import io.micronaut.serde.Encoder;
 import io.micronaut.serde.Keys;
 import io.micronaut.serde.KeysAwareEncoder;
 import io.micronaut.serde.KeysSupport;
+import io.micronaut.serde.config.annotation.SerdeConfig;
 import io.micronaut.serde.csv.CsvUnknownColumnPolicy;
 import io.micronaut.serde.csv.annotation.CsvFormat;
 import io.micronaut.serde.csv.error.CsvException;
@@ -36,7 +37,9 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Encodes logical cell values using the backend CSV library.
@@ -65,6 +68,7 @@ public abstract class CsvEncoder implements Encoder, KeysAwareEncoder {
     private List<@Nullable Object> columnValues = bufferA;
     private boolean usingBufferA = true;
     private final Deque<ValueFrame> valueFrames = new ArrayDeque<>();
+    private final Map<InlineType, CsvColumnLayout> inlineLayouts = new HashMap<>();
     private boolean recordOpen;
     private List<?> lastRow = List.of();
     private boolean lastRowDirty = false;
@@ -251,15 +255,37 @@ public abstract class CsvEncoder implements Encoder, KeysAwareEncoder {
                 + "@CsvFormat to encode it as a single delimited value.");
         }
         CsvFormatConfig format = CsvIntrospection.formatFor(type);
-        CsvColumnLayout layout = null;
-        if (format.explicitColumns()) {
-            // The configured columns can differ from the order of the serializer
-            layout = CsvColumnLayout.of(format.columns(), format.propertyNames(),
-                CsvIntrospection.formatFor(type.getType()), CsvUnknownColumnPolicy.IGNORE);
-        }
+        CsvColumnLayout layout = inlineLayout(type, format);
         valueFrames.push(new ValueFrame(columnValues, format, currentKey, layout));
         columnValues = layout == null ? new ArrayList<>() : new ArrayList<>(Collections.nCopies(layout.size(), null));
         return this;
+    }
+
+    /**
+     * Returns the layout of an inline value. It is reused for all values of the same type and
+     * format in the document.
+     */
+    private @Nullable CsvColumnLayout inlineLayout(Argument<?> type, CsvFormatConfig format) {
+        if (format.columns().isEmpty() && !format.explicitColumns()) {
+            return null;
+        }
+        boolean custom = type.getAnnotationMetadata()
+            .classValue(SerdeConfig.class, SerdeConfig.SERIALIZER_CLASS).isPresent();
+        InlineType inlineType = new InlineType(type.getType(), format, custom);
+        CsvColumnLayout cached = inlineLayouts.get(inlineType);
+        if (cached != null) {
+            return cached;
+        }
+        // The columns can differ from the order of the serializer, which can also omit values.
+        // Configured columns are a selection that drops the other values of a bean. A serde that is
+        // selected by the property reads the cells by column name, so it has to write exactly those.
+        CsvColumnLayout layout = custom
+            ? CsvColumnLayout.of(format.columns(), format.columns(), CsvUnknownColumnPolicy.STRICT)
+            : CsvColumnLayout.of(
+                format.columns(), format.propertyNames(), CsvIntrospection.formatFor(type.getType()),
+                format.explicitColumns() ? CsvUnknownColumnPolicy.IGNORE : CsvUnknownColumnPolicy.STRICT);
+        inlineLayouts.put(inlineType, layout);
+        return layout;
     }
 
     @Override
@@ -390,6 +416,8 @@ public abstract class CsvEncoder implements Encoder, KeysAwareEncoder {
             Integer idx = frame.layout.indexOf(key);
             if (idx != null) {
                 columnValues.set(idx, value);
+            } else if (frame.layout.unknownColumnPolicy() == CsvUnknownColumnPolicy.STRICT) {
+                throw new CsvException("Unknown column '" + key + "' in the value of '" + frame.key + "'");
             }
         } else if (layout != null && frame == null) {
             Integer idx = layout.indexOf(key);
@@ -412,6 +440,16 @@ public abstract class CsvEncoder implements Encoder, KeysAwareEncoder {
             values.add(cell == null ? null : String.valueOf(cell));
         }
         return values;
+    }
+
+    /**
+     * Identifies the layout of inline values.
+     *
+     * @param type   The type of the values
+     * @param format The format of the values
+     * @param custom Whether the property selects the serializer
+     */
+    private record InlineType(Class<?> type, CsvFormatConfig format, boolean custom) {
     }
 
     /**
