@@ -48,6 +48,9 @@ jakarta-tck-sigtest = "2.7"
 weld-se = "5.1.7.Final"
 
 [libraries]
+# Without a version: they take the KSP version of Micronaut core
+ksp-symbol-processing-aa = { module = "com.google.devtools.ksp:symbol-processing-aa-embeddable" }
+ksp-symbol-processing-common-deps = { module = "com.google.devtools.ksp:symbol-processing-common-deps" }
 # Micronaut
 micronaut-core = { module = "io.micronaut:micronaut-core-bom", version.ref = "micronaut" }
 micronaut-platform = { module = "io.micronaut.platform:micronaut-platform", version.ref = "micronaut-platform"}
