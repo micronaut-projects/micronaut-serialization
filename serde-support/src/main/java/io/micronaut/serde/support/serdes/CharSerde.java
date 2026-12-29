@@ -22,13 +22,14 @@ import io.micronaut.serde.Encoder;
 import io.micronaut.serde.FormattedSerde;
 import io.micronaut.serde.support.SerdeRegistrar;
 import io.micronaut.serde.support.util.DecoderValueKind;
+import io.micronaut.serde.util.BuiltInScalarSerializer;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.Arrays;
 
 @Internal
-final class CharSerde implements FormattedSerde<Character>, SerdeRegistrar<Character>, DecoderValueKind.Provider {
+final class CharSerde implements FormattedSerde<Character>, SerdeRegistrar<Character>, DecoderValueKind.Provider, BuiltInScalarSerializer {
     @Override
     public Character deserialize(Decoder decoder,
                                  DecoderContext decoderContext,
