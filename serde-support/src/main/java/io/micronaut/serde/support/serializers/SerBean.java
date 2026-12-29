@@ -1333,6 +1333,23 @@ final class SerBean<T> extends BeanInitializations.Bean {
             this.serializableInto = annotationMetadata.hasAnnotation(SerdeConfig.SerUnwrapped.class) || annotationMetadata.hasAnnotation(SerdeConfig.SerAnyGetter.class);
         }
 
+        /**
+         * The serializer of the property. It is missing when the bean is written again, by the same thread, before
+         * its initialization has finished.
+         *
+         * @return The serializer
+         * @throws SerdeException If the serializer is not initialized yet
+         */
+        final Serializer<P> requireSerializer() throws SerdeException {
+            Serializer<P> initialized = serializer;
+            if (initialized == null) {
+                throw new SerdeException("Unable to serialize property [" + name + "] of type [" + beanType.getName()
+                    + "]: the type is written while its serializer is still being initialized. Avoid writing the type "
+                    + "from Serializer.createSpecific of one of its properties.");
+            }
+            return initialized;
+        }
+
         public ReferencePath getReferencePath() {
             return ReferencePath.ofProperty(beanType, argument);
         }

@@ -798,13 +798,23 @@ final class DeserBean<T> extends BeanInitializations.Bean {
         if (property.unwrapped != null) {
             return;
         }
-        Argument<Object> valueType = Map.class.isAssignableFrom(property.argument.getType())
-            ? (Argument<Object>) property.argument.getTypeVariable("V").orElse(Argument.OBJECT_ARGUMENT)
-            : Argument.OBJECT_ARGUMENT;
+        Argument<Object> valueType = unwrappedMapValueType(property.argument);
         property.unwrappedValueType = valueType;
         property.unwrappedValueDeserializer = valueType.equalsType(Argument.OBJECT_ARGUMENT)
             ? null
             : ContextBoundSerdes.specialize(context -> findDeserializer(documentContext(context), valueType), decoderContext);
+    }
+
+    private static Argument<Object> unwrappedMapValueType(Argument<?> argument) {
+        return Map.class.isAssignableFrom(argument.getType())
+            ? (Argument<Object>) argument.getTypeVariable("V").orElse(Argument.OBJECT_ARGUMENT)
+            : Argument.OBJECT_ARGUMENT;
+    }
+
+    private static SerdeException uninitializedValues(String name, Class<?> beanType) {
+        return new SerdeException("Unable to deserialize the values of [" + name + "] of type [" + beanType.getName()
+            + "]: the type is read while its deserializer is still being initialized. Avoid reading the type from "
+            + "Deserializer.createSpecific of one of its properties.");
     }
 
     private boolean isSimpleBean() {
@@ -1234,6 +1244,22 @@ final class DeserBean<T> extends BeanInitializations.Bean {
             xmlAnyElement = anySetter.getAnnotationMetadata().booleanValue(SerdeConfig.class, SerdeConfig.XML_ANY_ELEMENT_PROPERTY).orElse(false);
         }
 
+        /**
+         * The deserializer of the values, {@code null} if they are decoded as arbitrary values.
+         *
+         * @param beanType The type declaring the any setter
+         * @return The deserializer
+         * @throws SerdeException If the deserializer is not initialized yet
+         */
+        @Nullable
+        Deserializer<?> valueDeserializer(Class<?> beanType) throws SerdeException {
+            Deserializer<?> initialized = deserializer;
+            if (initialized == null && !valueType.equalsType(Argument.OBJECT_ARGUMENT)) {
+                throw uninitializedValues("@JsonAnySetter", beanType);
+            }
+            return initialized;
+        }
+
         void bind(Map<?, Object> values, Object object) {
             if (values != null) {
                 if (mapSetter != null) {
@@ -1551,13 +1577,45 @@ final class DeserBean<T> extends BeanInitializations.Bean {
         }
 
         @SuppressWarnings("NullAway")
+        /**
+         * The deserializer of the property. It is missing when the bean is read again, by the same thread, before
+         * its initialization has finished.
+         *
+         * @return The deserializer
+         * @throws SerdeException If the deserializer is not initialized yet
+         */
+        Deserializer<P> requireDeserializer() throws SerdeException {
+            Deserializer<P> initialized = deserializer;
+            if (initialized == null) {
+                throw new SerdeException("Unable to deserialize property [" + argument.getName() + "] of type ["
+                    + introspection.getBeanType().getName() + "]: the type is read while its deserializer is still being "
+                    + "initialized. Avoid reading the type from Deserializer.createSpecific of one of its properties.");
+            }
+            return initialized;
+        }
+
+        /**
+         * The deserializer of the values of an unwrapped map, {@code null} if they are decoded as arbitrary values.
+         *
+         * @return The deserializer
+         * @throws SerdeException If the deserializer is not initialized yet
+         */
+        @Nullable
+        Deserializer<Object> requireUnwrappedValueDeserializer() throws SerdeException {
+            Deserializer<Object> initialized = unwrappedValueDeserializer;
+            if (initialized == null && !unwrappedMapValueType(argument).equalsType(Argument.OBJECT_ARGUMENT)) {
+                throw uninitializedValues(argument.getName(), introspection.getBeanType());
+            }
+            return initialized;
+        }
+
         public void deserializeAndSetConstructorValue(Decoder objectDecoder, Deserializer.DecoderContext decoderContext, Object[] values) throws IOException {
-            values[index] = deserializeConstructorValue(deserializer, objectDecoder, decoderContext);
+            values[index] = deserializeConstructorValue(requireDeserializer(), objectDecoder, decoderContext);
         }
 
         @SuppressWarnings("NullAway")
         void deserializeAndSetPropertyValue(Decoder objectDecoder, Deserializer.DecoderContext decoderContext, B beanInstance) throws IOException {
-            deserializeAndSetPropertyValue(deserializer, objectDecoder, decoderContext, beanInstance);
+            deserializeAndSetPropertyValue(requireDeserializer(), objectDecoder, decoderContext, beanInstance);
         }
 
         void updateDirectModes() {
@@ -1726,8 +1784,9 @@ final class DeserBean<T> extends BeanInitializations.Bean {
 
         @SuppressWarnings("NullAway")
         public void deserializeAndCallBuilder(Decoder objectDecoder, Deserializer.DecoderContext decoderContext, BeanIntrospection.Builder<B> builder) throws IOException {
+            Deserializer<P> valueDeserializer = requireDeserializer();
             try {
-                P value = deserializeValue(deserializer, objectDecoder, decoderContext);
+                P value = deserializeValue(valueDeserializer, objectDecoder, decoderContext);
                 builder.with(index, argument, value);
             } catch (Exception e) {
                 throw convertException(e, true); // Only convert exceptions from `with`

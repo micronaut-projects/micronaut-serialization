@@ -19,11 +19,11 @@ import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.type.Argument;
 import io.micronaut.serde.Encoder;
 import io.micronaut.serde.ObjectSerializer;
+import io.micronaut.serde.Serializer;
 import io.micronaut.serde.exceptions.SerdeException;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
-import java.util.Objects;
 
 /**
  * Serializer for the `@JsonValue` annotation.
@@ -48,7 +48,7 @@ final class JsonValueSerializer<T> implements ObjectSerializer<T> {
             encoder.encodeNull();
             return;
         }
-        Objects.requireNonNull(jsonValue.serializer).serialize(
+        jsonValue.requireSerializer().serialize(
             encoder,
             context,
             jsonValue.argument,
@@ -67,7 +67,9 @@ final class JsonValueSerializer<T> implements ObjectSerializer<T> {
             return true;
         }
         Object jsonValueValue = jsonValue.get(value);
-        return jsonValueValue == null || Objects.requireNonNull(jsonValue.serializer).isEmpty(context, jsonValueValue);
+        Serializer<Object> serializer = jsonValue.serializer;
+        // an uninitialized serializer is reported by serialize
+        return jsonValueValue == null || serializer != null && serializer.isEmpty(context, jsonValueValue);
     }
 
     @Override
@@ -76,7 +78,8 @@ final class JsonValueSerializer<T> implements ObjectSerializer<T> {
             return true;
         }
         Object jsonValueValue = jsonValue.get(value);
-        return jsonValueValue == null || Objects.requireNonNull(jsonValue.serializer).isAbsent(context, jsonValueValue);
+        Serializer<Object> serializer = jsonValue.serializer;
+        return jsonValueValue == null || serializer != null && serializer.isAbsent(context, jsonValueValue);
     }
 
 }

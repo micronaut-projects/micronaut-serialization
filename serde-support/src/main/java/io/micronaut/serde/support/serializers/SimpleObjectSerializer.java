@@ -30,7 +30,6 @@ import io.micronaut.serde.support.util.DecoderValueKind;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
-import java.util.Objects;
 
 /**
  * Runtime object serializer optimized for repeatedly writing the same bean shape.
@@ -281,7 +280,7 @@ final class SimpleObjectSerializer<T> implements ObjectSerializer<T> {
             return;
         }
         SerBean.SerProperty<T, Object> property = entry.property;
-        Serializer<Object> serializer = Objects.requireNonNull(property.serializer);
+        Serializer<Object> serializer = property.requireSerializer();
         byte valueKind = directValueKind(property, serializer);
         if (property.primitive
             && valueKind != DecoderValueKind.NONE_CODE
