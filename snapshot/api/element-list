@@ -7,6 +7,17 @@ io.micronaut.serde.cbor.body
 io.micronaut.serde.config
 io.micronaut.serde.config.annotation
 io.micronaut.serde.config.naming
+io.micronaut.serde.csv
+io.micronaut.serde.csv.annotation
+io.micronaut.serde.csv.apache.commons
+io.micronaut.serde.csv.body
+io.micronaut.serde.csv.decoder
+io.micronaut.serde.csv.encoder
+io.micronaut.serde.csv.error
+io.micronaut.serde.csv.introspection
+io.micronaut.serde.csv.jackson
+io.micronaut.serde.csv.keys
+io.micronaut.serde.csv.mapper
 io.micronaut.serde.data
 io.micronaut.serde.exceptions
 io.micronaut.serde.exceptions.path

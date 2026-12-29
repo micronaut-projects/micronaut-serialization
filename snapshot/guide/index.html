@@ -127,15 +127,17 @@
         
         <div class="toc-item" style="margin-left:10px" id="toc-item-cborQuick"><a href="#cborQuick"><strong>3.5</strong><span>CBOR</span></a></div>
         
-        <div class="toc-item" style="margin-left:10px" id="toc-item-yamlQuick"><a href="#yamlQuick"><strong>3.6</strong><span>YAML</span></a></div>
+        <div class="toc-item" style="margin-left:10px" id="toc-item-csvQuick"><a href="#csvQuick"><strong>3.6</strong><span>CSV</span></a></div>
         
-        <div class="toc-item" style="margin-left:10px" id="toc-item-toonQuick"><a href="#toonQuick"><strong>3.7</strong><span>TOON</span></a></div>
+        <div class="toc-item" style="margin-left:10px" id="toc-item-yamlQuick"><a href="#yamlQuick"><strong>3.7</strong><span>YAML</span></a></div>
         
-        <div class="toc-item" style="margin-left:10px" id="toc-item-tomlQuick"><a href="#tomlQuick"><strong>3.8</strong><span>TOML</span></a></div>
+        <div class="toc-item" style="margin-left:10px" id="toc-item-toonQuick"><a href="#toonQuick"><strong>3.8</strong><span>TOON</span></a></div>
         
-        <div class="toc-item" style="margin-left:10px" id="toc-item-propertiesQuick"><a href="#propertiesQuick"><strong>3.9</strong><span>Java Properties</span></a></div>
+        <div class="toc-item" style="margin-left:10px" id="toc-item-tomlQuick"><a href="#tomlQuick"><strong>3.9</strong><span>TOML</span></a></div>
         
-        <div class="toc-item" style="margin-left:10px" id="toc-item-xmlQuick"><a href="#xmlQuick"><strong>3.10</strong><span>XML</span></a></div>
+        <div class="toc-item" style="margin-left:10px" id="toc-item-propertiesQuick"><a href="#propertiesQuick"><strong>3.10</strong><span>Java Properties</span></a></div>
+        
+        <div class="toc-item" style="margin-left:10px" id="toc-item-xmlQuick"><a href="#xmlQuick"><strong>3.11</strong><span>XML</span></a></div>
         
         <div class="toc-item" style="margin-left:0px" id="toc-item-jacksonAnnotations"><a href="#jacksonAnnotations"><strong>4</strong><span>Jackson Annotations</span></a></div>
         
@@ -2652,7 +2654,431 @@ These control token encoding details (for example minimal integer width). They d
 </div>
 </div>
 
-<h2 id="yamlQuick"><a class="anchor" href="#yamlQuick"></a>3.6 YAML</h2>
+<h2 id="csvQuick"><a class="anchor" href="#csvQuick"></a>3.6 CSV</h2>
+
+<div class='contribute-btn'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-serialization/edit/3.3.x/src/main/docs/guide/quickStart/csvQuick.adoc"'>
+        <i class='fa fa-pencil-square-o'></i> Improve this doc
+    </button>
+</div>
+
+
+<div class="paragraph">
+<p>Micronaut Serialization reads and writes <a href="https://en.wikipedia.org/wiki/Comma-separated_values">CSV</a> through a shared module and one of two backends. The backend only parses and writes the CSV records. Both backends map the records to Java objects using Micronaut Serialization&#8217;s serializers and deserializers, so <a href="../api/io/micronaut/serde/annotation/Serdeable.html">@Serdeable</a> types, the other Micronaut Serialization annotations and custom serdes behave the same with either backend.</p>
+</div>
+<div class="sect2">
+<h3 id="_apache_commons_csv">Apache Commons CSV</h3>
+<div class="paragraph">
+<p>The Apache Commons CSV backend is the default choice. It parses and writes records with <a href="https://commons.apache.org/proper/commons-csv/">Apache Commons CSV</a>:</p>
+</div>
+<div class="paragraph">
+<p>        <div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="gradle">implementation(<span class="hljs-string">"io.micronaut.serde:micronaut-serde-apache-commons-csv")</span></code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="maven">&lt;dependency&gt;
+    &lt;groupId&gt;io.micronaut.serde&lt;/groupId&gt;
+    &lt;artifactId&gt;micronaut-serde-apache-commons-csv&lt;/artifactId&gt;
+&lt;/dependency&gt;</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="pyronaut">[tool.pyronaut.dependencies]
+runtime = [
+    <span class="hljs-string">"io.micronaut.serde:micronaut-serde-apache-commons-csv"</span>,
+]</code></pre>
+</div>
+</div>
+</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_jackson_csv">Jackson CSV</h3>
+<div class="paragraph">
+<p>The Jackson CSV backend parses and writes records with the streaming <code>CsvFactory</code> of <code>tools.jackson.dataformat:jackson-dataformat-csv</code>. Jackson Databind is not used, so Databind modules and mapper settings have no effect:</p>
+</div>
+<div class="paragraph">
+<p>        <div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="gradle">implementation(<span class="hljs-string">"io.micronaut.serde:micronaut-serde-jackson-csv")</span></code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="maven">&lt;dependency&gt;
+    &lt;groupId&gt;io.micronaut.serde&lt;/groupId&gt;
+    &lt;artifactId&gt;micronaut-serde-jackson-csv&lt;/artifactId&gt;
+&lt;/dependency&gt;</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="pyronaut">[tool.pyronaut.dependencies]
+runtime = [
+    <span class="hljs-string">"io.micronaut.serde:micronaut-serde-jackson-csv"</span>,
+]</code></pre>
+</div>
+</div>
+</p>
+</div>
+<div class="paragraph">
+<p>Jackson parses the header row natively and strictly enforces the column count derived from it: a data row with more cells than the header is rejected. Use the Apache Commons CSV backend when you need lenient extra-column handling.</p>
+</div>
+<div class="admonitionblock tip">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-tip" title="Tip"></i>
+</td>
+<td class="content">
+Add only one backend to an application. Both modules depend on <code>micronaut-serde-csv</code>, which provides the <a href="../api/io/micronaut/serde/csv/CsvObjectMapper.html">CsvObjectMapper</a> bean contract, the <a href="../api/io/micronaut/serde/csv/annotation/CsvFormat.html">@CsvFormat</a> and <a href="../api/io/micronaut/serde/csv/annotation/CsvProperty.html">@CsvProperty</a> annotations, and the HTTP message body handler.
+</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p>With a backend in place you can define an object to be serialized:</p>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">package example;
+
+import io.micronaut.serde.annotation.Serdeable;
+import io.micronaut.serde.csv.annotation.CsvFormat;
+
+@Serdeable // <b class="conum">(1)</b>
+@CsvFormat(header = CsvFormat.Header.PRESENT) // <b class="conum">(2)</b>
+public record Person(String name, int age) {
+}</code></pre>
+</div>
+</div>
+<div class="colist arabic">
+<table>
+<tr>
+<td><i class="conum" data-value="1"></i><b>1</b></td>
+<td><a href="../api/io/micronaut/serde/annotation/Serdeable.html">@Serdeable</a> enables Micronaut Serialization&#8217;s serialization support, which both backends use for object mapping</td>
+</tr>
+<tr>
+<td><i class="conum" data-value="2"></i><b>2</b></td>
+<td><a href="../api/io/micronaut/serde/csv/annotation/CsvFormat.html">@CsvFormat</a> configures the CSV layout; here a header row is written and expected when reading</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p>Inject <a href="../api/io/micronaut/serde/csv/CsvObjectMapper.html">CsvObjectMapper</a> to read and write CSV. By default, column names come from the introspected property names and follow the declaration order:</p>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">@Test
+void testReadAndWrite(CsvObjectMapper csv) throws IOException {
+    Argument&lt;Person&gt; type = Argument.of(Person.class);
+    List&lt;Person&gt; people = List.of(new Person("Alice", 30), new Person("Bob", 25));
+
+    String document = csv.writeToString(type, people);
+    assertEquals("name,age\nAlice,30\nBob,25\n", document);
+
+    List&lt;Person&gt; result = new ArrayList&lt;&gt;();
+    csv.readAll(document, Person.class).forEach(result::add);
+    assertEquals(people, result);
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Encoding methods such as <code>writeToString</code> and <code>writeValue</code> return or write a trailing line separator. <code>readValue</code> reads a single value and returns <code>null</code> for empty input. With a collection type such as <code>Argument.listOf(Person.class)</code>, <code>readValue</code> and <code>writeValue</code> map every element to a record.</p>
+</div>
+<div class="paragraph">
+<p>Reading and writing are streaming: records are decoded and encoded one at a time without buffering all items in memory. The <code>readValues(InputStream, &#8230;&#8203;)</code> and <code>readValues(Reader, &#8230;&#8203;)</code> methods return a lazy <code>Iterable</code> that decodes records on demand during iteration. For writing, use the <code>Writer</code>-based <code>writeValues(Writer, &#8230;&#8203;)</code> overloads to stream directly to a <code>Writer</code> without intermediate buffering.</p>
+</div>
+<div class="paragraph">
+<p>String-backed iterables (<code>readAll(String)</code>) can be iterated independently, including from multiple threads. Iterables backed by an <code>InputStream</code> or <code>Reader</code> are single-use because the stream cannot be replayed; consume them once, on one thread.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_controlling_the_format">Controlling the format</h3>
+<div class="paragraph">
+<p><a href="../api/io/micronaut/serde/csv/annotation/CsvFormat.html">@CsvFormat</a> controls the header, columns, delimiter, quote, escape, line separator, null value, empty-cell null handling, comment handling, empty-line handling, trimming, and record shape:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">@Serdeable
+@CsvFormat(
+    delimiter = ';',
+    header = CsvFormat.Header.PRESENT,
+    columns = {"name", "age"},
+    shape = CsvFormat.Shape.MULTI
+)
+public record Person(String name, int age) {
+}</code></pre>
+</div>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 33.3333%;">
+<col style="width: 33.3333%;">
+<col style="width: 33.3334%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Attribute</th>
+<th class="tableblock halign-left valign-top">Default</th>
+<th class="tableblock halign-left valign-top">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>header</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>INFER</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Whether a header row is present when reading and written when writing. <code>INFER</code> expects a header when reading. When writing, it adds a header only if <code>columns</code> is set.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>columns</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>{}</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Explicit column names and order. When set, header handling is derived from <code>header</code> and property declaration order is ignored.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>allowComments</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Whether lines starting with <code><mark></code> are treated as comments and skipped when reading. Both backends use <code></mark></code> as the only comment marker.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>delimiter</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>,</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Column delimiter.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>quote</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>"</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Quote character used to protect delimiters in values.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>escape</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>"</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Escape character. The default enables doubled-quote escaping.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>lineSeparator</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>\n</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Line separator used when writing.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>nullValue</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">empty string</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Value representing a <code>null</code> column.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>nullOnEmpty</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>true</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Whether empty or missing column values are deserialized as <code>null</code>. When <code>false</code>, they are exposed as empty strings instead.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>skipEmptyLines</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>true</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Whether empty lines are ignored when reading.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>trim</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Whether surrounding whitespace is trimmed from column values.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>shape</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>INFER</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">How many CSV records map to the target value when reading. <code>SINGLE</code> rejects extra records, <code>FIRST</code> ignores them, and <code>MULTI</code> reads every record.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+The <code>shape</code> attribute is enforced by <code>CsvObjectMapper</code> on reads. For a non-<code>Iterable</code> target, <code>SINGLE</code> (the default for single-value reads) rejects additional records, <code>FIRST</code> ignores them, and <code>MULTI</code> is invalid: a single-value <code>readValue</code> fails fast with a <code>CsvShapeException</code> instead of silently returning the first record — use <code>readValues</code> to read every record. For an <code>Iterable</code> target, <code>MULTI</code> (the default for list reads) reads every record, <code>SINGLE</code> rejects extra records, and <code>FIRST</code> reads only the first record.
+</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p>Use <a href="../api/io/micronaut/serde/csv/annotation/CsvProperty.html">@CsvProperty</a> to rename a column, force its position, or exclude a property:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">@CsvProperty(name = "full_name", order = 0)
+String name;
+
+@CsvProperty(ignore = true)
+String internalId;</code></pre>
+</div>
+</div>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+Both backends honor <code>@CsvProperty</code>, including when the type does not declare <code>@CsvFormat</code>; in that case the backend defaults are used for the format attributes and the column name, order, and ignore flags come from <code>@CsvProperty</code>.
+</td>
+</tr>
+</table>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_character_encoding">Character encoding</h3>
+<div class="paragraph">
+<p><code><a href="../api/io/micronaut/serde/csv/CsvObjectMapper.html">CsvObjectMapper</a></code> defaults to <code>StandardCharsets.UTF_8</code>. The no-charset <code>InputStream</code>/<code>OutputStream</code> overloads use UTF-8, while the <code>Reader</code>/<code>Writer</code> overloads operate on characters. Binary read and write methods have charset-accepting overloads:</p>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">@Test
+void testCharset(CsvObjectMapper csv) throws IOException {
+    Argument&lt;Person&gt; type = Argument.of(Person.class);
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    csv.writeValues(out, StandardCharsets.ISO_8859_1, type, List.of(new Person("Zo\u00e9", 42)));
+
+    Iterable&lt;Person&gt; people = csv.readValues(
+        new ByteArrayInputStream(out.toByteArray()), StandardCharsets.ISO_8859_1, type);
+    assertEquals("Zo\u00e9", people.iterator().next().name());
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The charset-accepting overloads are <code>readValue(InputStream, Charset, Argument)</code>, <code>readValues(InputStream, Charset, Argument)</code>, <code>read(InputStream, Charset, Class)</code> (plus a <code>String</code> charset-name variant), and <code>writeValues(OutputStream, Charset, Argument, Iterable)</code> (plus the <code>CsvHeader</code> and <code>CsvListOptions</code> variants). The <code>writeValue(OutputStream, &#8230;&#8203;)</code> overloads, along with byte-array and <code>String</code> methods, use UTF-8. <code>readValues</code> and <code>read</code> return a lazy <code>Iterable</code>.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_http_content_type_charset">HTTP content-type charset</h3>
+<div class="paragraph">
+<p>The <code>text/csv</code> message body handler uses the charset of the request media type (<code>MediaType.getCharset()</code>) when decoding and of the response media type when encoding, falling back to UTF-8 when none is present. The request and response charsets are resolved independently:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">@Post(uri = "/echo", consumes = MediaType.TEXT_CSV, produces = MediaType.TEXT_CSV)
+Person echo(@Body Person person) {
+    return person;
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>A client that sends <code>Content-Type: text/csv; charset=ISO-8859-1</code> and <code>Accept: text/csv; charset=ISO-8859-1</code> causes the server to decode and encode the body with ISO-8859-1.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_inline_nested_beans">Inline nested beans</h3>
+<div class="paragraph">
+<p>Applying <a href="../api/io/micronaut/serde/csv/annotation/CsvFormat.html">@CsvFormat</a> to a property encodes the nested bean as a single CSV column. Attributes set on the property override the nested type&#8217;s format; attributes that are not set are inherited from the nested type:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">@Serdeable
+record Person(String name, int age) {
+}
+
+@Serdeable
+@CsvFormat(header = CsvFormat.Header.PRESENT)
+record Employee(String id, @CsvFormat(delimiter = '|') Person person) {
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The example writes a <code>person</code> column containing <code>Alice|30</code>. The inline value never has its own header row; the outer record still uses the property name as the column name. Both backends read the same representation back into the nested bean.</p>
+</div>
+<div class="paragraph">
+<p>A <code>Map</code> property can be encoded inline in the same way. The cell contains only the values, so <code>columns</code> must name the keys of the map, for example <code>@CsvFormat(delimiter = '|', columns = {"color", "size"})</code>. Writing a map without <code>columns</code> fails with a <code>CsvException</code> with the default map serializer.</p>
+</div>
+<div class="paragraph">
+<p>A serializer that the property selects with <code>@Serdeable.Serializable(using = &#8230;&#8203;)</code> can write an object into the cell, and the matching deserializer can read it with <code>decodeObject</code>. Both use the column names of the format as keys. If the type of the property has no introspection, its columns are unknown, so set them to be able to read the value back, for example <code>@CsvFormat(delimiter = '|', columns = {"x", "y"})</code>.</p>
+</div>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+With its generated serde, a nested bean is only supported when the property is annotated with <a href="../api/io/micronaut/serde/csv/annotation/CsvFormat.html">@CsvFormat</a>. A CSV row is a flat list of cells, so an unannotated nested object has nowhere to go; serialization fails with a <code>CsvException</code> that names the offending type rather than silently dropping the property. Flatten the nested values into the outer bean, or annotate the property to encode them inline. A custom serializer can instead write a scalar value directly into a single cell without <code>@CsvFormat</code>.
+</td>
+</tr>
+</table>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_explicit_headers_for_lists">Explicit headers for lists</h3>
+<div class="paragraph">
+<p>For collections, pass a <code>CsvHeader</code> (a finite, ordered list of CSV column names) to <code>readValues</code>/<code>writeValues</code>; rows are projected onto those columns. Use <code>CsvHeader.forType(elementType, csv.getSerdeRegistry())</code> to derive the union header across a type&#8217;s deserializable subtypes instead of enumerating it.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">CsvHeader header = CsvHeader.of("name", "age");
+csv.writeValues(out, StandardCharsets.UTF_8, Argument.of(Person.class), people, header);
+Iterable&lt;Person&gt; read = csv.readValues(inputStream, StandardCharsets.UTF_8, Argument.of(Person.class), header);</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Under the default <code>CsvUnknownColumnPolicy.IGNORE</code>, columns outside the header are dropped on write and extra file columns are ignored on read; <code>CsvUnknownColumnPolicy.STRICT</code> passed in <code>CsvListOptions</code> throws instead. A requested column that is missing from the file header is an error on read, while a missing cell in a row reads as <code>null</code> with the default <code>nullOnEmpty</code>.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_heterogeneous_lists">Heterogeneous lists</h3>
+<div class="paragraph">
+<p>A type with subtype metadata (for example <code>@JsonTypeInfo</code>/<code>@JsonSubTypes</code> or <code>@JsonbTypeInfo</code>/<code>@JsonbSubtype</code>) can be read/written as a list: each row resolves to its runtime subtype from the discriminator column and maps onto that subtype&#8217;s columns, including the names set with <a href="../api/io/micronaut/serde/csv/annotation/CsvProperty.html">@CsvProperty</a>. The columns are the union of the columns of all subtypes. A <code>CsvHeader</code> that is passed explicitly must include the discriminator (hard error otherwise); <code>CsvHeader.forType</code> derives the union header across subtypes:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-csv hljs" data-lang="csv">type,name,barkVolume,lives
+dog,Buddy,10,
+cat,Whiskers,,9</code></pre>
+</div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_iterable_backed_beans_are_not_lists">Iterable-backed beans are not lists</h3>
+<div class="paragraph">
+<p>A bean POJO that happens to implement <code>Iterable</code> is still one bean (like Jackson Databind), not a list: <code>readValue</code>/<code>writeValue</code> with <code>Argument.of(Pojo.class)</code> and HTTP bodies use the single-bean path; only genuine collection arguments take the list path.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_http">HTTP</h3>
+<div class="paragraph">
+<p><code>micronaut-serde-csv</code> registers a message body handler for <code>text/csv</code>. Controllers and declarative clients can therefore bind CSV request and response bodies through the same <code>@Serdeable</code> types:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">@Controller("/people")
+public class PersonController {
+
+    @Produces(MediaType.TEXT_CSV)
+    @Get
+    public List&lt;Person&gt; list() {
+        return List.of(new Person("Alice", 30));
+    }
+
+    @Consumes(MediaType.TEXT_CSV)
+    @Post
+    public void save(@Body Person person) {
+        // ...
+    }
+}</code></pre>
+</div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_native_image">Native image</h3>
+<div class="paragraph">
+<p>CSV format metadata (<code>@CsvFormat</code>, <code>@CsvProperty</code>, and column order) is read from the compile-time generated <code>BeanIntrospection</code>, so column discovery uses no reflection. Object mapping uses the build-time serializers and deserializers when no CSV-specific mapping is needed; types with CSV annotations or renamed columns use the CSV-aware runtime serializers and deserializers, which are driven by the same generated <code>BeanIntrospection</code> metadata. With both backends, types annotated with <a href="../api/io/micronaut/serde/annotation/Serdeable.html">@Serdeable</a> therefore need no reflection configuration.</p>
+</div>
+</div>
+
+<h2 id="yamlQuick"><a class="anchor" href="#yamlQuick"></a>3.7 YAML</h2>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-serialization/edit/3.3.x/src/main/docs/guide/quickStart/yamlQuick.adoc"'>
@@ -3856,7 +4282,7 @@ class YamlBookController {
 </div>
 </div>
 
-<h2 id="toonQuick"><a class="anchor" href="#toonQuick"></a>3.7 TOON</h2>
+<h2 id="toonQuick"><a class="anchor" href="#toonQuick"></a>3.8 TOON</h2>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-serialization/edit/3.3.x/src/main/docs/guide/quickStart/toonQuick.adoc"'>
@@ -4183,7 +4609,7 @@ indent = 2</code></pre>
 </div>
 </div>
 
-<h2 id="tomlQuick"><a class="anchor" href="#tomlQuick"></a>3.8 TOML</h2>
+<h2 id="tomlQuick"><a class="anchor" href="#tomlQuick"></a>3.9 TOML</h2>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-serialization/edit/3.3.x/src/main/docs/guide/quickStart/tomlQuick.adoc"'>
@@ -4199,7 +4625,7 @@ indent = 2</code></pre>
 <p>See the <a href="https://micronaut-projects.github.io/micronaut-toml/latest/guide/#tomlQuick">Micronaut TOML serialization documentation</a> for dependency setup, the named TOML <a href="../api/io/micronaut/serde/ObjectMapper.html">ObjectMapper</a> bean, source-backed examples, mapper configuration, and TOML output layout.</p>
 </div>
 
-<h2 id="propertiesQuick"><a class="anchor" href="#propertiesQuick"></a>3.9 Java Properties</h2>
+<h2 id="propertiesQuick"><a class="anchor" href="#propertiesQuick"></a>3.10 Java Properties</h2>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-serialization/edit/3.3.x/src/main/docs/guide/quickStart/propertiesQuick.adoc"'>
@@ -4429,7 +4855,7 @@ Java <code>*.properties</code> documents require keys. Root objects can be writt
 </table>
 </div>
 
-<h2 id="xmlQuick"><a class="anchor" href="#xmlQuick"></a>3.10 XML</h2>
+<h2 id="xmlQuick"><a class="anchor" href="#xmlQuick"></a>3.11 XML</h2>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-serialization/edit/3.3.x/src/main/docs/guide/quickStart/xmlQuick.adoc"'>
