@@ -20,13 +20,14 @@ import io.micronaut.core.type.Argument;
 import io.micronaut.serde.Decoder;
 import io.micronaut.serde.Encoder;
 import io.micronaut.serde.support.SerdeRegistrar;
+import io.micronaut.serde.util.BuiltInScalarSerializer;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.math.BigInteger;
 
 @Internal
-final class BigIntegerSerde implements SerdeRegistrar<BigInteger>, NumberSerde<BigInteger> {
+final class BigIntegerSerde implements SerdeRegistrar<BigInteger>, NumberSerde<BigInteger>, BuiltInScalarSerializer {
 
     @Override
     public Argument<BigInteger> getType() {

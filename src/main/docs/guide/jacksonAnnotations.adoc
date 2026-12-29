@@ -53,7 +53,7 @@ NOTE: If an unsupported annotation or member is used, a compilation error will r
 
 |link:{jacksonAnnotationJavadoc}/JsonFormat.html[@JsonFormat]
 |✅
-|
+|the features (`with` and `without`) set on a class apply to the properties of the class, and the features in effect for a property also apply to the properties of a bean the property holds: `@JsonFormat(with = JsonFormat.Feature.WRITE_SORTED_MAP_ENTRIES)` on a property sorts a map inside the bean it holds. Jackson Databind applies to a property only the features the property sets, and does not apply them to the properties of a bean it holds
 
 |link:{jacksonAnnotationJavadoc}/JsonGetter.html[@JsonGetter]
 |✅

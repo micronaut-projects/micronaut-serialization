@@ -240,6 +240,11 @@ public abstract class JacksonEncoder extends LimitingStream implements KeysAware
     }
 
     @Override
+    public boolean allowsWholeFloatsAsIntegers() {
+        return true;
+    }
+
+    @Override
     public final void encodeDouble(double value) throws IOException {
         generator.writeNumber(value);
     }

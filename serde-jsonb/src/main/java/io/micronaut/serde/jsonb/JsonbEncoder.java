@@ -109,6 +109,11 @@ record JsonbEncoder(Encoder delegate, String binaryDataStrategy) implements Enco
     }
 
     @Override
+    public boolean allowsWholeFloatsAsIntegers() {
+        return delegate.allowsWholeFloatsAsIntegers();
+    }
+
+    @Override
     public void encodeBigInteger(BigInteger value) throws IOException {
         delegate.encodeBigInteger(value);
     }
