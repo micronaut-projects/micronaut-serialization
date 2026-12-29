@@ -53,6 +53,9 @@ dependencies {
     testImplementation(mn.micronaut.inject.java.test)
     testImplementation(mn.micronaut.inject.kotlin.test)
     testImplementation(mn.micronaut.inject.kotlin)
+    // The Kotlin compile testing library brings its own KSP version: keep it all on the one of Micronaut core
+    testRuntimeOnly(libs.ksp.symbol.processing.aa) { version { require(mn.versions.ksp.get()) } }
+    testRuntimeOnly(libs.ksp.symbol.processing.common.deps) { version { require(mn.versions.ksp.get()) } }
     testImplementation(mnTest.micronaut.test.spock)
     testImplementation(mn.jackson.databind)
     testImplementation(mn.micronaut.management)
