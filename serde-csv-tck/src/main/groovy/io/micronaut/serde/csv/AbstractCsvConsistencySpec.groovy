@@ -1788,10 +1788,14 @@ abstract class AbstractCsvConsistencySpec extends Specification {
 
         when:
         def csv = mapper.writeToString(type, values)
+        def records = mapper.readAll(csv, Map).toList()
 
-        then:
+        then: "the order of the subtype columns depends on the order in which the subtypes are found"
         header.columns() as Set == ["kind", "label", "outer_radius", "side_length"] as Set
-        csv == "kind,label,outer_radius,side_length\ncircle,c,3,\nsquare,s,,4\n"
+        records == [
+            [kind: "circle", label: "c", outer_radius: "3", side_length: null],
+            [kind: "square", label: "s", outer_radius: null, side_length: "4"]
+        ]
         mapper.readValues(new StringReader(csv), type, header).toList() == values
         mapper.readAll(csv, CsvJsonbShape).toList() == values
     }
