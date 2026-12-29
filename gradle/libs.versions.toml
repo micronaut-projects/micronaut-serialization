@@ -1,5 +1,5 @@
 [versions]
-managed-bson = "5.14.0"
+managed-bson = "5.17.0"
 managed-commons-csv = "1.14.1"
 # Keep aligned with tools.jackson.core from the Micronaut platform (jackson-bom).
 # Bump when the platform Jackson line moves; do not jump major without testing.
