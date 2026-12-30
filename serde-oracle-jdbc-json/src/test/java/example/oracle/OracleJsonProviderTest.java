@@ -37,6 +37,7 @@ class OracleJsonProviderTest {
         assertEquals(book, read(converter, write(converter, book), Book.class));
         assertNull(converter.deserialize(null, Book.class));
         assertEquals(factory.createNull(), factory.createJsonBinaryValue(ByteBuffer.wrap(write(converter, null))));
+        assertNull(read(converter, write(converter, null), Book.class));
         assertInstanceOf(IOException.class,
             assertThrows(IllegalStateException.class, () -> write(converter, new ObjectWithoutSerde())).getCause());
         assertInstanceOf(IntrospectionException.class,

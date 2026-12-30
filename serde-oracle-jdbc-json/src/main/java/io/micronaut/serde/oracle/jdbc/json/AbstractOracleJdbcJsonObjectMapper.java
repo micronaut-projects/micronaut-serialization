@@ -149,7 +149,7 @@ abstract class AbstractOracleJdbcJsonObjectMapper implements ObjectMapper {
         }
         try (var context = registry.newDecoderContext(view)) {
             final Deserializer<? extends T> deserializer = serdeCache.findDeserializer(registry, context, type);
-            return deserializer.deserialize(
+            return deserializer.deserializeNullable(
                 new OracleJdbcJsonParserDecoder(parser, limits(), coercionPolicy()),
                 context,
                 type
