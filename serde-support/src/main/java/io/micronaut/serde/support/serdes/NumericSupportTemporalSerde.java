@@ -33,6 +33,7 @@ abstract non-sealed class NumericSupportTemporalSerde<T extends TemporalAccessor
 
     private final SerdeConfiguration.TimeShape writeShape;
     private final SerdeConfiguration.NumericTimeUnit numericUnit;
+    private final SerdeConfiguration.NumericTimeUnit integerUnit;
 
     /**
      * @param stringFormatter The resolved string formatter
@@ -63,9 +64,30 @@ abstract non-sealed class NumericSupportTemporalSerde<T extends TemporalAccessor
         SerdeConfiguration.TimeShape writeShape,
         SerdeConfiguration.NumericTimeUnit numericUnit
     ) {
+        this(stringFormatter, isoFormatter, legacyUnit, writeShape, numericUnit, numericUnit);
+    }
+
+    /**
+     * @param stringFormatter The resolved string formatter
+     * @param isoFormatter    The JDK formatter that {@link #formatIso} and {@link #parseIso} reproduce
+     * @param legacyUnit      The unit to use in place of {@link io.micronaut.serde.config.SerdeConfiguration.NumericTimeUnit#LEGACY}
+     * @param writeShape      The configured write shape
+     * @param numericUnit     The configured numeric time unit
+     * @param integerUnit     The unit of an integer that is read: Jackson reads an integer in milliseconds with
+     *                        {@code @JsonFormat(shape = NUMBER_INT)}, and a decimal still in {@code numericUnit}
+     */
+    NumericSupportTemporalSerde(
+        DateTimeFormatter stringFormatter,
+        @Nullable DateTimeFormatter isoFormatter,
+        SerdeConfiguration.NumericTimeUnit legacyUnit,
+        SerdeConfiguration.TimeShape writeShape,
+        SerdeConfiguration.NumericTimeUnit numericUnit,
+        SerdeConfiguration.NumericTimeUnit integerUnit
+    ) {
         super(stringFormatter, isoFormatter);
         this.writeShape = writeShape;
         this.numericUnit = normalizeNumericUnit(numericUnit, legacyUnit);
+        this.integerUnit = normalizeNumericUnit(integerUnit, legacyUnit);
     }
 
     protected abstract T fromNanos(long seconds, int nanos);
@@ -83,7 +105,7 @@ abstract non-sealed class NumericSupportTemporalSerde<T extends TemporalAccessor
             exc.addSuppressed(e);
             throw exc;
         }
-        return fromDecimal(raw);
+        return fromDecimal(raw, IsoTemporalFormat.isPlainInteger(str, Integer.MAX_VALUE) ? integerUnit : numericUnit);
     }
 
     @Override
@@ -91,14 +113,17 @@ abstract non-sealed class NumericSupportTemporalSerde<T extends TemporalAccessor
         if (IsoTemporalFormat.isPlainInteger(text, IsoTemporalFormat.MAX_LONG_DIGITS)) {
             // the same truncation toward zero as fromDecimal, without BigDecimal
             long value = Long.parseLong(text);
-            return switch (numericUnit) {
+            return switch (integerUnit) {
                 case LEGACY -> throw new AssertionError("Should be replaced in constructor");
                 case SECONDS -> fromNanos(value, 0);
                 case MILLISECONDS -> fromNanos(value / 1_000, (int) (value % 1_000) * 1_000_000);
                 case NANOSECONDS -> fromNanos(value / 1_000_000_000, (int) (value % 1_000_000_000));
             };
         }
-        return isPlainDecimal(text) ? fromDecimal(new BigDecimal(text)) : null;
+        if (!isPlainDecimal(text)) {
+            return null;
+        }
+        return fromDecimal(new BigDecimal(text), IsoTemporalFormat.isPlainInteger(text, Integer.MAX_VALUE) ? integerUnit : numericUnit);
     }
 
     /**
@@ -123,8 +148,8 @@ abstract non-sealed class NumericSupportTemporalSerde<T extends TemporalAccessor
         return true;
     }
 
-    private T fromDecimal(BigDecimal raw) {
-        BigDecimal s = switch (numericUnit) {
+    private T fromDecimal(BigDecimal raw, SerdeConfiguration.NumericTimeUnit unit) {
+        BigDecimal s = switch (unit) {
             case LEGACY -> throw new AssertionError("Should be replaced in constructor");
             case SECONDS -> raw;
             case MILLISECONDS -> raw.scaleByPowerOfTen(-3);

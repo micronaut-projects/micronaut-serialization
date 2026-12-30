@@ -10,6 +10,7 @@ quickStart:
   bsonQuick: BSON Annotations and BSON
   cborQuick: CBOR
   oracleJdbcQuick: Oracle JDBC JSON Provider
+  csvQuick: CSV
   yamlQuick: YAML
   toonQuick: TOON
   tomlQuick: TOML
@@ -27,9 +28,11 @@ jsonbAnnotations:
 bsonAnnotations: BSON Annotations
 protobuf: Protocol Buffers
 coercion: Type Coercion
+wholeFloats: Whole Floating-Point Numbers as Integers
 builders: Builders
 serdes: Custom Serializers & Deserializers
 serdeImport: Enabling Serialization of External Classes
 keys: Custom Key Converters
+devReload: Development Mode Reloading
 breaks: Breaking Changes
 repository: Repository

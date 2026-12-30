@@ -992,9 +992,9 @@ class Test {
         ], config)
 
         expect:
-        writeJson(jsonMapper, beanUnderTest) == '{"stringValue":"PT1H1S","numericValue":3601000000000}'
-        jsonMapper.readValue('{"stringValue":"PT1H1S","numericValue":3601000000000}', typeUnderTest).stringValue == Duration.ofHours(1).plusSeconds(1)
-        jsonMapper.readValue('{"stringValue":"PT1H1S","numericValue":3601000000000}', typeUnderTest).numericValue == Duration.ofHours(1).plusSeconds(1)
+        writeJson(jsonMapper, beanUnderTest) == '{"stringValue":"PT1H1S","numericValue":3601.000000000}'
+        jsonMapper.readValue('{"stringValue":"PT1H1S","numericValue":3601.000000000}', typeUnderTest).stringValue == Duration.ofHours(1).plusSeconds(1)
+        jsonMapper.readValue('{"stringValue":"PT1H1S","numericValue":3601.000000000}', typeUnderTest).numericValue == Duration.ofHours(1).plusSeconds(1)
 
         cleanup:
         context.close()
@@ -1067,6 +1067,105 @@ class Test {
 
         when:
         jsonMapper.readValue('{"value":"beta"}', typeUnderTest)
+
+        then:
+        thrown(Exception)
+
+        cleanup:
+        context.close()
+    }
+
+    void "test json format scalar shape reads back the decimal milliseconds it writes"() {
+        given:
+        def context = buildContext('test.Test', """
+package test;
+
+import io.micronaut.serde.annotation.Serdeable;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import java.time.Instant;
+
+@Serdeable
+class Test {
+    @JsonFormat(shape = JsonFormat.Shape.SCALAR)
+    private Instant value;
+    public Instant getValue() {
+        return value;
+    }
+    public void setValue(Instant value) {
+        this.value = value;
+    }
+}
+""", [value: Instant.ofEpochMilli(1500)], [
+            'micronaut.serde.time-write-shape': 'DECIMAL',
+            'micronaut.serde.serialization.write-date-timestamps-as-nanoseconds': false,
+            'micronaut.serde.deserialization.read-date-timestamps-as-nanoseconds': false
+        ])
+
+        expect:
+        jsonMapper.readValue(writeJson(jsonMapper, beanUnderTest), typeUnderTest).value == Instant.ofEpochMilli(1500)
+
+        cleanup:
+        context.close()
+    }
+
+    void "test json format scalar shape reads back the integer milliseconds of a local time it writes"() {
+        given:
+        def context = buildContext('test.Test', """
+package test;
+
+import io.micronaut.serde.annotation.Serdeable;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import java.time.LocalTime;
+
+@Serdeable
+class Test {
+    @JsonFormat(shape = JsonFormat.Shape.SCALAR)
+    private LocalTime value;
+    public LocalTime getValue() {
+        return value;
+    }
+    public void setValue(LocalTime value) {
+        this.value = value;
+    }
+}
+""", [value: LocalTime.of(0, 0, 1)], [
+            'micronaut.serde.time-write-shape': 'INTEGER',
+            'micronaut.serde.serialization.write-date-timestamps-as-nanoseconds': false,
+            'micronaut.serde.deserialization.read-date-timestamps-as-nanoseconds': false
+        ])
+
+        expect:
+        writeJson(jsonMapper, beanUnderTest) == '{"value":1000}'
+        jsonMapper.readValue('{"value":1000}', typeUnderTest).value == LocalTime.of(0, 0, 1)
+
+        cleanup:
+        context.close()
+    }
+
+    void "test json format number int shape rejects a negative fraction of a second in an array"() {
+        given:
+        def context = buildContext('test.Test', """
+package test;
+
+import io.micronaut.serde.annotation.Serdeable;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import java.time.LocalTime;
+
+@Serdeable
+class Test {
+    @JsonFormat(shape = JsonFormat.Shape.NUMBER_INT)
+    private LocalTime value;
+    public LocalTime getValue() {
+        return value;
+    }
+    public void setValue(LocalTime value) {
+        this.value = value;
+    }
+}
+""", [:])
+
+        when:
+        jsonMapper.readValue('{"value":[0,0,0,-4294]}', typeUnderTest)
 
         then:
         thrown(Exception)

@@ -1,12 +1,16 @@
 pluginManagement {
     repositories {
+        maven {
+            name = providers.gradleProperty("mavenCentralMirrorName").get()
+            url = uri(providers.gradleProperty("mavenCentralMirrorUrl").get())
+        }
         gradlePluginPortal()
         mavenCentral()
     }
 }
 
 plugins {
-    id("io.micronaut.build.shared.settings") version "8.2.3"
+    id("io.micronaut.build.shared.settings") version "8.3.0"
 }
 
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
@@ -26,6 +30,10 @@ include("serde-toon-tck")
 include("serde-jsonp-impl")
 include("serde-support")
 include("serde-bson")
+include("serde-csv")
+include("serde-apache-commons-csv")
+include("serde-jackson-csv")
+include("serde-csv-tck")
 include("serde-protobuf")
 include("serde-tck")
 include("serde-jackson-tck")
@@ -46,6 +54,7 @@ include("doc-examples:example-bson-groovy")
 include("doc-examples:example-bson-java")
 include("doc-examples:example-bson-kotlin")
 include("doc-examples:example-bson-python")
+include("doc-examples:example-csv-java")
 include("doc-examples:example-jackson-cbor-groovy")
 include("doc-examples:example-jackson-cbor-java")
 include("doc-examples:example-jackson-cbor-kotlin")
@@ -75,6 +84,7 @@ include("benchmarks")
 
 include("test-suite-tck-jackson-databind")
 include("test-suite-tck-serde")
+include("test-suite-dev-reload")
 include("test-suite-http-server-tck-netty")
 include("test-suite-properties-jackson-databind")
 include("test-suite-yaml-serde")

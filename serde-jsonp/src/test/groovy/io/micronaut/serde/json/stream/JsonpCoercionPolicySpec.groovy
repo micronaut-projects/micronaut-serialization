@@ -1,5 +1,6 @@
 package io.micronaut.serde.json.stream
 
+import com.fasterxml.jackson.annotation.JsonFormat
 import io.micronaut.context.ApplicationContext
 import io.micronaut.serde.Decoder
 import io.micronaut.serde.LimitingStream
@@ -12,6 +13,8 @@ import jakarta.json.stream.JsonParser
 import org.intellij.lang.annotations.Language
 import spock.lang.Specification
 import spock.lang.Unroll
+
+import java.time.Duration
 
 class JsonpCoercionPolicySpec extends Specification {
 
@@ -92,6 +95,35 @@ class JsonpCoercionPolicySpec extends Specification {
 
         cleanup:
         ctx.close()
+    }
+
+    @Unroll
+    def 'a JSON-P #json read into a millisecond duration is #duration whether strings are read as numbers or not (#stringAsNumber)'() {
+        given:
+        def ctx = ApplicationContext.run(['micronaut.serde.deserialization.accept-string-as-number': stringAsNumber])
+        def mapper = ctx.getBean(JsonStreamMapper)
+
+        expect: 'the type of the token decides the unit: an integer is in milliseconds and a decimal in seconds'
+        mapper.readValue(json, MillisDuration).duration == duration
+
+        cleanup:
+        ctx.close()
+
+        where:
+        [stringAsNumber, json, duration] << [true, false].collectMany { policy ->
+            [
+                [policy, '{"duration":1}', Duration.ofMillis(1)],
+                [policy, '{"duration":1.5}', Duration.ofMillis(1500)],
+                [policy, '{"duration":1700000000.123456789}', Duration.ofSeconds(1700000000, 123456789)],
+                [policy, '{"duration":92233720368547758}', Duration.ofMillis(92233720368547758L)]
+            ]
+        }
+    }
+
+    @Serdeable
+    static class MillisDuration {
+        @JsonFormat(shape = JsonFormat.Shape.NUMBER_INT)
+        Duration duration
     }
 
     @Serdeable

@@ -21,6 +21,7 @@ import io.micronaut.serde.Deserializer;
 import io.micronaut.serde.Encoder;
 import io.micronaut.serde.FormatConfiguration;
 import io.micronaut.serde.Serializer;
+import io.micronaut.serde.config.DeserializationConfiguration;
 import io.micronaut.serde.config.SerdeConfiguration;
 import io.micronaut.serde.exceptions.SerdeException;
 import io.micronaut.serde.support.SerdeRegistrar;
@@ -30,6 +31,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalQueries;
 import java.time.temporal.TemporalQuery;
+import java.util.Set;
 
 /**
  * LocalTime serde.
@@ -53,11 +55,20 @@ public final class LocalTimeSerde extends NumericSupportTemporalSerde<LocalTime>
     private LocalTimeSerde(DateTimeFormatter stringFormatter,
                            SerdeConfiguration.TimeShape writeShape,
                            SerdeConfiguration.NumericTimeUnit numericUnit) {
+        this(stringFormatter, writeShape, numericUnit, numericUnit);
+    }
+
+    private LocalTimeSerde(DateTimeFormatter stringFormatter,
+                           SerdeConfiguration.TimeShape writeShape,
+                           SerdeConfiguration.NumericTimeUnit numericUnit,
+                           SerdeConfiguration.NumericTimeUnit integerUnit) {
         super(
             stringFormatter,
+            null,
             SerdeConfiguration.NumericTimeUnit.NANOSECONDS,
             writeShape,
-            numericUnit
+            numericUnit,
+            integerUnit
         );
     }
 
@@ -72,7 +83,7 @@ public final class LocalTimeSerde extends NumericSupportTemporalSerde<LocalTime>
                                                 FormatConfiguration format) {
         Serializer<LocalTime> specific = super.createSpecific(context, type, format);
         if (isArrayShape(format)) {
-            return new LocalTimeArrayShapeSerializer(specific, TemporalArrayShapeSupport.writeDateTimestampsAsNanos(context));
+            return new LocalTimeArrayShapeSerializer(specific, TemporalArrayShapeSupport.writeDateTimestampsAsNanos(context, type, format));
         }
         return specific;
     }
@@ -83,7 +94,7 @@ public final class LocalTimeSerde extends NumericSupportTemporalSerde<LocalTime>
                                                   FormatConfiguration format) throws SerdeException {
         Deserializer<LocalTime> specific = super.createSpecific(decoderContext, type, format);
         if (isArrayShape(format)) {
-            return new LocalTimeArrayShapeDeserializer(specific, TemporalArrayShapeSupport.readDateTimestampsAsNanos(decoderContext));
+            return new LocalTimeArrayShapeDeserializer(specific, TemporalArrayShapeSupport.readDateTimestampsAsNanos(decoderContext, type, format));
         }
         return specific;
     }
@@ -108,6 +119,16 @@ public final class LocalTimeSerde extends NumericSupportTemporalSerde<LocalTime>
                                                                       SerdeConfiguration.TimeShape timeWriteShape,
                                                                       SerdeConfiguration.NumericTimeUnit numericUnit) {
         return new LocalTimeSerde(stringFormatter, timeWriteShape, numericUnit);
+    }
+
+    @Override
+    DefaultFormattedTemporalSerde<LocalTime> createSpecificForDeserialization(DateTimeFormatter stringFormatter,
+                                                                              SerdeConfiguration.TimeShape timeWriteShape,
+                                                                              SerdeConfiguration.NumericTimeUnit numericUnit,
+                                                                              SerdeConfiguration.NumericTimeUnit integerUnit,
+                                                                              FormatConfiguration format,
+                                                                              Set<DeserializationConfiguration.Feature> features) {
+        return new LocalTimeSerde(stringFormatter, timeWriteShape, numericUnit, integerUnit);
     }
 
     @Override

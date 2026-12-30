@@ -125,7 +125,7 @@ record DeserBeanSubtypeInfo<T>(
             if (hasNotResolvedGenerics) {
                 subtypeDef = new SubtypeDef<>(null, argument);
             } else {
-                final DeserBean<? extends T> deserBean = deserBeanRegistry.getDeserializableBean(
+                final DeserBean<? extends T> deserBean = deserBeanRegistry.getOrCreateDeserializableBean(
                     argument,
                     null,
                     decoderContext
@@ -158,7 +158,7 @@ record DeserBeanSubtypeInfo<T>(
             } else {
                 Argument<? extends T> argument = Argument.of(defaultType);
                 defaultDeserType = new SubtypeDef<>(
-                    deserBeanRegistry.getDeserializableBean(argument, null, decoderContext),
+                    deserBeanRegistry.getOrCreateDeserializableBean(argument, null, decoderContext),
                     argument
                 );
             }

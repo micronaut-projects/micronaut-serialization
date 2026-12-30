@@ -77,6 +77,81 @@ class SerBeanInitializeSpec extends Specification {
         counter.get() == 0
     }
 
+    void "SerBean recovers after a setup exception before initialization finishes"() {
+        given:
+        def type = Argument.of(MyRecord)
+        def delegate = serdeRegistry.newEncoderContext(Object)
+        def attempts = new AtomicInteger()
+        def flakyContext = (io.micronaut.serde.Serializer.EncoderContext) Proxy.newProxyInstance(
+            SerBeanInitializeSpec.classLoader,
+            [io.micronaut.serde.Serializer.EncoderContext] as Class[],
+            { proxy, method, args ->
+                if (method.name == 'withFeatures' && attempts.incrementAndGet() == 1) {
+                    throw new IllegalStateException('transient encoder feature setup failure')
+                }
+                method.invoke(delegate, args)
+            } as InvocationHandler
+        )
+        def lock = new ReentrantLock()
+        def serBean = new SerBean<MyRecord>(type, introspections, delegate, null, serializationConfiguration, null)
+
+        when:
+        serBean.initialize(lock, flakyContext)
+
+        then:
+        def ex = thrown(IllegalStateException)
+        ex.message == 'transient encoder feature setup failure'
+        !serBean.isInitialized()
+
+        when:
+        serBean.initialize(lock, delegate)
+
+        then:
+        serBean.isInitialized()
+        serBean.writeProperties.every { it.serializer != null }
+    }
+
+    void "DeserBean recovers after a setup exception before initialization finishes"() {
+        given:
+        def type = Argument.of(MyRecord)
+        def delegate = serdeRegistry.newDecoderContext(Object)
+        def attempts = new AtomicInteger()
+        def flakyContext = (io.micronaut.serde.Deserializer.DecoderContext) Proxy.newProxyInstance(
+            SerBeanInitializeSpec.classLoader,
+            [io.micronaut.serde.Deserializer.DecoderContext] as Class[],
+            { proxy, method, args ->
+                if (method.name == 'withFeatures' && attempts.incrementAndGet() == 1) {
+                    throw new IllegalStateException('transient decoder feature setup failure')
+                }
+                method.invoke(delegate, args)
+            } as InvocationHandler
+        )
+        def lock = new ReentrantLock()
+        def deserBean = new DeserBean<MyRecord>(
+            deserializationConfiguration,
+            [:],
+            introspections.getDeserializableIntrospection(type),
+            delegate,
+            objectDeserializer,
+            null
+        )
+
+        when:
+        deserBean.initialize(lock, flakyContext)
+
+        then:
+        def ex = thrown(IllegalStateException)
+        ex.message == 'transient decoder feature setup failure'
+        !deserBean.isInitialized()
+
+        when:
+        deserBean.initialize(lock, delegate)
+
+        then:
+        deserBean.isInitialized()
+        deserBean.creatorParams.properties.every { it.deserializer != null }
+    }
+
     private static <T> BeanIntrospection<T> countingIntrospection(BeanIntrospection<T> delegate, AtomicInteger counter) {
         (BeanIntrospection<T>) Proxy.newProxyInstance(
             SerBeanInitializeSpec.classLoader,

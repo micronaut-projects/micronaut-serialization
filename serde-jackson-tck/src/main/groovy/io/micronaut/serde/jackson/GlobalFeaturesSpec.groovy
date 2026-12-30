@@ -16,9 +16,13 @@
 package io.micronaut.serde.jackson
 
 import io.micronaut.core.type.Argument
+import spock.lang.Unroll
 
 import java.sql.Time
+import java.time.Duration
 import java.time.Instant
+import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.Month
 import java.time.MonthDay
 import java.time.OffsetDateTime
@@ -554,6 +558,94 @@ class Test {
 
         cleanup:
             context.close()
+    }
+
+    @Unroll
+    void "test global date timestamp nanoseconds features disabled with #shape shape for #typeName"() {
+        given:
+            def context = buildContext('test.Test', """
+package test;
+
+import io.micronaut.serde.annotation.Serdeable;
+import com.fasterxml.jackson.annotation.JsonFormat;
+
+@Serdeable
+class Test {
+    @JsonFormat(shape = JsonFormat.Shape.$shape)
+    private $typeName value;
+    public $typeName getValue() {
+        return value;
+    }
+    public void setValue($typeName value) {
+        this.value = value;
+    }
+}
+""", [value: writeValue], dateTimestampNanosecondsDisabledConfig())
+
+        expect:
+            writeJson(jsonMapper, beanUnderTest) == expectedWriteJson
+            resolver.call(jsonMapper.readValue(readJson, typeUnderTest).value) == readExpectedValue
+
+        cleanup:
+            context.close()
+
+        where:
+            shape          | typeName                   | writeValue                                                                      | expectedWriteJson                         | readJson                              | resolver                              | readExpectedValue
+            'NUMBER_FLOAT' | 'java.time.Instant'        | Instant.ofEpochSecond(123, 456789123)                                           | '{"value":123.456789123}'                 | '{"value":123}'                       | { Instant v -> v }                    | Instant.ofEpochSecond(123)
+            'NUMBER_FLOAT' | 'java.time.Instant'        | Instant.ofEpochSecond(123, 456789123)                                           | '{"value":123.456789123}'                 | '{"value":123.456}'                   | { Instant v -> v }                    | Instant.ofEpochSecond(123, 456000000)
+            'NUMBER_FLOAT' | 'java.time.OffsetDateTime' | OffsetDateTime.ofInstant(Instant.ofEpochSecond(123, 456789123), ZoneOffset.UTC) | '{"value":123.456789123}'                 | '{"value":123}'                       | { OffsetDateTime v -> v.toInstant() } | Instant.ofEpochSecond(123)
+            'NUMBER_FLOAT' | 'java.time.LocalTime'      | LocalTime.of(12, 30, 45, 123456789)                                             | '{"value":[12,30,45,123456789]}'          | '{"value":[12,30,45,123]}'            | { LocalTime v -> v }                  | LocalTime.of(12, 30, 45, 123)
+            'NUMBER_FLOAT' | 'java.time.LocalDateTime'  | LocalDateTime.of(1970, 1, 1, 0, 2, 3, 456789123)                                | '{"value":[1970,1,1,0,2,3,456789123]}'    | '{"value":[1970,1,1,0,2,3,456]}'      | { LocalDateTime v -> v }              | LocalDateTime.of(1970, 1, 1, 0, 2, 3, 456)
+            'NUMBER_FLOAT' | 'java.time.OffsetTime'     | OffsetTime.of(12, 30, 45, 456789123, ZoneOffset.ofHours(2))                     | '{"value":[12,30,45,456789123,"+02:00"]}' | '{"value":[12,30,45,456,"+02:00"]}'   | { OffsetTime v -> v }                 | OffsetTime.of(12, 30, 45, 456, ZoneOffset.ofHours(2))
+            'NUMBER'       | 'java.time.Instant'        | Instant.ofEpochSecond(123, 456789123)                                           | '{"value":123456}'                        | '{"value":123456}'                    | { Instant v -> v }                    | Instant.ofEpochMilli(123456)
+            'NUMBER'       | 'java.time.LocalTime'      | LocalTime.of(12, 30, 45, 123456789)                                             | '{"value":[12,30,45,123]}'                | '{"value":[12,30,45,123]}'            | { LocalTime v -> v }                  | LocalTime.of(12, 30, 45, 123000000)
+            'NUMBER'       | 'java.time.Duration'       | Duration.ofSeconds(123, 456789123)                                              | '{"value":123456}'                        | '{"value":123456}'                    | { Duration v -> v }                   | Duration.ofMillis(123456)
+            'NUMBER_FLOAT' | 'java.time.Duration'       | Duration.ofSeconds(123, 456789123)                                              | '{"value":123.456789123}'                 | '{"value":123456}'                    | { Duration v -> v }                   | Duration.ofSeconds(123456)
+    }
+
+    @Unroll
+    void "test global case insensitive enum values for month #json #features"() {
+        given:
+            def context = buildContext('test.Test', """
+package test;
+
+import io.micronaut.serde.annotation.Serdeable;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import java.time.Month;
+
+@Serdeable
+class Test {
+    ${features}
+    private Month value;
+    public Month getValue() {
+        return value;
+    }
+    public void setValue(Month value) {
+        this.value = value;
+    }
+}
+""", [:], acceptCaseInsensitiveEnumValuesConfig())
+            def read = { String input ->
+                try {
+                    return jsonMapper.readValue('{"value":' + input + '}', typeUnderTest).value
+                } catch (Exception ignored) {
+                    return 'error'
+                }
+            }
+
+        expect:
+            read(json) == expected
+
+        cleanup:
+            context.close()
+
+        where:
+            features                                                                   | json          | expected
+            ''                                                                         | '"september"' | Month.SEPTEMBER
+            ''                                                                         | '"September"' | Month.SEPTEMBER
+            ''                                                                         | '9'           | Month.SEPTEMBER
+            '@JsonFormat(shape = JsonFormat.Shape.STRING)'                             | '"september"' | Month.SEPTEMBER
+            '@JsonFormat(without = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_VALUES)' | '"september"' | 'error'
     }
 
     void "test global write dates with zone id"() {

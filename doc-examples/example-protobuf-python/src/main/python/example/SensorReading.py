@@ -14,8 +14,8 @@ from example.Coordinates import Coordinates
 class SensorReading:
     deviceId: Annotated[str, ProtoField(1)]
     recordedAt: Annotated[Long, ProtoField(2)]
-    temperatureMilliCelsius: Annotated[int, ProtoField(value=3, type=ProtoType.SINT32)]   # <1>
-    signalStrengths: Annotated[list[int] | None, ProtoField(4)]                            # <2>
-    location: Annotated[Coordinates | None, ProtoField(5)]                                 # <3>
-    batteryLow: Annotated[bool, ProtoField(6)]
+    temperatureMilliCelsius: Annotated[int, ProtoField(value=3, type=ProtoType.SINT32)] = 0   # <1>
+    signalStrengths: Annotated[list[int] | None, ProtoField(4)] = None                         # <2>
+    location: Annotated[Coordinates | None, ProtoField(5)] = None                              # <3>
+    batteryLow: Annotated[bool, ProtoField(6)] = False
 # end::clazz[]
