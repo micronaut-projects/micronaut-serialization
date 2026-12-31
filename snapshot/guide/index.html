@@ -398,6 +398,46 @@ For Kotlin, add the <code>micronaut-serde-processor</code> dependency in <a href
 </tr>
 </table>
 </div>
+<div class="openblock multi-language-text lang-scala">
+<div class="content">
+<div class="paragraph">
+<p>For Scala, set up the Micronaut compiler plugin as described in the <a href="https://micronaut-projects.github.io/micronaut-scala/1.0.0-M4/guide/#buildTools">Micronaut Scala guide</a>, and add the processor and the Scala runtime support. In Gradle:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-groovy hljs" data-lang="groovy">dependencies {
+    scalaCompilerPlugins "io.micronaut.scala:micronaut-inject-scala_3.9.0:1.0.0-M4" <i class="conum" data-value="1"></i><b>(1)</b>
+    compileOnly("io.micronaut.serde:micronaut-serde-processor:3.3.0-SNAPSHOT") { <i class="conum" data-value="2"></i><b>(2)</b>
+        attributes {
+            attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, Usage.JAVA_RUNTIME)) <i class="conum" data-value="3"></i><b>(3)</b>
+        }
+    }
+    runtimeOnly "io.micronaut.scala:micronaut-runtime-scala:1.0.0-M4" <i class="conum" data-value="4"></i><b>(4)</b>
+}</code></pre>
+</div>
+</div>
+<div class="colist arabic">
+<table>
+<tr>
+<td><i class="conum" data-value="1"></i><b>1</b></td>
+<td>The compiler plugin. The suffix of its name is the full Scala version of the application.</td>
+</tr>
+<tr>
+<td><i class="conum" data-value="2"></i><b>2</b></td>
+<td>The plugin loads processors from the compile classpath instead of from an annotation processor path.</td>
+</tr>
+<tr>
+<td><i class="conum" data-value="3"></i><b>3</b></td>
+<td><code>compileOnly</code> leaves out the runtime dependencies of a dependency, and the processor needs its own to run. This asks for them for the processor only.</td>
+</tr>
+<tr>
+<td><i class="conum" data-value="4"></i><b>4</b></td>
+<td>Reads and writes <code>Option</code>, Scala collections and enums.</td>
+</tr>
+</table>
+</div>
+</div>
+</div>
 <div class="paragraph">
 <p>You should then choose a combination of Annotation-based programming model and runtime implementation that you desire.</p>
 </div>
@@ -528,6 +568,20 @@ class Book {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import com.fasterxml.jackson.annotation.JsonProperty
+import io.micronaut.serde.annotation.Serdeable
+
+@Serdeable // <b class="conum">(1)</b>
+case class Book(
+    title: String,
+    @JsonProperty("qty") quantity: Int // <b class="conum">(2)</b>
+)</code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -555,6 +609,22 @@ The third callout has no Python counterpart: the <code>@dataclass</code> generat
 </td>
 </tr>
 </table>
+</div>
+<div class="openblock multi-language-text lang-scala">
+<div class="content">
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+The third callout has no Scala counterpart: the constructor of a case class is the creator, so there is nothing to annotate with <code>@JsonCreator</code>.
+</td>
+</tr>
+</table>
+</div>
+</div>
 </div>
 <div class="admonitionblock tip">
 <table>
@@ -886,6 +956,68 @@ class BookTest extends Specification {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.core.`type`.Argument
+import io.micronaut.serde.ObjectMapper
+import io.micronaut.serde.annotation.Serdeable
+import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+@MicronautTest
+class BookTest(objectMapper: ObjectMapper):
+
+  @Test
+  def testWriteReadBook(): Unit =
+    val result = objectMapper.writeValueAsString(Book("The Stand", 50))
+    assertEquals("""{"title":"The Stand","qty":50}""", result)
+
+    val book = objectMapper.readValue("""{"title":"The Stand","qty":50}""", classOf[Book])
+    assertEquals("The Stand", book.title)
+    assertEquals(50, book.quantity)
+
+  @Test
+  def testListOfBooks(): Unit =
+    val result = objectMapper.writeValueAsString(
+      List(Book("The Stand", 50), Book("Godfather", 10), Book("VALIS", 100))
+    )
+
+    val books = objectMapper.readValue(result, Argument.of(classOf[List[Book]], classOf[Book]))
+    assertEquals(3, books.size)
+    assertEquals(Book("The Stand", 50), books.head)
+
+  @Test
+  def testMapOfBooks(): Unit =
+    val result = objectMapper.writeValueAsString(
+      Map(
+        "myBook" -&gt; Book("The Stand", 50),
+        "hisBook" -&gt; Book("Godfather", 10),
+        "herBook" -&gt; Book("VALIS", 100)
+      )
+    )
+
+    val books = objectMapper.readValue(
+      result,
+      Argument.of(classOf[Map[String, Book]], classOf[String], classOf[Book])
+    )
+    assertEquals(3, books.size)
+    assertEquals(Book("VALIS", 100), books("herBook"))
+
+  @Test
+  def testBoxOfBook(): Unit =
+    val result = objectMapper.writeValueAsString(BookTest.Box(Book("The Stand", 50)))
+
+    val box = objectMapper.readValue(result, Argument.of(classOf[BookTest.Box[Book]], classOf[Book]))
+    assertEquals(Book("The Stand", 50), box.item)
+
+object BookTest:
+  @Serdeable
+  case class Box[I](item: I)</code></pre>
+</div>
+</div>
 
 <h2 id="directionalNaming"><a class="anchor" href="#directionalNaming"></a>3.2 Directional Property Naming</h2>
 
@@ -914,6 +1046,18 @@ import io.micronaut.serde.config.naming.UpperCamelCaseStrategy;
 @Serdeable.Deserializable(naming = UpperCamelCaseStrategy.class) // <b class="conum">(2)</b>
 public record DirectionalContact(String firstName, String lastName) {
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.serde.annotation.Serdeable
+import io.micronaut.serde.config.naming.{SnakeCaseStrategy, UpperCamelCaseStrategy}
+
+@Serdeable.Serializable(naming = classOf[SnakeCaseStrategy]) // <b class="conum">(1)</b>
+@Serdeable.Deserializable(naming = classOf[UpperCamelCaseStrategy]) // <b class="conum">(2)</b>
+case class DirectionalContact(firstName: String, lastName: String)</code></pre>
 </div>
 </div>
 <div class="colist arabic">
@@ -977,6 +1121,32 @@ class DirectionalNamingTest {
         assertEquals("Smith", contact.lastName());
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.serde.ObjectMapper
+import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+@MicronautTest
+class DirectionalNamingTest(objectMapper: ObjectMapper):
+
+  @Test
+  def testDirectionalNaming(): Unit =
+    val json = objectMapper.writeValueAsString(DirectionalContact("John", "Doe"))
+
+    assertEquals("""{"first_name":"John","last_name":"Doe"}""", json)
+
+    val contact = objectMapper.readValue(
+      """{"FirstName":"Jane","LastName":"Smith"}""",
+      classOf[DirectionalContact]
+    )
+
+    assertEquals(DirectionalContact("Jane", "Smith"), contact)</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -1224,6 +1394,20 @@ class Book {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.serde.annotation.Serdeable
+import jakarta.json.bind.annotation.JsonbProperty
+
+@Serdeable // <b class="conum">(1)</b>
+case class Book(
+    title: String,
+    @JsonbProperty("qty") quantity: Int // <b class="conum">(2)</b>
+)</code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -1252,6 +1436,22 @@ The third callout has no Python counterpart: the <code>@dataclass</code> generat
 </tr>
 </table>
 </div>
+<div class="openblock multi-language-text lang-scala">
+<div class="content">
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+The third callout has no Scala counterpart: the constructor of a case class is the creator, so there is nothing to annotate with <code>@JsonbCreator</code>.
+</td>
+</tr>
+</table>
+</div>
+</div>
+</div>
 <div class="paragraph">
 <p>Once you have a type that can be serialized and deserialized you can use the <a href="../api/io/micronaut/serde/ObjectMapper.html">ObjectMapper</a> interface to do so:</p>
 </div>
@@ -1259,16 +1459,10 @@ The third callout has no Python counterpart: the <code>@dataclass</code> generat
 <div class="content">
 <pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">package example;
 
-import io.micronaut.core.type.Argument;
 import io.micronaut.serde.ObjectMapper;
-import io.micronaut.serde.annotation.Serdeable;
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
-import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
-
 import java.io.IOException;
-import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -1276,11 +1470,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 @MicronautTest
 public class BookTest {
 
-    @Inject
-    ObjectMapper objectMapper;
-
     @Test
-    void testWriteReadBook() throws IOException {
+    void testWriteReadBook(ObjectMapper objectMapper) throws IOException {
         String result = objectMapper.writeValueAsString(new Book("The Stand", 50));
 
         Book book = objectMapper.readValue(result, Book.class);
@@ -1290,58 +1481,6 @@ public class BookTest {
         );
         assertEquals(50, book.getQuantity());
     }
-
-    @Test
-    void testListOfBooks() throws IOException {
-        String result = objectMapper.writeValueAsString(List.of(
-            new Book("The Stand", 50),
-            new Book("Godfather", 10),
-            new Book("VALIS", 100)
-        ));
-
-        List&lt;Book&gt; books = objectMapper.readValue(result, Argument.listOf(Book.class));
-        assertEquals(3, books.size());
-        Book firstBook = books.get(0);
-        assertEquals(
-                "The Stand", firstBook.getTitle()
-        );
-        assertEquals(50, firstBook.getQuantity());
-    }
-
-    @Test
-    void testMapOfBooks() throws IOException {
-        String result = objectMapper.writeValueAsString(Map.of(
-            "myBook", new Book("The Stand", 50),
-            "hisBook", new Book("Godfather", 10),
-            "herBook", new Book("VALIS", 100)
-        ));
-
-        Map&lt;String, Book&gt; books = objectMapper.readValue(result, Argument.mapOf(String.class, Book.class));
-        assertEquals(3, books.size());
-        Book herBook = books.get("herBook");
-        assertEquals(
-            "VALIS", herBook.getTitle()
-        );
-        assertEquals(100, herBook.getQuantity());
-    }
-
-    @Test
-    void testBoxOfBook() throws IOException {
-        String result = objectMapper.writeValueAsString(new Box&lt;&gt;(new Book("The Stand", 50)));
-
-        Box&lt;Book&gt; box = objectMapper.readValue(result, Argument.of(Box.class, Book.class));
-        Book book = box.item();
-        assertNotNull(book);
-        assertEquals(
-            "The Stand", book.getTitle()
-        );
-        assertEquals(50, book.getQuantity());
-    }
-
-    @Serdeable
-    public record Box&lt;I&gt;(I item) {
-    }
-
 }</code></pre>
 </div>
 </div>
@@ -1350,8 +1489,6 @@ public class BookTest {
 <pre class="highlightjs highlight"><code class="language-python hljs" data-lang="python">from typing import Annotated
 
 from jakarta.inject import Inject
-from java.lang import String
-from micronaut.core.type import Argument
 from micronaut.serde import ObjectMapper
 from micronaut.test.extensions.junit5.annotation import MicronautTest
 from org.junit.jupiter.api import Test
@@ -1370,50 +1507,18 @@ class BookTest:
         book = self.object_mapper.readValue(result, Book)
         assert book is not None
         assert book.title == "The Stand"
-        assert book.quantity == 50
-
-    @Test
-    def test_list_of_books(self):
-        result = self.object_mapper.writeValueAsString([
-            Book("The Stand", 50),
-            Book("Godfather", 10),
-            Book("VALIS", 100),
-        ])
-
-        books = self.object_mapper.readValue(result, Argument.listOf(Book))
-        assert len(books) == 3
-        first_book = books[0]
-        assert first_book.title == "The Stand"
-        assert first_book.quantity == 50
-
-    @Test
-    def test_map_of_books(self):
-        result = self.object_mapper.writeValueAsString({
-            "myBook": Book("The Stand", 50),
-            "hisBook": Book("Godfather", 10),
-            "herBook": Book("VALIS", 100),
-        })
-
-        books = self.object_mapper.readValue(result, Argument.mapOf(String, Book))
-        assert len(books) == 3
-        her_book = books["herBook"]
-        assert her_book.title == "VALIS"
-        assert her_book.quantity == 100</code></pre>
+        assert book.quantity == 50</code></pre>
 </div>
 </div>
 <div class="listingblock multi-language-sample">
 <div class="content">
 <pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="kotlin">package example
 
-import io.micronaut.core.type.Argument
 import io.micronaut.serde.ObjectMapper
-import io.micronaut.serde.annotation.Serdeable
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest
-import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Test
-import java.io.IOException
-import java.util.Map
 
 @MicronautTest
 class BookTest {
@@ -1421,70 +1526,14 @@ class BookTest {
     @Test
     fun testWriteReadBook(objectMapper: ObjectMapper) {
         val result = objectMapper.writeValueAsString(Book("The Stand", 50))
+
         val book = objectMapper.readValue(result, Book::class.java)
-        Assertions.assertNotNull(book)
+        assertNotNull(book)
         assertEquals(
             "The Stand", book!!.title
         )
         assertEquals(50, book.quantity)
     }
-
-
-    @Test
-    @Throws(IOException::class)
-    fun testListOfBooks(objectMapper: ObjectMapper) {
-        val result: String = objectMapper.writeValueAsString(
-            listOf(
-                Book("The Stand", 50),
-                Book("Godfather", 10),
-                Book("VALIS", 100)
-            )
-        )
-
-        val books = objectMapper.readValue(result, Argument.listOf(Book::class.java))!!
-        assertEquals(3, books.size)
-        val firstBook = books[0]
-        assertEquals(
-            "The Stand", firstBook.title
-        )
-        assertEquals(50, firstBook.quantity)
-    }
-
-    @Test
-    @Throws(IOException::class)
-    fun testMapOfBooks(objectMapper: ObjectMapper) {
-        val result: String = objectMapper.writeValueAsString(
-            Map.of&lt;String?, Book?&gt;(
-                "myBook", Book("The Stand", 50),
-                "hisBook", Book("Godfather", 10),
-                "herBook", Book("VALIS", 100)
-            )
-        )
-
-        val books = objectMapper.readValue(
-            result,
-            Argument.mapOf(String::class.java, Book::class.java)
-        )!!
-        assertEquals(3, books.size)
-        val herBook: Book = books["herBook"]!!
-        assertEquals("VALIS", herBook.title)
-        assertEquals(100, herBook.quantity)
-    }
-
-    @Test
-    @Throws(IOException::class)
-    fun testBoxOfBook(objectMapper: ObjectMapper) {
-        val result: String = objectMapper.writeValueAsString(Box(Book("The Stand", 50)))
-
-        val box: Box&lt;Book&gt; = objectMapper.readValue(result, Argument.of(Box::class.java, Book::class.java)) as Box&lt;Book&gt;
-        val book = box.item!!
-        Assertions.assertNotNull(book)
-        assertEquals("The Stand", book.title)
-        assertEquals(50, book.quantity)
-    }
-
-    @Serdeable
-    data class Box&lt;I&gt;(val item: I?)
 }</code></pre>
 </div>
 </div>
@@ -1492,10 +1541,7 @@ class BookTest {
 <div class="content">
 <pre class="highlightjs highlight"><code class="language-groovy hljs" data-lang="groovy">package example
 
-
-import io.micronaut.core.type.Argument
 import io.micronaut.serde.ObjectMapper
-import io.micronaut.serde.annotation.Serdeable
 import io.micronaut.test.extensions.spock.annotation.MicronautTest
 import jakarta.inject.Inject
 import spock.lang.Specification
@@ -1506,68 +1552,36 @@ class BookTest extends Specification {
 
     void "test read/write book"() {
         when:
-        String result = objectMapper.writeValueAsString(new Book("The Stand", 50));
-        Book book = objectMapper.readValue(result, Book.class);
+        String result = objectMapper.writeValueAsString(new Book("The Stand", 50))
+        Book book = objectMapper.readValue(result, Book)
 
         then:
         book != null
         book.title == "The Stand"
         book.quantity == 50
     }
-
-    void "test list of books"() throws IOException {
-        when:
-        String result = objectMapper.writeValueAsString(List.of(
-                new Book("The Stand", 50),
-                new Book("Godfather", 10),
-                new Book("VALIS", 100)
-        ));
-
-        List&lt;Book&gt; books = objectMapper.readValue(result, Argument.listOf(Book.class));
-        then:
-        books.size() == 3
-        Book firstBook = books.get(0);
-        firstBook != null
-        firstBook.title == "The Stand"
-        firstBook.quantity == 50
-    }
-
-    void "test map of books"() throws IOException {
-        when:
-        String result = objectMapper.writeValueAsString(Map.of(
-                "myBook", new Book("The Stand", 50),
-                "hisBook", new Book("Godfather", 10),
-                "herBook", new Book("VALIS", 100)
-        ));
-
-        Map&lt;String, Book&gt; books = objectMapper.readValue(result, Argument.mapOf(String.class, Book.class));
-        then:
-        books.size() == 3
-        Book herBook = books.get("herBook");
-        herBook.getTitle() == "VALIS"
-        herBook.getQuantity() == 100
-    }
-
-    void "test a box of a book"() throws IOException {
-        when:
-        String result = objectMapper.writeValueAsString(new Box&lt;&gt;(new Book("The Stand", 50)));
-
-        Box&lt;Book&gt; box = objectMapper.readValue(result, Argument.of(Box.class, Book.class));
-        then:
-        Book book = box.item
-        book.getTitle() == "The Stand"
-        book.getQuantity() == 50
-    }
-
-    @Serdeable
-    static class Box&lt;I&gt; {
-        I item
-
-        Box(I item) {
-            this.item = item
-        }
-    }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.serde.ObjectMapper
+import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+@MicronautTest
+class BookTest(objectMapper: ObjectMapper):
+
+  @Test
+  def testWriteReadBook(): Unit =
+    val result = objectMapper.writeValueAsString(Book("The Stand", 50))
+    assertEquals("""{"title":"The Stand","qty":50}""", result)
+
+    val book = objectMapper.readValue("""{"title":"The Stand","qty":50}""", classOf[Book])
+    assertEquals(Book("The Stand", 50), book)</code></pre>
 </div>
 </div>
 
@@ -1710,6 +1724,20 @@ class Book {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.serde.annotation.Serdeable
+import org.bson.codecs.pojo.annotations.BsonProperty
+
+@Serdeable // <b class="conum">(1)</b>
+case class Book(
+    title: String,
+    @BsonProperty("qty") quantity: Int // <b class="conum">(2)</b>
+)</code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -1738,6 +1766,22 @@ The third callout has no Python counterpart: the <code>@dataclass</code> generat
 </tr>
 </table>
 </div>
+<div class="openblock multi-language-text lang-scala">
+<div class="content">
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+The third callout has no Scala counterpart: the constructor of a case class is the creator, so there is nothing to annotate with <code>@BsonCreator</code>.
+</td>
+</tr>
+</table>
+</div>
+</div>
+</div>
 <div class="paragraph">
 <p>Once you have a type that can be serialized and deserialized you can use the <a href="../api/io/micronaut/serde/ObjectMapper.html">ObjectMapper</a> interface to do so:</p>
 </div>
@@ -1745,16 +1789,10 @@ The third callout has no Python counterpart: the <code>@dataclass</code> generat
 <div class="content">
 <pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">package example;
 
-import io.micronaut.core.type.Argument;
 import io.micronaut.serde.ObjectMapper;
-import io.micronaut.serde.annotation.Serdeable;
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
-import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
-
 import java.io.IOException;
-import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -1762,11 +1800,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 @MicronautTest
 public class BookTest {
 
-    @Inject
-    ObjectMapper objectMapper;
-
     @Test
-    void testWriteReadBook() throws IOException {
+    void testWriteReadBook(ObjectMapper objectMapper) throws IOException {
         String result = objectMapper.writeValueAsString(new Book("The Stand", 50));
 
         Book book = objectMapper.readValue(result, Book.class);
@@ -1776,58 +1811,6 @@ public class BookTest {
         );
         assertEquals(50, book.getQuantity());
     }
-
-    @Test
-    void testListOfBooks() throws IOException {
-        String result = objectMapper.writeValueAsString(List.of(
-            new Book("The Stand", 50),
-            new Book("Godfather", 10),
-            new Book("VALIS", 100)
-        ));
-
-        List&lt;Book&gt; books = objectMapper.readValue(result, Argument.listOf(Book.class));
-        assertEquals(3, books.size());
-        Book firstBook = books.get(0);
-        assertEquals(
-                "The Stand", firstBook.getTitle()
-        );
-        assertEquals(50, firstBook.getQuantity());
-    }
-
-    @Test
-    void testMapOfBooks() throws IOException {
-        String result = objectMapper.writeValueAsString(Map.of(
-            "myBook", new Book("The Stand", 50),
-            "hisBook", new Book("Godfather", 10),
-            "herBook", new Book("VALIS", 100)
-        ));
-
-        Map&lt;String, Book&gt; books = objectMapper.readValue(result, Argument.mapOf(String.class, Book.class));
-        assertEquals(3, books.size());
-        Book herBook = books.get("herBook");
-        assertEquals(
-            "VALIS", herBook.getTitle()
-        );
-        assertEquals(100, herBook.getQuantity());
-    }
-
-    @Test
-    void testBoxOfBook() throws IOException {
-        String result = objectMapper.writeValueAsString(new Box&lt;&gt;(new Book("The Stand", 50)));
-
-        Box&lt;Book&gt; box = objectMapper.readValue(result, Argument.of(Box.class, Book.class));
-        Book book = box.item();
-        assertNotNull(book);
-        assertEquals(
-            "The Stand", book.getTitle()
-        );
-        assertEquals(50, book.getQuantity());
-    }
-
-    @Serdeable
-    public record Box&lt;I&gt;(I item) {
-    }
-
 }</code></pre>
 </div>
 </div>
@@ -1836,8 +1819,6 @@ public class BookTest {
 <pre class="highlightjs highlight"><code class="language-python hljs" data-lang="python">from typing import Annotated
 
 from jakarta.inject import Inject
-from java.lang import String
-from micronaut.core.type import Argument
 from micronaut.serde import ObjectMapper
 from micronaut.test.extensions.junit5.annotation import MicronautTest
 from org.junit.jupiter.api import Test
@@ -1856,50 +1837,18 @@ class BookTest:
         book = self.object_mapper.readValue(result, Book)
         assert book is not None
         assert book.title == "The Stand"
-        assert book.quantity == 50
-
-    @Test
-    def test_list_of_books(self):
-        result = self.object_mapper.writeValueAsString([
-            Book("The Stand", 50),
-            Book("Godfather", 10),
-            Book("VALIS", 100),
-        ])
-
-        books = self.object_mapper.readValue(result, Argument.listOf(Book))
-        assert len(books) == 3
-        first_book = books[0]
-        assert first_book.title == "The Stand"
-        assert first_book.quantity == 50
-
-    @Test
-    def test_map_of_books(self):
-        result = self.object_mapper.writeValueAsString({
-            "myBook": Book("The Stand", 50),
-            "hisBook": Book("Godfather", 10),
-            "herBook": Book("VALIS", 100),
-        })
-
-        books = self.object_mapper.readValue(result, Argument.mapOf(String, Book))
-        assert len(books) == 3
-        her_book = books["herBook"]
-        assert her_book.title == "VALIS"
-        assert her_book.quantity == 100</code></pre>
+        assert book.quantity == 50</code></pre>
 </div>
 </div>
 <div class="listingblock multi-language-sample">
 <div class="content">
 <pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="kotlin">package example
 
-import io.micronaut.core.type.Argument
 import io.micronaut.serde.ObjectMapper
-import io.micronaut.serde.annotation.Serdeable
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest
-import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Test
-import java.io.IOException
-import java.util.Map
 
 @MicronautTest
 class BookTest {
@@ -1907,70 +1856,14 @@ class BookTest {
     @Test
     fun testWriteReadBook(objectMapper: ObjectMapper) {
         val result = objectMapper.writeValueAsString(Book("The Stand", 50))
+
         val book = objectMapper.readValue(result, Book::class.java)
-        Assertions.assertNotNull(book)
+        assertNotNull(book)
         assertEquals(
             "The Stand", book!!.title
         )
         assertEquals(50, book.quantity)
     }
-
-
-    @Test
-    @Throws(IOException::class)
-    fun testListOfBooks(objectMapper: ObjectMapper) {
-        val result: String = objectMapper.writeValueAsString(
-            listOf(
-                Book("The Stand", 50),
-                Book("Godfather", 10),
-                Book("VALIS", 100)
-            )
-        )
-
-        val books = objectMapper.readValue(result, Argument.listOf(Book::class.java))!!
-        assertEquals(3, books.size)
-        val firstBook = books[0]
-        assertEquals(
-            "The Stand", firstBook.title
-        )
-        assertEquals(50, firstBook.quantity)
-    }
-
-    @Test
-    @Throws(IOException::class)
-    fun testMapOfBooks(objectMapper: ObjectMapper) {
-        val result: String = objectMapper.writeValueAsString(
-            Map.of&lt;String?, Book?&gt;(
-                "myBook", Book("The Stand", 50),
-                "hisBook", Book("Godfather", 10),
-                "herBook", Book("VALIS", 100)
-            )
-        )
-
-        val books = objectMapper.readValue(
-            result,
-            Argument.mapOf(String::class.java, Book::class.java)
-        )!!
-        assertEquals(3, books.size)
-        val herBook: Book = books["herBook"]!!
-        assertEquals("VALIS", herBook.title)
-        assertEquals(100, herBook.quantity)
-    }
-
-    @Test
-    @Throws(IOException::class)
-    fun testBoxOfBook(objectMapper: ObjectMapper) {
-        val result: String = objectMapper.writeValueAsString(Box(Book("The Stand", 50)))
-
-        val box: Box&lt;Book&gt; = objectMapper.readValue(result, Argument.of(Box::class.java, Book::class.java)) as Box&lt;Book&gt;
-        val book = box.item!!
-        Assertions.assertNotNull(book)
-        assertEquals("The Stand", book.title)
-        assertEquals(50, book.quantity)
-    }
-
-    @Serdeable
-    data class Box&lt;I&gt;(val item: I?)
 }</code></pre>
 </div>
 </div>
@@ -1978,10 +1871,7 @@ class BookTest {
 <div class="content">
 <pre class="highlightjs highlight"><code class="language-groovy hljs" data-lang="groovy">package example
 
-
-import io.micronaut.core.type.Argument
 import io.micronaut.serde.ObjectMapper
-import io.micronaut.serde.annotation.Serdeable
 import io.micronaut.test.extensions.spock.annotation.MicronautTest
 import jakarta.inject.Inject
 import spock.lang.Specification
@@ -1992,68 +1882,36 @@ class BookTest extends Specification {
 
     void "test read/write book"() {
         when:
-        String result = objectMapper.writeValueAsString(new Book("The Stand", 50));
-        Book book = objectMapper.readValue(result, Book.class);
+        String result = objectMapper.writeValueAsString(new Book("The Stand", 50))
+        Book book = objectMapper.readValue(result, Book)
 
         then:
         book != null
         book.title == "The Stand"
         book.quantity == 50
     }
-
-    void "test list of books"() throws IOException {
-        when:
-        String result = objectMapper.writeValueAsString(List.of(
-                new Book("The Stand", 50),
-                new Book("Godfather", 10),
-                new Book("VALIS", 100)
-        ));
-
-        List&lt;Book&gt; books = objectMapper.readValue(result, Argument.listOf(Book.class));
-        then:
-        books.size() == 3
-        Book firstBook = books.get(0);
-        firstBook != null
-        firstBook.title == "The Stand"
-        firstBook.quantity == 50
-    }
-
-    void "test map of books"() throws IOException {
-        when:
-        String result = objectMapper.writeValueAsString(Map.of(
-                "myBook", new Book("The Stand", 50),
-                "hisBook", new Book("Godfather", 10),
-                "herBook", new Book("VALIS", 100)
-        ));
-
-        Map&lt;String, Book&gt; books = objectMapper.readValue(result, Argument.mapOf(String.class, Book.class));
-        then:
-        books.size() == 3
-        Book herBook = books.get("herBook");
-        herBook.getTitle() == "VALIS"
-        herBook.getQuantity() == 100
-    }
-
-    void "test a box of a book"() throws IOException {
-        when:
-        String result = objectMapper.writeValueAsString(new Box&lt;&gt;(new Book("The Stand", 50)));
-
-        Box&lt;Book&gt; box = objectMapper.readValue(result, Argument.of(Box.class, Book.class));
-        then:
-        Book book = box.item
-        book.getTitle() == "The Stand"
-        book.getQuantity() == 50
-    }
-
-    @Serdeable
-    static class Box&lt;I&gt; {
-        I item
-
-        Box(I item) {
-            this.item = item
-        }
-    }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.serde.ObjectMapper
+import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+@MicronautTest
+class BookTest(objectMapper: ObjectMapper):
+
+  @Test
+  def testWriteReadBook(): Unit =
+    val result = objectMapper.writeValueAsString(Book("The Stand", 50))
+    assertEquals("""{"title": "The Stand", "qty": 50}""", result)
+
+    val book = objectMapper.readValue("""{"title":"The Stand","qty":50}""", classOf[Book])
+    assertEquals(Book("The Stand", 50), book)</code></pre>
 </div>
 </div>
 
@@ -2193,6 +2051,16 @@ class Book {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.serde.annotation.Serdeable
+
+@Serdeable // <b class="conum">(1)</b>
+case class Book(title: String, quantity: Int)</code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -2329,6 +2197,28 @@ class BookTest extends Specification {
         book.quantity == 50
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.serde.cbor.CborObjectMapper
+import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+@MicronautTest
+class BookTest(cborObjectMapper: CborObjectMapper):
+
+  @Test
+  def testWriteReadBook(): Unit =
+    val bytes = cborObjectMapper.writeValueAsBytes(Book("The Stand", 50))
+    // CBOR map major type, not JSON text
+    assertEquals(0xa0, bytes.head &amp; 0xe0)
+
+    val book = cborObjectMapper.readValue(bytes, classOf[Book])
+    assertEquals(Book("The Stand", 50), book)</code></pre>
 </div>
 </div>
 <div class="sect2">
@@ -2504,6 +2394,20 @@ class BookController {
         return book
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.http.annotation.{Body, Controller, Post}
+import io.micronaut.serde.cbor.CborMediaTypes
+
+@Controller("/books")
+class BookController:
+
+  @Post(processes = Array(CborMediaTypes.APPLICATION_CBOR))
+  def save(@Body book: Book): Book = book</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -3215,6 +3119,18 @@ final class YamlReportService {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.serde.ObjectMapper
+import io.micronaut.serde.yaml.YamlObjectMapper
+import jakarta.inject.{Named, Singleton}
+
+@Singleton
+class YamlReportService(@Named(YamlObjectMapper.YAML) val yamlMapper: ObjectMapper)</code></pre>
+</div>
+</div>
 <div class="paragraph">
 <p>With the correct dependencies in place, define a serializable type:</p>
 </div>
@@ -3275,6 +3191,16 @@ class YamlLibrary {
         this.books = books
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.serde.annotation.Serdeable
+
+@Serdeable
+case class YamlLibrary(name: String, books: List[String])</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -3759,6 +3685,117 @@ class YamlQuickStartTest extends Specification {
         }
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.context.ApplicationContext
+import io.micronaut.core.`type`.Argument
+import io.micronaut.serde.yaml.YamlObjectMapper
+import org.junit.jupiter.api.Assertions.{assertEquals, assertNull}
+import org.junit.jupiter.api.Test
+
+import scala.jdk.CollectionConverters.*
+import scala.util.Using
+
+class YamlQuickStartTest:
+
+  @Test
+  def testWriteAndReadYaml(): Unit =
+    Using.resource(ApplicationContext.run()): context =&gt;
+      val yamlMapper = context.getBean(classOf[YamlObjectMapper])
+      val library = YamlLibrary("City Library", List("The Stand", "VALIS"))
+
+      val yaml = yamlMapper.writeValueAsString(library)
+
+      assertEquals("name: City Library\nbooks:\n- The Stand\n- VALIS\n", yaml)
+      assertEquals(library, yamlMapper.readValue(yaml, classOf[YamlLibrary]))
+
+  @Test
+  def testReadFeatures(): Unit =
+    assertEquals("yes", readKey("key: yes\n"))
+    assertEquals(true, readKey(
+      "key: yes\n",
+      "micronaut.serde.format.yaml.read-features.boolean-as-strings" -&gt; false
+    ))
+
+    assertNull(readKey("key:\n"))
+    assertEquals("", readKey(
+      "key:\n",
+      "micronaut.serde.format.yaml.read-features.empty-string-as-null" -&gt; false
+    ))
+
+  @Test
+  def testScalarWriteFeatures(): Unit =
+    assertEquals("text: \"hello world\"\n", write(
+      Map("text" -&gt; "hello world"),
+      "micronaut.serde.format.yaml.write-features.minimize-quotes" -&gt; false
+    ))
+    assertEquals("text: |-\n  Hello\n  World\n", write(
+      Map("text" -&gt; "Hello\nWorld"),
+      "micronaut.serde.format.yaml.write-features.minimize-quotes" -&gt; false,
+      "micronaut.serde.format.yaml.write-features.literal-block-style" -&gt; true
+    ))
+
+    val longText = ("1234567890 " * 9).trim
+    assertEquals(s"- \"$longText\"\n", write(
+      List(longText),
+      "micronaut.serde.format.yaml.write-features.minimize-quotes" -&gt; false,
+      "micronaut.serde.format.yaml.write-features.split-lines" -&gt; false
+    ))
+
+    assertEquals("value: NaN\n", write(
+      Map("value" -&gt; Double.NaN),
+      "micronaut.serde.format.yaml.write-features.use-yaml-nonfinite-notation" -&gt; false
+    ))
+
+  @Test
+  def testLayoutWriteFeatures(): Unit =
+    assertEquals("{values: [A, B]}\n", write(
+      Map("values" -&gt; List("A", "B")),
+      "micronaut.serde.format.yaml.write-features.write-style" -&gt; "FLOW"
+    ))
+    assertEquals("outer:\n    key: value\n", write(
+      Map("outer" -&gt; Map("key" -&gt; "value")),
+      "micronaut.serde.format.yaml.write-features.indent" -&gt; 4
+    ))
+    assertEquals("---\nkey: value\n...\n", write(
+      Map("key" -&gt; "value"),
+      "micronaut.serde.format.yaml.write-features.explicit-start" -&gt; true,
+      "micronaut.serde.format.yaml.write-features.explicit-end" -&gt; true
+    ))
+    assertEquals("---\n{\n  ? \"key\"\n  : \"value\",\n}\n", write(
+      Map("key" -&gt; "value"),
+      "micronaut.serde.format.yaml.write-features.canonical-output" -&gt; true
+    ))
+    assertEquals("values:\n - A\n - B\n", write(
+      Map("values" -&gt; List("A", "B")),
+      "micronaut.serde.format.yaml.write-features.indent-arrays" -&gt; true
+    ))
+    assertEquals("values:\n  - A\n  - B\n", write(
+      Map("values" -&gt; List("A", "B")),
+      "micronaut.serde.format.yaml.write-features.indent-arrays-with-indicator" -&gt; true
+    ))
+
+    val longKey = "a" * 129
+    assertEquals(s"$longKey: value\n", write(
+      Map(longKey -&gt; "value"),
+      "micronaut.serde.format.yaml.write-features.allow-long-keys" -&gt; true
+    ))
+
+  private def write(value: Any, properties: (String, Any)*): String =
+    withMapper(properties)(_.writeValueAsString(value))
+
+  private def readKey(yaml: String, properties: (String, Any)*): Any =
+    withMapper(properties): mapper =&gt;
+      mapper.readValue(yaml, Argument.mapOf(classOf[String], classOf[Object])).get("key")
+
+  private def withMapper[T](properties: Seq[(String, Any)])(use: YamlObjectMapper =&gt; T): T =
+    val configuration = properties.toMap.asJava.asInstanceOf[java.util.Map[String, Object]]
+    Using.resource(ApplicationContext.run(configuration)): context =&gt;
+      use(context.getBean(classOf[YamlObjectMapper]))</code></pre>
 </div>
 </div>
 <div class="sect1">
@@ -4255,6 +4292,20 @@ class YamlBookController {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.http.annotation.{Body, Controller, Post}
+import io.micronaut.serde.yaml.YamlMediaTypes
+
+@Controller
+class YamlBookController:
+
+  @Post(uri = "/books", processes = Array(YamlMediaTypes.APPLICATION_YAML))
+  def save(@Body book: Book): Book = book</code></pre>
+</div>
+</div>
 <div class="paragraph">
 <p>The constants <a href="../api/io/micronaut/serde/yaml/YamlMediaTypes.html">YamlMediaTypes</a>#APPLICATION_YAML and <a href="../api/io/micronaut/serde/yaml/YamlMediaTypes.html">YamlMediaTypes</a>#APPLICATION_X_YAML are provided for convenience. JSON stays the default for content negotiation; YAML is selected by the request <code>Content-Type</code> and <code>Accept</code> headers.</p>
 </div>
@@ -4361,6 +4412,18 @@ final class ToonReportService {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.serde.ObjectMapper
+import io.micronaut.serde.toon.ToonMapper
+import jakarta.inject.{Named, Singleton}
+
+@Singleton
+class ToonReportService(@Named(ToonMapper.NAME) val toonMapper: ObjectMapper)</code></pre>
+</div>
+</div>
 <div class="paragraph">
 <p>With the correct dependencies in place, define a serializable type:</p>
 </div>
@@ -4375,6 +4438,16 @@ import java.util.List;
 @Serdeable
 public record ToonLibrary(String name, List&lt;ToonBook&gt; books) {
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.serde.annotation.Serdeable
+
+@Serdeable
+case class ToonLibrary(name: String, books: List[ToonBook])</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -4431,6 +4504,45 @@ class ToonQuickStartTest {
         }
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.context.ApplicationContext
+import io.micronaut.serde.toon.ToonMapper
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+import scala.util.Using
+
+class ToonQuickStartTest:
+
+  @Test
+  def testWriteAndReadToon(): Unit =
+    Using.resource(ApplicationContext.run()): context =&gt;
+      val toonMapper = context.getBean(classOf[ToonMapper])
+      val library = ToonLibrary(
+        "City Library",
+        List(
+          ToonBook("The Stand", List("Stephen King")),
+          ToonBook("VALIS", List("Philip K. Dick"))
+        )
+      )
+
+      val toon = toonMapper.writeValueAsString(library)
+
+      assertEquals(
+        """name: City Library
+          |books[2]:
+          |  - title: The Stand
+          |    authors[1]: Stephen King
+          |  - title: VALIS
+          |    authors[1]: Philip K. Dick""".stripMargin,
+        toon
+      )
+      assertEquals(library, toonMapper.readValue(toon, classOf[ToonLibrary]))</code></pre>
 </div>
 </div>
 <div class="sect1">
@@ -4748,6 +4860,18 @@ class PropertiesBookService {
         return propertiesMapper
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.serde.ObjectMapper
+import io.micronaut.serde.properties.PropertiesMapper
+import jakarta.inject.{Named, Singleton}
+
+@Singleton
+class PropertiesBookService(@Named(PropertiesMapper.NAME) val propertiesMapper: ObjectMapper)</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -5079,6 +5203,22 @@ The Jakarta XML Binding annotations are supported for Java, Kotlin and Groovy ty
 </tr>
 </table>
 </div>
+<div class="openblock multi-language-text lang-scala">
+<div class="content">
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+In Scala, annotate a <code>String</code> property that has an <code>@XmlElement(defaultValue = "&#8230;&#8203;")</code> with <code>@NonNull</code> to read a nil element as the declared default. Without it, a nil element is read as <code>null</code>.
+</td>
+</tr>
+</table>
+</div>
+</div>
+</div>
 <div class="paragraph">
 <p>With the correct dependencies in place you can define an XML-serializable type:</p>
 </div>
@@ -5207,6 +5347,27 @@ class Book {
         this.authors = authors
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import com.fasterxml.jackson.annotation.JsonRootName
+import io.micronaut.serde.annotation.Serdeable
+import tools.jackson.dataformat.xml.annotation.{JacksonXmlElementWrapper, JacksonXmlProperty}
+
+@Serdeable // <b class="conum">(1)</b>
+@JsonRootName("book") // <b class="conum">(2)</b>
+case class Book(
+    @JacksonXmlProperty(isAttribute = true, localName = "isbn") // <b class="conum">(3)</b>
+    isbn: String,
+    @JacksonXmlProperty(localName = "title") // <b class="conum">(4)</b>
+    title: String,
+    @JacksonXmlElementWrapper(localName = "authors") // <b class="conum">(5)</b>
+    @JacksonXmlProperty(localName = "author") // <b class="conum">(6)</b>
+    authors: List[String]
+)</code></pre>
 </div>
 </div>
 <div class="colist arabic">
@@ -5529,6 +5690,52 @@ class BookTest extends Specification {
         book.authors == input.authors
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.serde.ObjectMapper
+import io.micronaut.serde.xml.XmlObjectMapper
+import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import jakarta.inject.Named
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+@MicronautTest
+class BookTest(@Named(XmlObjectMapper.XML_MAPPER_NAME) xmlMapper: ObjectMapper):
+
+  @Test
+  def testWriteReadBook(): Unit =
+    val input = Book("978-0307743688", "The Stand", List("Stephen King"))
+    val result = xmlMapper.writeValueAsString(input)
+
+    assertEquals(
+      """&lt;book isbn="978-0307743688"&gt;&lt;title&gt;The Stand&lt;/title&gt;&lt;authors&gt;&lt;author&gt;Stephen King&lt;/author&gt;&lt;/authors&gt;&lt;/book&gt;""",
+      result
+    )
+    assertEquals(input, xmlMapper.readValue(result, classOf[Book]))
+
+  @Test
+  def testWriteReadJaxbBook(): Unit =
+    val input = JaxbBook()
+    input.isbn = "978-0307743688"
+    input.title = "The Stand"
+    input.authors = List("Stephen King")
+
+    val result = xmlMapper.writeValueAsString(input)
+
+    assertEquals(
+      """&lt;book isbn="978-0307743688"&gt;&lt;title&gt;The Stand&lt;/title&gt;&lt;subtitle xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:nil="true"&gt;&lt;/subtitle&gt;&lt;author&gt;Stephen King&lt;/author&gt;&lt;/book&gt;""",
+      result
+    )
+
+    val book = xmlMapper.readValue(result, classOf[JaxbBook])
+    assertEquals(input.isbn, book.isbn)
+    assertEquals(input.title, book.title)
+    assertEquals("Untitled", book.subtitle)
+    assertEquals(input.authors, book.authors)</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -6062,6 +6269,47 @@ class ReleaseConfiguration {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import com.fasterxml.jackson.annotation.JsonMerge
+import io.micronaut.serde.annotation.Serdeable
+
+import java.util
+
+@Serdeable
+class ReleaseConfiguration:
+  var service: String = ""
+  var owner: String = ""
+  @JsonMerge
+  var deploymentWindow: ReleaseConfiguration.DeploymentWindow = ReleaseConfiguration.DeploymentWindow()
+  @JsonMerge
+  var labels: util.Map[String, String] = util.LinkedHashMap()
+
+object ReleaseConfiguration:
+  @Serdeable
+  class DeploymentWindow:
+    var day: String = ""
+    var timeZone: String = ""</code></pre>
+</div>
+</div>
+<div class="openblock multi-language-text lang-scala">
+<div class="content">
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+In Scala, declare a map to merge into as <code>java.util.Map</code>. A Scala <code>Map</code> is replaced instead of merged.
+</td>
+</tr>
+</table>
+</div>
+</div>
+</div>
 <div class="paragraph">
 <p>The update JSON can then include only the values that should change:</p>
 </div>
@@ -6360,6 +6608,77 @@ class JsonMergeExampleTest extends Specification {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.core.`type`.Argument
+import io.micronaut.serde.ObjectMapper
+import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import org.junit.jupiter.api.Assertions.{assertEquals, assertSame}
+import org.junit.jupiter.api.Test
+
+import java.nio.charset.StandardCharsets.UTF_8
+import java.util
+
+@MicronautTest
+class JsonMergeExampleTest(objectMapper: ObjectMapper):
+
+  @Test
+  def testMergeNestedReleaseConfiguration(): Unit =
+    val window = ReleaseConfiguration.DeploymentWindow()
+    window.day = "Friday"
+    window.timeZone = "UTC"
+
+    val release = ReleaseConfiguration()
+    release.service = "checkout"
+    release.owner = "platform"
+    release.deploymentWindow = window
+
+    objectMapper.updateValue(
+      release,
+      Argument.of(classOf[ReleaseConfiguration]),
+      """
+      {
+        "owner": "growth",
+        "deploymentWindow": {
+          "day": "Tuesday"
+        }
+      }
+      """.getBytes(UTF_8)
+    )
+
+    assertEquals("growth", release.owner)
+    assertSame(window, release.deploymentWindow)
+    assertEquals("Tuesday", release.deploymentWindow.day)
+    assertEquals("UTC", release.deploymentWindow.timeZone)
+
+  @Test
+  def testMergeReleaseLabels(): Unit =
+    val release = ReleaseConfiguration()
+    release.labels = util.LinkedHashMap(util.Map.of(
+      "environment", "production",
+      "region", "us-east"
+    ))
+
+    objectMapper.updateValue(
+      release,
+      Argument.of(classOf[ReleaseConfiguration]),
+      """
+      {
+        "labels": {
+          "version": "2026.06",
+          "region": "eu-west"
+        }
+      }
+      """.getBytes(UTF_8)
+    )
+
+    assertEquals("production", release.labels.get("environment"))
+    assertEquals("eu-west", release.labels.get("region"))
+    assertEquals("2026.06", release.labels.get("version"))</code></pre>
+</div>
+</div>
 <div class="paragraph">
 <p>In the nested object case, the update changes the deployment day but keeps the existing time zone.
 If the <code>deploymentWindow</code> property is not annotated with <code>@JsonMerge</code>, the incoming object replaces the current one and the absent time zone value is lost.
@@ -6530,6 +6849,18 @@ class Person {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import com.fasterxml.jackson.annotation.JsonFilter
+import io.micronaut.serde.annotation.Serdeable
+
+@Serdeable
+@JsonFilter("person-filter") // <b class="conum">(1)</b>
+case class Person(name: String, preferredName: Option[String] = None)</code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -6662,6 +6993,30 @@ class PersonFilter implements PropertyFilter {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.serde.{PropertyFilter, Serializer}
+import jakarta.inject.{Named, Singleton}
+
+@Singleton
+@Named("person-filter") // <b class="conum">(1)</b>
+class PersonFilter extends PropertyFilter:
+
+  override def shouldInclude(
+      encoderContext: Serializer.EncoderContext,
+      propertySerializer: Serializer[Object],
+      bean: Object,
+      propertyName: String,
+      propertyValue: Object
+  ): Boolean =
+    (bean, propertyName) match
+      case (person: Person, "name")          =&gt; person.preferredName.isEmpty // <b class="conum">(2)</b>
+      case (person: Person, "preferredName") =&gt; person.preferredName.isDefined
+      case _                                 =&gt; true</code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -6789,6 +7144,29 @@ class PersonFilterTest extends Specification {
         '{"preferredName":"Ad"}' == result
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.serde.ObjectMapper
+import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+@MicronautTest
+class PersonFilterTest(objectMapper: ObjectMapper):
+
+  @Test
+  def testWritePersonWithoutPreferredName(): Unit =
+    val result = objectMapper.writeValueAsString(Person("Adam"))
+    assertEquals("""{"name":"Adam"}""", result)
+
+  @Test
+  def testWritePersonWithPreferredName(): Unit =
+    val result = objectMapper.writeValueAsString(Person("Adam", Some("Ad")))
+    assertEquals("""{"preferredName":"Ad"}""", result)</code></pre>
 </div>
 </div>
 
@@ -7148,6 +7526,20 @@ class Book {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.serde.annotation.Serdeable
+import jakarta.json.bind.annotation.JsonbProperty
+
+@Serdeable // <b class="conum">(1)</b>
+case class Book(
+    title: String,
+    @JsonbProperty("qty") quantity: Int // <b class="conum">(2)</b>
+)</code></pre>
+</div>
+</div>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
 <col style="width: 33.3333%;">
@@ -7264,6 +7656,81 @@ class Book {
 <div class="paragraph">
 <p>Use <code>jakarta.annotation.Priority</code> to order multiple serializer, deserializer, or adapter beans. Lower priority values are selected first. If multiple JSON-B callbacks match the same type, the first matching callback in bean order is used.</p>
 </div>
+<div id="jsonbExtensionSetup" class="paragraph">
+<p>Custom serializers, deserializers and adapters need the reflection fallback of the JSON-B runtime, which is off by default. Without it, creating the <code>Jsonb</code> bean fails with a <code>JsonbException</code>. Set it to <code>AUTO</code> to use reflection only when the JSON-B configuration requires it:</p>
+</div>
+<div class="openblock">
+<div class="content">
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">micronaut.serde.jsonb.reflection=AUTO</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">micronaut:
+  serde:
+    jsonb:
+      reflection: AUTO</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[micronaut.serde.jsonb]
+reflection = "AUTO"</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-groovy-config hljs" data-lang="groovy-config">micronaut {
+  serde {
+    jsonb {
+      reflection = "AUTO"
+    }
+  }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-hocon hljs" data-lang="hocon">{
+  micronaut {
+    serde {
+      jsonb {
+        reflection = "AUTO"
+      }
+    }
+  }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-json-config hljs" data-lang="json-config">{
+  "micronaut": {
+    "serde": {
+      "jsonb": {
+        "reflection": "AUTO"
+      }
+    }
+  }
+}</code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+The <code>@Requires(property = "spec.name", &#8230;&#8203;)</code> annotation in the examples of this section and the next one only keeps the beans out of the other tests of this project. Leave it out in your application, otherwise the beans are not registered.
+</td>
+</tr>
+</table>
+</div>
 <div class="paragraph">
 <p>The following serializer is discovered as a bean:</p>
 </div>
@@ -7351,6 +7818,25 @@ final class ColorSerializer implements JsonbSerializer&lt;Color&gt; {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.context.annotation.Requires
+import jakarta.annotation.Priority
+import jakarta.inject.Singleton
+import jakarta.json.bind.serializer.{JsonbSerializer, SerializationContext}
+import jakarta.json.stream.JsonGenerator
+
+@Singleton
+@Requires(property = "spec.name", value = "jsonb-extension-beans")
+@Priority(10)
+class ColorSerializer extends JsonbSerializer[Color]:
+
+  override def serialize(color: Color, generator: JsonGenerator, ctx: SerializationContext): Unit =
+    generator.write(s"#${color.value}")</code></pre>
+</div>
+</div>
 <div class="paragraph">
 <p>A lower-priority serializer for the same type can also exist:</p>
 </div>
@@ -7436,6 +7922,25 @@ final class LowerPriorityColorSerializer implements JsonbSerializer&lt;Color&gt;
         generator.write("fallback-" + obj.value)
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.context.annotation.Requires
+import jakarta.annotation.Priority
+import jakarta.inject.Singleton
+import jakarta.json.bind.serializer.{JsonbSerializer, SerializationContext}
+import jakarta.json.stream.JsonGenerator
+
+@Singleton
+@Requires(property = "spec.name", value = "jsonb-extension-beans")
+@Priority(20)
+class LowerPriorityColorSerializer extends JsonbSerializer[Color]:
+
+  override def serialize(color: Color, generator: JsonGenerator, ctx: SerializationContext): Unit =
+    generator.write(s"fallback-${color.value}")</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -7554,6 +8059,30 @@ final class ColorDeserializer implements JsonbDeserializer&lt;Color&gt; {
 </div>
 <div class="listingblock multi-language-sample">
 <div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.context.annotation.Requires
+import jakarta.annotation.Priority
+import jakarta.inject.Singleton
+import jakarta.json.bind.serializer.{DeserializationContext, JsonbDeserializer}
+import jakarta.json.stream.JsonParser
+
+import java.lang.reflect.Type
+
+@Singleton
+@Requires(property = "spec.name", value = "jsonb-extension-beans")
+@Priority(10)
+class ColorDeserializer extends JsonbDeserializer[Color]:
+
+  override def deserialize(parser: JsonParser, ctx: DeserializationContext, rtType: Type): Color =
+    while parser.hasNext do
+      if parser.next() == JsonParser.Event.VALUE_STRING then
+        return Color(parser.getString.substring(1))
+    throw IllegalStateException("Expected a JSON string")</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
 <pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">package example;
 
 import io.micronaut.context.annotation.Requires;
@@ -7640,6 +8169,25 @@ final class MilesAdapter implements JsonbAdapter&lt;Miles, String&gt; {
         return new Miles(Integer.parseInt(obj.replace(" mi", "")))
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.context.annotation.Requires
+import jakarta.annotation.Priority
+import jakarta.inject.Singleton
+import jakarta.json.bind.adapter.JsonbAdapter
+
+@Singleton
+@Requires(property = "spec.name", value = "jsonb-extension-beans")
+@Priority(10)
+class MilesAdapter extends JsonbAdapter[Miles, String]:
+
+  override def adaptToJson(miles: Miles): String = s"${miles.value} mi"
+
+  override def adaptFromJson(json: String): Miles = Miles(json.stripSuffix(" mi").toInt)</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -7741,6 +8289,28 @@ final class ProgrammaticJsonbConfigFactory {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.context.annotation.{Factory, Requires}
+import jakarta.inject.Singleton
+import jakarta.json.bind.JsonbConfig
+
+@Factory
+@Requires(property = "spec.name", value = "jsonb-programmatic-config")
+class ProgrammaticJsonbConfigFactory:
+
+  @Singleton
+  def jsonbConfig(): JsonbConfig =
+    JsonbConfig()
+      .withSerializers(ProgrammaticCodeSerializer())
+      .withDeserializers(ProgrammaticCodeDeserializer())</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>As with <a href="#jsonbExtensionSetup">extension beans</a>, set <code>micronaut.serde.jsonb.reflection</code> to <code>AUTO</code>, and leave out the <code>@Requires</code> annotation in your application.</p>
+</div>
 <div class="paragraph">
 <p>The configured serializers, deserializers, and adapters are applied in the order passed to <code>JsonbConfig</code>. If more than one callback matches a type, the first matching configured callback wins.</p>
 </div>
@@ -7808,6 +8378,19 @@ final class ProgrammaticCodeSerializer implements JsonbSerializer&lt;Programmati
         generator.write("code:" + obj.value)
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import jakarta.json.bind.serializer.{JsonbSerializer, SerializationContext}
+import jakarta.json.stream.JsonGenerator
+
+class ProgrammaticCodeSerializer extends JsonbSerializer[ProgrammaticCode]:
+
+  override def serialize(code: ProgrammaticCode, generator: JsonGenerator, ctx: SerializationContext): Unit =
+    generator.write(s"code:${code.value}")</code></pre>
 </div>
 </div>
 <div class="listingblock multi-language-sample">
@@ -7892,6 +8475,24 @@ final class ProgrammaticCodeDeserializer implements JsonbDeserializer&lt;Program
         throw new IllegalStateException("Expected a JSON string")
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import jakarta.json.bind.serializer.{DeserializationContext, JsonbDeserializer}
+import jakarta.json.stream.JsonParser
+
+import java.lang.reflect.Type
+
+class ProgrammaticCodeDeserializer extends JsonbDeserializer[ProgrammaticCode]:
+
+  override def deserialize(parser: JsonParser, ctx: DeserializationContext, rtType: Type): ProgrammaticCode =
+    while parser.hasNext do
+      if parser.next() == JsonParser.Event.VALUE_STRING then
+        return ProgrammaticCode(parser.getString.substring(5))
+    throw IllegalStateException("Expected a JSON string")</code></pre>
 </div>
 </div>
 
@@ -8039,6 +8640,19 @@ class SensorReading {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">@Serdeable
+case class SensorReading(
+    @ProtoField(value = 1) deviceId: String = "",
+    @ProtoField(value = 2) recordedAt: Long,
+    @ProtoField(value = 3, `type` = ProtoType.SINT32) temperatureMilliCelsius: Int, // <b class="conum">(1)</b>
+    @ProtoField(value = 4) signalStrengths: util.List[Int] = util.List.of(), // <b class="conum">(2)</b>
+    @ProtoField(value = 5) location: Option[Coordinates] = None, // <b class="conum">(3)</b>
+    @ProtoField(value = 6) batteryLow: Boolean = false
+)</code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -8078,6 +8692,22 @@ A dataclass field that has no default and is not nullable is a required construc
 </td>
 </tr>
 </table>
+</div>
+<div class="openblock multi-language-text lang-scala">
+<div class="content">
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+In Scala, declare a repeated field with a Java collection type such as <code>java.util.List</code>. A Scala collection is written, but cannot be read back. Declare an optional field as <code>Option</code> with the default <code>None</code>, and give the other fields that can be absent a default value. Protobuf also leaves out a field that holds its default value, such as an empty string, so without the default <code>""</code> an empty <code>deviceId</code> would be read back as <code>null</code>.
+</td>
+</tr>
+</table>
+</div>
+</div>
 </div>
 <div class="listingblock multi-language-sample">
 <div class="content">
@@ -8121,6 +8751,15 @@ class Coordinates {
         this.longitudeMicros = longitudeMicros
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">@Serdeable
+case class Coordinates(
+    @ProtoField(value = 1, `type` = ProtoType.SFIXED32) latitudeMicros: Int, // <b class="conum">(1)</b>
+    @ProtoField(value = 2, `type` = ProtoType.SFIXED32) longitudeMicros: Int
+)</code></pre>
 </div>
 </div>
 <div class="colist arabic">
@@ -8236,6 +8875,18 @@ class ReadingCodec {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">@Singleton
+class ReadingCodec(protobufMapper: ProtobufMapper): // <b class="conum">(1)</b>
+
+  def encode(reading: SensorReading): Array[Byte] =
+    protobufMapper.writeValueAsBytes(reading)
+
+  def decode(payload: Array[Byte]): SensorReading =
+    protobufMapper.readValue(payload, classOf[SensorReading])</code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -8291,6 +8942,15 @@ class ReadingCodec {
         then:
         codec.decode(payload) == reading
     }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">  @Test
+  def readsBackWhatItWrote(): Unit =
+    val payload = codec.encode(reading)
+
+    assertEquals(reading, codec.decode(payload))</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -8354,6 +9014,17 @@ class ReadingCodec {
         protobufBytes == 73                                 // <b class="conum">(1)</b>
         protobufBytes * 2 &lt; jsonBytes                       // <b class="conum">(2)</b>
     }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">  @Test
+  def isSubstantiallySmallerThanJson(): Unit =
+    val protobufBytes = codec.encode(reading).length
+    val jsonBytes = jsonMapper.writeValueAsBytes(reading).length
+
+    assertEquals(73, protobufBytes) // <b class="conum">(1)</b>
+    assertTrue(protobufBytes * 2 &lt; jsonBytes, s"protobuf $protobufBytes bytes vs JSON $jsonBytes bytes") // <b class="conum">(2)</b></code></pre>
 </div>
 </div>
 <div class="colist arabic">
@@ -8423,6 +9094,16 @@ class Telemetry {
         this.temperatureMilliCelsius = temperatureMilliCelsius
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">@Serdeable
+case class Telemetry(
+    deviceId: String = "", // <b class="conum">(1)</b>
+    recordedAt: Long,
+    @ProtoField(`type` = ProtoType.SINT32) temperatureMilliCelsius: Int
+)</code></pre>
 </div>
 </div>
 <div class="colist arabic">
@@ -8513,6 +9194,15 @@ class AsSint32:
 </div>
 <div class="listingblock multi-language-sample">
 <div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">  @Serdeable
+  case class AsInt32(@ProtoField(value = 1) milliCelsius: Int)
+
+  @Serdeable
+  case class AsSint32(@ProtoField(value = 1, `type` = ProtoType.SINT32) milliCelsius: Int)</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
 <pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">    @Test
     void sint32IsFarCheaperForNegativeValues() throws Exception {
         int belowFreezing = -4250;
@@ -8566,6 +9256,19 @@ class AsSint32:
         int32Bytes == 11    // <b class="conum">(1)</b>
         sint32Bytes == 3    // <b class="conum">(2)</b>
     }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">  @Test
+  def sint32IsFarCheaperForNegativeValues(): Unit =
+    val belowFreezing = -4250
+
+    val int32Bytes = protobufMapper.writeValueAsBytes(Temperature.AsInt32(belowFreezing)).length
+    val sint32Bytes = protobufMapper.writeValueAsBytes(Temperature.AsSint32(belowFreezing)).length
+
+    assertEquals(11, int32Bytes) // <b class="conum">(1)</b>
+    assertEquals(3, sint32Bytes) // <b class="conum">(2)</b></code></pre>
 </div>
 </div>
 <div class="colist arabic">
@@ -8648,6 +9351,19 @@ class AsSint32:
     }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">  @Test
+  def anOldReaderIgnoresFieldsItDoesNotKnow(): Unit =
+    val current = SensorReadingTest.reading
+
+    val payload = protobufMapper.writeValueAsBytes(current)
+    val asOldReader = protobufMapper.readValue(payload, classOf[LegacyReading]) // <b class="conum">(1)</b>
+
+    assertEquals("weather-station-7", asOldReader.deviceId)
+    assertEquals(-4250, asOldReader.temperatureMilliCelsius)</code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -8724,6 +9440,21 @@ class AsSint32:
     }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">  @Test
+  def aNewReaderToleratesFieldsThatAreNotThereYet(): Unit =
+    val old = LegacyReading("weather-station-7", 1787000000000L, -4250)
+
+    val payload = protobufMapper.writeValueAsBytes(old)
+    val asNewReader = protobufMapper.readValue(payload, classOf[SensorReading]) // <b class="conum">(1)</b>
+
+    assertEquals(-4250, asNewReader.temperatureMilliCelsius)
+    assertEquals(None, asNewReader.location)
+    assertTrue(asNewReader.signalStrengths.isEmpty)
+    assertFalse(asNewReader.batteryLow)</code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -8731,6 +9462,13 @@ class AsSint32:
 <td><code>location</code> and <code>signalStrengths</code> come back as <code>null</code>, and <code>batteryLow</code> as <code>false</code>.</td>
 </tr>
 </table>
+</div>
+<div class="openblock multi-language-text lang-scala">
+<div class="content">
+<div class="paragraph">
+<p>In the Scala example, absent fields get the defaults of the case class: <code>location</code> comes back as <code>None</code> and <code>signalStrengths</code> as an empty list.</p>
+</div>
+</div>
 </div>
 <div class="paragraph">
 <p>The one rule this depends on: <strong>never reuse a field number</strong>. Removing a property and giving its number to a different property will silently misinterpret older payloads. Protobuf itself has <code>reserved</code> for this; here it is a matter of discipline.</p>
@@ -8865,6 +9603,16 @@ class Item {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.serde.annotation.Serdeable
+
+@Serdeable
+case class Item(id: Int, name: String, count: Int)</code></pre>
+</div>
+</div>
 <div class="paragraph">
 <p>The document above reads into <code>id = 1234</code>, <code>name = "42"</code> and <code>count = 9</code>:</p>
 </div>
@@ -8965,6 +9713,27 @@ class CoercionTest extends Specification {
         item.count == 9
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.serde.ObjectMapper
+import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+@MicronautTest
+class CoercionTest(objectMapper: ObjectMapper):
+
+  @Test
+  def testCoercion(): Unit =
+    val item = objectMapper.readValue("""{"id": "1234", "name": 42, "count": 9.75}""", classOf[Item])
+
+    assertEquals(1234, item.id)
+    assertEquals("42", item.name)
+    assertEquals(9, item.count)</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -9633,6 +10402,43 @@ class ReleaseRequest {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import com.fasterxml.jackson.annotation.JsonProperty
+import io.micronaut.core.annotation.Introspected
+import io.micronaut.serde.annotation.Serdeable
+
+@Serdeable
+@Introspected(builder = new Introspected.IntrospectionBuilder(builderClass = classOf[ReleaseRequest.Builder]))
+class ReleaseRequest private (
+    @JsonProperty(required = true) val service: String, // <b class="conum">(1)</b>
+    @JsonProperty(defaultValue = "platform") val owner: String, // <b class="conum">(2)</b>
+    val notes: Option[String] // <b class="conum">(3)</b>
+)
+
+object ReleaseRequest:
+  final class Builder:
+    private var service: String = null
+    private var owner: String = null
+    private var notes: Option[String] = None
+
+    def service(service: String): Builder =
+      this.service = service
+      this
+
+    def owner(owner: String): Builder =
+      this.owner = owner
+      this
+
+    def notes(notes: String): Builder =
+      this.notes = Option(notes)
+      this
+
+    def build(): ReleaseRequest = new ReleaseRequest(service, owner, notes)</code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -9819,6 +10625,37 @@ class StrictBuilderExampleTest extends Specification {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.serde.ObjectMapper
+import io.micronaut.serde.exceptions.SerdeException
+import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import org.junit.jupiter.api.Assertions.{assertEquals, assertThrows, assertTrue}
+import org.junit.jupiter.api.Test
+
+@MicronautTest
+class StrictBuilderExampleTest(objectMapper: ObjectMapper):
+
+  @Test
+  def testDefaultValueIsAppliedForAMissingProperty(): Unit =
+    val request = objectMapper.readValue("""{"service":"checkout"}""", classOf[ReleaseRequest])
+
+    assertEquals("checkout", request.service)
+    assertEquals("platform", request.owner)
+    assertEquals(None, request.notes)
+
+  @Test
+  def testMissingRequiredPropertyIsRejected(): Unit =
+    val e = assertThrows(
+      classOf[SerdeException],
+      () =&gt; objectMapper.readValue("""{"owner":"growth"}""", classOf[ReleaseRequest])
+    )
+
+    assertTrue(e.getMessage.contains("Required property"))</code></pre>
+</div>
+</div>
 <div class="admonitionblock note">
 <table>
 <tr>
@@ -9922,6 +10759,17 @@ final class Point {
         return new Point(x, y)
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+final class Point private (x: Int, y: Int):
+  def coords: (Int, Int) = (x, y)
+
+object Point:
+  def valueOf(x: Int, y: Int): Point = Point(x, y)</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -10076,6 +10924,43 @@ class PointSerde implements Serde&lt;Point&gt; { // <b class="conum">(2)</b>
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.core.`type`.Argument
+import io.micronaut.serde.{Decoder, Deserializer, Encoder, Serde, Serializer}
+import jakarta.inject.Singleton
+
+import java.util.Objects
+import scala.util.Using
+
+@Singleton // <b class="conum">(1)</b>
+class PointSerde extends Serde[Point]: // <b class="conum">(2)</b>
+
+  override def deserialize(
+      decoder: Decoder,
+      context: Deserializer.DecoderContext,
+      `type`: Argument[? &gt;: Point]
+  ): Point =
+    Using.resource(decoder.decodeArray()): array =&gt; // <b class="conum">(3)</b>
+      val x = array.decodeInt()
+      val y = array.decodeInt()
+      Point.valueOf(x, y) // <b class="conum">(4)</b>
+
+  override def serialize(
+      encoder: Encoder,
+      context: Serializer.EncoderContext,
+      `type`: Argument[? &lt;: Point],
+      value: Point
+  ): Unit =
+    Objects.requireNonNull(value, "Point cannot be null") // <b class="conum">(5)</b>
+    val (x, y) = value.coords
+    Using.resource(encoder.encodeArray(`type`)): array =&gt; // <b class="conum">(6)</b>
+      array.encodeInt(x)
+      array.encodeInt(y)</code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -10103,6 +10988,13 @@ class PointSerde implements Serde&lt;Point&gt; { // <b class="conum">(2)</b>
 <td>The <a href="../api/io/micronaut/serde/Encoder.html">Encoder</a> interface is used to start encoding an array with the <code>encodeArray</code> method using <code>try-with-resources</code>.</td>
 </tr>
 </table>
+</div>
+<div class="openblock multi-language-text lang-scala">
+<div class="content">
+<div class="paragraph">
+<p>In Scala, <code>Using.resource</code> takes the place of <code>try-with-resources</code>.</p>
+</div>
+</div>
 </div>
 <div class="paragraph">
 <p>You can now serialize and deserialize classes of type <code>Point</code>:</p>
@@ -10216,6 +11108,25 @@ class PointTest extends Specification {
         coords[1] == 100
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.serde.ObjectMapper
+import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+@MicronautTest
+class PointTest(objectMapper: ObjectMapper):
+
+  @Test
+  def testWriteReadPoint(): Unit =
+    val result = objectMapper.writeValueAsString(Point.valueOf(50, 100))
+    val point = objectMapper.readValue(result, classOf[Point])
+    assertEquals((50, 100), point.coords)</code></pre>
 </div>
 </div>
 <div class="sect2">
@@ -10422,6 +11333,45 @@ class ReversePointSerde implements Serde&lt;Point&gt; {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.context.annotation.Secondary
+import io.micronaut.core.`type`.Argument
+import io.micronaut.serde.{Decoder, Deserializer, Encoder, Serde, Serializer}
+import jakarta.inject.Singleton
+
+import java.util.Objects
+import scala.util.Using
+
+@Singleton
+@Secondary // <b class="conum">(1)</b>
+class ReversePointSerde extends Serde[Point]:
+
+  override def deserialize(
+      decoder: Decoder,
+      context: Deserializer.DecoderContext,
+      `type`: Argument[? &gt;: Point]
+  ): Point =
+    Using.resource(decoder.decodeArray()): array =&gt;
+      val y = array.decodeInt() // <b class="conum">(2)</b>
+      val x = array.decodeInt()
+      Point.valueOf(x, y)
+
+  override def serialize(
+      encoder: Encoder,
+      context: Serializer.EncoderContext,
+      `type`: Argument[? &lt;: Point],
+      value: Point
+  ): Unit =
+    Objects.requireNonNull(value, "Point cannot be null")
+    val (x, y) = value.coords
+    Using.resource(encoder.encodeArray(`type`)): array =&gt;
+      array.encodeInt(y) // <b class="conum">(3)</b>
+      array.encodeInt(x)</code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -10546,6 +11496,24 @@ class Place {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.serde.annotation.Serdeable
+
+@Serdeable
+case class Place(
+    @Serdeable.Serializable(`using` = classOf[ReversePointSerde]) // <b class="conum">(1)</b>
+    @Serdeable.Deserializable(`using` = classOf[ReversePointSerde]) // <b class="conum">(2)</b>
+    point: Point,
+    @Serdeable.Serializable(`using` = classOf[ReversePointSerde])
+    pointCustomSer: Point,
+    @Serdeable.Deserializable(`using` = classOf[ReversePointSerde])
+    pointCustomDes: Point
+)</code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -10557,6 +11525,22 @@ class Place {
 <td><code>@Serializable(using=..)</code> indicates to use the <code>ReversePointSerde</code> to deserialize the coordinates</td>
 </tr>
 </table>
+</div>
+<div class="openblock multi-language-text lang-scala">
+<div class="content">
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+<code>using</code> is a keyword in a Scala 3 argument list, so write the annotation member in backticks.
+</td>
+</tr>
+</table>
+</div>
+</div>
 </div>
 </div>
 
@@ -10631,15 +11615,35 @@ class Product {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+case class Product(name: String, quantity: Int)</code></pre>
+</div>
+</div>
 <div class="paragraph">
 <p>There are no serialization annotations present on this type and an attempt to serialize this type will result in an error.</p>
 </div>
 <div class="paragraph">
 <p>To resolve this you can add <a href="../api/io/micronaut/serde/annotation/SerdeImport.html">@SerdeImport</a> to a central location in your project (typically the <code>Application</code> class):</p>
 </div>
+<div class="openblock lang-java lang-kotlin lang-groovy lang-python">
+<div class="content">
 <div class="listingblock">
 <div class="content">
 <pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">@SerdeImport(Product.class)</code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="openblock multi-language-text lang-scala">
+<div class="content">
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">@SerdeImport(value = classOf[Product])</code></pre>
+</div>
+</div>
 </div>
 </div>
 <div class="paragraph">
@@ -10707,6 +11711,20 @@ interface ProductMixin {
     @JsonProperty("p_quantity")
     int getQuantity()
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import com.fasterxml.jackson.annotation.JsonProperty
+
+trait ProductMixin:
+  @JsonProperty("p_name")
+  def name: String
+
+  @JsonProperty("p_quantity")
+  def quantity: Int</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -10781,6 +11799,24 @@ class Application {
         Micronaut.run(Application, args)
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.runtime.Micronaut
+import io.micronaut.serde.annotation.SerdeImport
+
+@SerdeImport(
+  value = classOf[Product],
+  mixin = classOf[ProductMixin]
+) // <b class="conum">(1)</b>
+class Application
+
+object Application:
+  def main(args: Array[String]): Unit =
+    Micronaut.run(classOf[Application], args*)</code></pre>
 </div>
 </div>
 <div class="colist arabic">
@@ -10870,6 +11906,16 @@ class Location {
         this.features = features
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.serde.annotation.Serdeable
+
+@Serdeable
+case class Location(features: Map[Feature, Point])</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -10995,6 +12041,29 @@ class Feature {
         }
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example
+
+import io.micronaut.core.convert.{ConversionContext, TypeConverter}
+import jakarta.inject.Singleton
+
+import java.util.Optional
+
+case class Feature(name: String):
+  override def toString: String = name // <b class="conum">(1)</b>
+
+object Feature:
+  @Singleton
+  class FeatureConverter extends TypeConverter[String, Feature]: // <b class="conum">(2)</b>
+    override def convert(
+        value: String,
+        targetType: Class[Feature],
+        context: ConversionContext
+    ): Optional[Feature] =
+      Optional.of(Feature(value))</code></pre>
 </div>
 </div>
 <div class="colist arabic">
