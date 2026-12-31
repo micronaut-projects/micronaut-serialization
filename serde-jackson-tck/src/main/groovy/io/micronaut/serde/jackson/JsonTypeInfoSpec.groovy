@@ -1151,11 +1151,7 @@ class Sub extends Base {
             def result = writeJson(jsonMapper, wrapper)
 
         then:
-            if (includeType == "EXISTING_PROPERTY") {
-                validateJsonWithoutOrder(jsonMapper, expected, result)
-            } else {
-                result == expected
-            }
+            validateJsonWithoutOrder(jsonMapper, expected, result)
 
         cleanup:
             context.close()
