@@ -19,6 +19,14 @@ To resolve this you can add ann:serde.annotation.SerdeImport[] to a central loca
 ----
 --
 
+[.multi-language-text.lang-scala]
+--
+[source,scala]
+----
+@SerdeImport(value = classOf[Product])
+----
+--
+
 [.lang-typescript]
 --
 [source,typescript]
