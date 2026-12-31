@@ -9,6 +9,19 @@ The default `JsonbConfig` bean collects the following bean types:
 
 Use `jakarta.annotation.Priority` to order multiple serializer, deserializer, or adapter beans. Lower priority values are selected first. If multiple JSON-B callbacks match the same type, the first matching callback in bean order is used.
 
+[[jsonbExtensionSetup]]
+Custom serializers, deserializers and adapters need the reflection fallback of the JSON-B runtime, which is off by default. Without it, creating the `Jsonb` bean fails with a `JsonbException`. Set it to `AUTO` to use reflection only when the JSON-B configuration requires it:
+
+[configuration]
+----
+micronaut:
+  serde:
+    jsonb:
+      reflection: AUTO
+----
+
+NOTE: The `@Requires(property = "spec.name", ...)` annotation in the examples of this section and the next one only keeps the beans out of the other tests of this project. Leave it out in your application, otherwise the beans are not registered.
+
 The following serializer is discovered as a bean:
 
 snippet::example.ColorSerializer[project-base="doc-examples/example-jsonb", source="main"]
