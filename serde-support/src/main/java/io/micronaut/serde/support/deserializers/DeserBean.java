@@ -62,6 +62,7 @@ import io.micronaut.serde.support.util.SubtypeInfo;
 import io.micronaut.serde.util.GeneratedSerdeExceptionUtil;
 import io.micronaut.serde.util.DocumentContextTracker;
 import io.micronaut.serde.util.SerdePropertyAccess;
+import io.micronaut.serde.util.CustomizableDeserializer;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
@@ -1576,7 +1577,6 @@ final class DeserBean<T> extends BeanInitializations.Bean {
             }
         }
 
-        @SuppressWarnings("NullAway")
         /**
          * The deserializer of the property. It is missing when the bean is read again, by the same thread, before
          * its initialization has finished.
@@ -1603,19 +1603,39 @@ final class DeserBean<T> extends BeanInitializations.Bean {
         @Nullable
         Deserializer<Object> requireUnwrappedValueDeserializer() throws SerdeException {
             Deserializer<Object> initialized = unwrappedValueDeserializer;
-            if (initialized == null && !unwrappedMapValueType(argument).equalsType(Argument.OBJECT_ARGUMENT)) {
+            if (initialized != null) {
+                return initialized;
+            }
+            Argument<Object> valueType = unwrappedValueType;
+            if (valueType == null) {
+                valueType = unwrappedMapValueType(argument);
+            }
+            if (!valueType.equalsType(Argument.OBJECT_ARGUMENT)) {
                 throw uninitializedValues(argument.getName(), introspection.getBeanType());
             }
-            return initialized;
+            return null;
         }
 
+        @SuppressWarnings("NullAway")
         public void deserializeAndSetConstructorValue(Decoder objectDecoder, Deserializer.DecoderContext decoderContext, Object[] values) throws IOException {
+            if (deserializer == null && keepsValueOnNull() && objectDecoder.decodeNull()) {
+                values[index] = provideDefaultConstructorValue(resolveFeatures(decoderContext));
+                return;
+            }
             values[index] = deserializeConstructorValue(requireDeserializer(), objectDecoder, decoderContext);
         }
 
         @SuppressWarnings("NullAway")
         void deserializeAndSetPropertyValue(Decoder objectDecoder, Deserializer.DecoderContext decoderContext, B beanInstance) throws IOException {
+            // a null that is skipped needs no deserializer
+            if (deserializer == null && keepsValueOnNull() && objectDecoder.decodeNull()) {
+                return;
+            }
             deserializeAndSetPropertyValue(requireDeserializer(), objectDecoder, decoderContext, beanInstance);
+        }
+
+        private boolean keepsValueOnNull() {
+            return primitive && !failOnNullForPrimitives;
         }
 
         void updateDirectModes() {
@@ -2073,6 +2093,10 @@ final class DeserBean<T> extends BeanInitializations.Bean {
                 Deserializer<P> valueDeserializer = deserializer;
                 if (valueDeserializer == null) {
                     valueDeserializer = (Deserializer<P>) decoderContext.findDeserializer(argument);
+                    if (valueDeserializer instanceof CustomizableDeserializer) {
+                        // it can only provide a default value once specialized, which has not happened yet
+                        valueDeserializer = requireDeserializer();
+                    }
                 }
                 value = valueDeserializer.getDefaultValue(decoderContext, argument);
             }

@@ -22,9 +22,11 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class ReentrantInitializationTest {
@@ -79,6 +81,43 @@ class ReentrantInitializationTest {
     @Test
     void reentrantReadOfUnwrappedMapValueDuringPropertyInit() throws Exception {
         assertTypedValueReadFails(UnwrappedMapBean.class);
+    }
+
+    @Test
+    void reentrantReadOfExplicitNullPrimitiveKeepsTheValue() throws Exception {
+        try (ApplicationContext ctx = ApplicationContext.run(Map.of(
+            "spec.name", "reentrantNullPrimitive",
+            "micronaut.serde.deserialization.fail-on-null-for-primitives", false,
+            "micronaut.serde.deserialization.disable-generated-deserializer", true
+        ))) {
+            JsonMapper mapper = ctx.getBean(JsonMapper.class);
+            NullState.MAPPER.set(mapper);
+            NullState.NESTED.set(null);
+            try {
+                mapper.readValue("{\"first\":\"a\"}", NullPrimitiveBean.class);
+                assertEquals(7, Objects.requireNonNull(NullState.NESTED.get()).getCount());
+            } finally {
+                NullState.MAPPER.set(null);
+                NullState.NESTED.set(null);
+            }
+        }
+    }
+
+    @Test
+    void reentrantReadOmittingNonNullBeanProperty() throws Exception {
+        try (ApplicationContext ctx = ApplicationContext.run(Map.of(
+            "spec.name", "reentrantOmitted",
+            "micronaut.serde.deserialization.disable-generated-deserializer", true
+        ))) {
+            JsonMapper mapper = ctx.getBean(JsonMapper.class);
+            OmittedState.MAPPER.set(mapper);
+            try {
+                Exception e = assertThrows(Exception.class, () -> mapper.readValue("{\"first\":\"a\"}", OmittedBean.class));
+                assertCause(e, "Unable to deserialize property [nested]");
+            } finally {
+                OmittedState.MAPPER.set(null);
+            }
+        }
     }
 
     private void assertTypedValueReadFails(Class<?> type) throws Exception {
@@ -276,6 +315,118 @@ class ReentrantInitializationTest {
         public TypedTrigger deserialize(Decoder decoder, DecoderContext context, Argument<? super TypedTrigger> type) throws IOException {
             decoder.skipValue();
             return new TypedTrigger();
+        }
+    }
+
+    static final class NullState {
+        static final AtomicReference<JsonMapper> MAPPER = new AtomicReference<>();
+        static final AtomicReference<NullPrimitiveBean> NESTED = new AtomicReference<>();
+    }
+
+    static final class NullTrigger {
+    }
+
+    @Serdeable
+    @SerdeableGenerated(skip = true)
+    static class NullPrimitiveBean {
+        private @Nullable NullTrigger first;
+        private int count = 7;
+
+        public @Nullable NullTrigger getFirst() {
+            return first;
+        }
+
+        public void setFirst(@Nullable NullTrigger first) {
+            this.first = first;
+        }
+
+        public int getCount() {
+            return count;
+        }
+
+        public void setCount(int count) {
+            this.count = count;
+        }
+    }
+
+    @Singleton
+    @Requires(property = "spec.name", value = "reentrantNullPrimitive")
+    static class NullTriggerDeserializer implements Deserializer<NullTrigger> {
+        @Override
+        public Deserializer<NullTrigger> createSpecific(DecoderContext context, Argument<? super NullTrigger> type) throws SerdeException {
+            JsonMapper mapper = NullState.MAPPER.getAndSet(null);
+            if (mapper != null) {
+                try {
+                    NullState.NESTED.set(mapper.readValue("{\"count\":null}", NullPrimitiveBean.class));
+                } catch (IOException e) {
+                    throw new SerdeException("Nested read failed", e);
+                }
+            }
+            return this;
+        }
+
+        @Override
+        public NullTrigger deserialize(Decoder decoder, DecoderContext context, Argument<? super NullTrigger> type) throws IOException {
+            decoder.skipValue();
+            return new NullTrigger();
+        }
+    }
+
+    static final class OmittedState {
+        static final AtomicReference<JsonMapper> MAPPER = new AtomicReference<>();
+    }
+
+    static final class OmittedTrigger {
+    }
+
+    @Serdeable
+    @SerdeableGenerated(skip = true)
+    static class NestedValue {
+    }
+
+    @Serdeable
+    @SerdeableGenerated(skip = true)
+    static class OmittedBean {
+        private @Nullable OmittedTrigger first;
+        private NestedValue nested = new NestedValue();
+
+        public @Nullable OmittedTrigger getFirst() {
+            return first;
+        }
+
+        public void setFirst(@Nullable OmittedTrigger first) {
+            this.first = first;
+        }
+
+        public NestedValue getNested() {
+            return nested;
+        }
+
+        public void setNested(NestedValue nested) {
+            this.nested = nested;
+        }
+    }
+
+    @Singleton
+    @Requires(property = "spec.name", value = "reentrantOmitted")
+    static class OmittedTriggerDeserializer implements Deserializer<OmittedTrigger> {
+        @Override
+        public Deserializer<OmittedTrigger> createSpecific(DecoderContext context, Argument<? super OmittedTrigger> type) throws SerdeException {
+            JsonMapper mapper = OmittedState.MAPPER.getAndSet(null);
+            if (mapper != null) {
+                try {
+                    mapper.readValue("{}", OmittedBean.class);
+                } catch (IOException e) {
+                    throw new SerdeException("Nested read failed", e);
+                }
+            }
+            return this;
+        }
+
+        @Override
+        public OmittedTrigger deserialize(Decoder decoder, DecoderContext context, Argument<? super OmittedTrigger> type) throws IOException {
+            decoder.skipValue();
+            return new OmittedTrigger();
         }
     }
 }
