@@ -1,15 +1,20 @@
 package io.micronaut.serde.jackson
 
+import io.micronaut.context.ApplicationContext
 import io.micronaut.core.type.Argument
 import io.micronaut.core.io.buffer.ReadBuffer
 import io.micronaut.core.io.buffer.ReadBufferFactory
 import io.micronaut.json.JsonSyntaxException
 import java.nio.ByteBuffer
+import io.micronaut.serde.Decoder
+import io.micronaut.serde.Deserializer
 import io.micronaut.serde.ObjectMapper
 import io.micronaut.serde.annotation.Serdeable
 import io.micronaut.test.extensions.spock.annotation.MicronautTest
 import jakarta.inject.Inject
+import jakarta.inject.Singleton
 import spock.lang.Specification
+import tools.jackson.core.StreamReadFeature
 
 @MicronautTest
 class SpecificJsonMapperSpec extends Specification {
@@ -50,6 +55,66 @@ class SpecificJsonMapperSpec extends Specification {
 
         then:
         thrown(JsonSyntaxException)
+    }
+
+    void 'read buffers respect the array offset and limit of a slice'() {
+        given:
+        def slice = ByteBuffer.wrap('99123'.bytes, 1, 3).slice()
+        slice.position(1)
+
+        expect:
+        slice.arrayOffset() == 1
+        jacksonJsonMapper.readValue(ReadBufferFactory.getJdkFactory().adapt(slice), Argument.of(Integer)) == 12
+    }
+
+    void 'read buffers keep the exceptions of a deserializer'() {
+        given:
+        def context = ApplicationContext.run()
+        def mapper = context.getBean(JacksonJsonMapper)
+
+        when:
+        mapper.readValue(ReadBufferFactory.getJdkFactory().adapt('"checked"'.bytes), Argument.of(FailingValue))
+
+        then:
+        def checked = thrown(IOException)
+        checked.message == 'checked'
+
+        when:
+        mapper.readValue(ReadBufferFactory.getJdkFactory().adapt('"unchecked"'.bytes), Argument.of(FailingValue))
+
+        then:
+        def unchecked = thrown(UncheckedIOException)
+        unchecked.cause.message == 'unchecked'
+
+        cleanup:
+        context.close()
+    }
+
+    void 'the location of a syntax error does not show memory that a read buffer released'() {
+        given:
+        def configuration = new SerdeJacksonConfiguration()
+        configuration.streamReadFeatures = [(StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION): true]
+        def mapper = jacksonJsonMapper.cloneWithConfiguration(configuration)
+        byte[] memory = '{"name":first}'.bytes
+        def buffer = Stub(ReadBuffer) {
+            toArray() >> memory.clone()
+            useFastHeapBuffer(_) >> { arguments ->
+                try {
+                    return arguments[0].apply(ByteBuffer.wrap(memory))
+                } finally {
+                    // a pooled buffer is released here, and its memory used for other data
+                    System.arraycopy('{"name":other}'.bytes, 0, memory, 0, memory.length)
+                }
+            }
+        }
+
+        when:
+        mapper.readValue(buffer, Argument.of(TestX))
+
+        then:
+        def e = thrown(JsonSyntaxException)
+        e.message.contains('{"name":first}')
+        !e.message.contains('other')
     }
 
     void "test specific mapper"() {
@@ -290,4 +355,20 @@ class SpecificJsonMapperSpec extends Specification {
         String name
     }
 
+}
+
+class FailingValue {
+}
+
+@Singleton
+class FailingValueDeserializer implements Deserializer<FailingValue> {
+
+    @Override
+    FailingValue deserialize(Decoder decoder, Deserializer.DecoderContext context, Argument<? super FailingValue> type) throws IOException {
+        def message = decoder.decodeString()
+        if (message == 'checked') {
+            throw new IOException(message)
+        }
+        throw new UncheckedIOException(new IOException(message))
+    }
 }
