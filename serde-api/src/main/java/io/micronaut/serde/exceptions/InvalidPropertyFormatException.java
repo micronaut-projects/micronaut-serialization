@@ -39,6 +39,7 @@ public class InvalidPropertyFormatException extends InvalidFormatException {
     /**
      * @return The property.
      */
+    @SuppressWarnings("java:S1452")
     public Argument<?> getArgument() {
         return argument;
     }

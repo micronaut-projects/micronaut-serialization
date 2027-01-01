@@ -422,24 +422,32 @@ public abstract class CsvEncoder implements Encoder, KeysAwareEncoder {
         CsvColumnLayout layout = columnLayout;
         ValueFrame frame = valueFrames.peek();
         if (frame != null && frame.layout != null) {
-            Integer idx = frame.layout.indexOf(key);
-            if (idx != null) {
-                columnValues.set(idx, value);
-            } else if (frame.layout.unknownColumnPolicy() == CsvUnknownColumnPolicy.STRICT) {
-                throw new CsvException("Unknown column '" + key + "' in the value of '" + frame.key + "'");
-            }
+            addInlineColumn(frame, frame.layout, key, value);
         } else if (layout != null && frame == null) {
-            Integer idx = layout.indexOf(key);
-            if (idx != null) {
-                if (projectedRow != null && idx < projectedRow.size()) {
-                    projectedRow.set(idx, value);
-                }
-            } else if (layout.unknownColumnPolicy() == CsvUnknownColumnPolicy.STRICT) {
-                String subtypeInfo = currentRowSubtype != null ? " (subtype: " + currentRowSubtype.getName() + ")" : "";
-                throw new CsvException("Unknown column '" + key + "' not in header" + subtypeInfo);
-            }
+            addRowColumn(layout, key, value);
         } else {
             columnValues.add(value);
+        }
+    }
+
+    private void addInlineColumn(ValueFrame frame, CsvColumnLayout layout, String key, @Nullable Object value) throws CsvException {
+        Integer idx = layout.indexOf(key);
+        if (idx != null) {
+            columnValues.set(idx, value);
+        } else if (layout.unknownColumnPolicy() == CsvUnknownColumnPolicy.STRICT) {
+            throw new CsvException("Unknown column '" + key + "' in the value of '" + frame.key + "'");
+        }
+    }
+
+    private void addRowColumn(CsvColumnLayout layout, String key, @Nullable Object value) throws CsvException {
+        Integer idx = layout.indexOf(key);
+        if (idx != null) {
+            if (projectedRow != null && idx < projectedRow.size()) {
+                projectedRow.set(idx, value);
+            }
+        } else if (layout.unknownColumnPolicy() == CsvUnknownColumnPolicy.STRICT) {
+            String subtypeInfo = currentRowSubtype != null ? " (subtype: " + currentRowSubtype.getName() + ")" : "";
+            throw new CsvException("Unknown column '" + key + "' not in header" + subtypeInfo);
         }
     }
 

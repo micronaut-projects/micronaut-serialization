@@ -25,6 +25,7 @@ import io.micronaut.http.annotation.Header
 import io.micronaut.http.annotation.Post
 import io.micronaut.http.client.HttpClient
 import io.micronaut.http.client.annotation.Client
+import io.micronaut.http.codec.CodecException
 import io.micronaut.serde.csv.body.CsvMessageHandler
 import io.micronaut.test.extensions.spock.annotation.MicronautTest
 import jakarta.inject.Inject
@@ -416,5 +417,37 @@ abstract class AbstractCsvMessageHandlerSpec extends Specification {
         then:
         csv.contains("outer_radius")
         body == csv
+    }
+
+    void "write a single map"() {
+        given:
+        def output = new ByteArrayOutputStream()
+        def type = (Argument<Object>) (Argument<?>) Argument.mapOf(String, String)
+
+        when:
+        createCodec().writeTo(type, new MediaType("text/csv"), [name: "Alice", age: "30"], null, output)
+
+        then:
+        output.toString(StandardCharsets.UTF_8).contains("Alice,30")
+    }
+
+    void "a list of #elementType.simpleName without column information is rejected"() {
+        given:
+        def output = new ByteArrayOutputStream()
+        def type = (Argument<Object>) (Argument<?>) Argument.listOf(elementType)
+
+        when:
+        createCodec().writeTo(type, new MediaType("text/csv"), [value], null, output)
+
+        then:
+        def e = thrown(CodecException)
+        e.message.contains(message)
+        output.size() == 0
+
+        where:
+        elementType | value           || message
+        Map         | [name: "Alice"] || "Cannot write CSV list of maps without @CsvFormat(columns=...)"
+        String      | "Alice"         || "Cannot write CSV list without column information"
+        Object      | "Alice"         || "Cannot write CSV list without column information"
     }
 }

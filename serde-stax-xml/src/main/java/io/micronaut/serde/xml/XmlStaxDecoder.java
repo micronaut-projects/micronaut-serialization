@@ -1302,6 +1302,7 @@ public abstract sealed class XmlStaxDecoder extends LimitingStream implements De
             currentItemAtStart = false;
         }
 
+        @SuppressWarnings("java:S3776")
         private boolean prepareLexicalItem() throws IOException {
             if (pendingLexicalItem != null) {
                 return true;

@@ -113,6 +113,7 @@ abstract sealed class AbstractMapObjectSerializer<K, V> implements ObjectSeriali
     }
 
     @Override
+    @SuppressWarnings("java:S3776")
     public void serializeInto(Encoder encoder, EncoderContext context, Argument<? extends Map<K, V>> type, Map<K, V> value) throws IOException {
         Iterable<Map.Entry<K, V>> entries = value.entrySet();
         if (sortMapEntries) {
@@ -169,6 +170,7 @@ abstract sealed class AbstractMapObjectSerializer<K, V> implements ObjectSeriali
     }
 
     @Override
+    @SuppressWarnings("java:S3776")
     public final boolean isEmpty(EncoderContext context, @Nullable Map<K, V> value) {
         if (value == null || value.isEmpty()) {
             return true;

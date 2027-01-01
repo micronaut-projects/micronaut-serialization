@@ -34,13 +34,14 @@ import java.util.Objects;
 
 /**
  * Apache Commons CSV based {@link CsvEncoder} implementation. Writes CSV records using a
- * {@link CSVPrinter} backed by an {@link OutputStream}.
+ * {@link CSVPrinter} backed by an {@link OutputStream}. An instance writes one document and is
+ * not thread-safe.
  */
 @Internal
 public class CommonsCsvEncoder extends CsvEncoder {
 
     @Nullable
-    private volatile CSVPrinter printer;
+    private CSVPrinter printer;
     @Nullable
     private final List<String> header;
     @Nullable
@@ -48,7 +49,7 @@ public class CommonsCsvEncoder extends CsvEncoder {
     @Nullable
     private final Writer writer;
     private final Charset charset;
-    private volatile boolean headerWritten;
+    private boolean headerWritten;
 
     public CommonsCsvEncoder(OutputStream outputStream, @Nullable List<String> header) {
         this(outputStream, header, CsvObjectMapper.DEFAULT_CHARSET);
@@ -135,24 +136,19 @@ public class CommonsCsvEncoder extends CsvEncoder {
     private CSVPrinter printer() throws IOException {
         CSVPrinter p = printer;
         if (p == null) {
-            synchronized (this) {
-                p = printer;
-                if (p == null) {
-                    CSVFormat format = CSVFormat.DEFAULT.builder()
-                        .setDelimiter(delimiter())
-                        .setQuote(quoteChar())
-                        .setEscape(escapeChar())
-                        .setRecordSeparator(lineSeparator())
-                        .setNullString(nullValue())
-                        .get();
-                    p = new CSVPrinter(Objects.requireNonNullElseGet(writer, () -> new OutputStreamWriter(outputStream, charset)), format);
-                    if (header != null && !header.isEmpty()) {
-                        p.printRecord((Object[]) header.toArray(new String[0]));
-                    }
-                    this.printer = p;
-                    this.headerWritten = header != null && !header.isEmpty();
-                }
+            CSVFormat format = CSVFormat.DEFAULT.builder()
+                .setDelimiter(delimiter())
+                .setQuote(quoteChar())
+                .setEscape(escapeChar())
+                .setRecordSeparator(lineSeparator())
+                .setNullString(nullValue())
+                .get();
+            p = new CSVPrinter(Objects.requireNonNullElseGet(writer, () -> new OutputStreamWriter(outputStream, charset)), format);
+            if (header != null && !header.isEmpty()) {
+                p.printRecord((Object[]) header.toArray(new String[0]));
             }
+            this.printer = p;
+            this.headerWritten = header != null && !header.isEmpty();
         }
         return p;
     }
@@ -160,16 +156,12 @@ public class CommonsCsvEncoder extends CsvEncoder {
     @Override
     public void writeHeader(List<String> header) throws IOException {
         if (!headerWritten && !header.isEmpty()) {
-            synchronized (this) {
-                if (!headerWritten && !header.isEmpty()) {
-                    // Print the header without closing the printer: closing it would close the
-                    // underlying OutputStreamWriter/outputStream, making subsequent flushRow()
-                    // writes fail with "Stream closed". The printer (and stream) are closed by
-                    // close() once all rows have been written.
-                    printer().printRecord((Object[]) header.toArray(new String[0]));
-                    headerWritten = true;
-                }
-            }
+            // Print the header without closing the printer: closing it would close the
+            // underlying OutputStreamWriter/outputStream, making subsequent flushRow()
+            // writes fail with "Stream closed". The printer (and stream) are closed by
+            // close() once all rows have been written.
+            printer().printRecord((Object[]) header.toArray(new String[0]));
+            headerWritten = true;
         }
     }
 
@@ -180,10 +172,7 @@ public class CommonsCsvEncoder extends CsvEncoder {
 
     @Override
     public void close() throws IOException {
-        CSVPrinter p;
-        synchronized (this) {
-            p = printer;
-        }
+        CSVPrinter p = printer;
         if (p != null) {
             p.close();
         } else {

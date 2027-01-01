@@ -45,10 +45,10 @@ public class JacksonCsvEncoder extends CsvEncoder {
     private final Writer writer;
     private final Charset charset;
     @Nullable
-    private volatile List<String> header;
-    private volatile boolean headerWritten;
+    private List<String> header;
+    private boolean headerWritten;
     @Nullable
-    private volatile CsvGenerator generator;
+    private CsvGenerator generator;
 
     public JacksonCsvEncoder(OutputStream outputStream) {
         this(outputStream, CsvObjectMapper.DEFAULT_CHARSET);
@@ -92,13 +92,8 @@ public class JacksonCsvEncoder extends CsvEncoder {
     protected void flushRow() {
         CsvGenerator gen = generator;
         if (gen == null) {
-            synchronized (this) {
-                gen = generator;
-                if (gen == null) {
-                    gen = createGenerator();
-                    generator = gen;
-                }
-            }
+            gen = createGenerator();
+            generator = gen;
         }
 
         // The explicit header, when set, is written once before the first row.

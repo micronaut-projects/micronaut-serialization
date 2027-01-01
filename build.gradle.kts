@@ -26,6 +26,14 @@ if (System.getenv("SONAR_TOKEN") != null) {
     configure<SonarExtension> {
         properties {
             property("sonar.exclusions", "**/example/**")
+            // risk-tier.py is synced from micronaut-project-template, so it cannot be refactored here.
+            // Only maintainability rules are ignored: bugs and vulnerabilities are still reported.
+            val syncedScriptRules = listOf("python:S3776", "python:S1192", "python:S3516")
+            property("sonar.issue.ignore.multicriteria", syncedScriptRules.indices.joinToString(",") { "synced$it" })
+            syncedScriptRules.forEachIndexed { i, rule ->
+                property("sonar.issue.ignore.multicriteria.synced$i.ruleKey", rule)
+                property("sonar.issue.ignore.multicriteria.synced$i.resourceKey", ".github/scripts/risk-tier.py")
+            }
             property("sonar.python.coverage.reportPaths", "build/coverage/vulnerability-audit.xml")
             property(
                 "sonar.coverage.exclusions",

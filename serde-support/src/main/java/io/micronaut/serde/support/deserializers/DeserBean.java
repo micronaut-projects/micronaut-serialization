@@ -711,6 +711,7 @@ final class DeserBean<T> extends BeanInitializations.Bean {
         setDocumentBound(constructorDocumentBound);
     }
 
+    @SuppressWarnings("java:S3776")
     private void initializeInternal(Deserializer.DecoderContext decoderContext) throws SerdeException {
         if (creatorUnwrapped != null) {
             for (DerProperty<T, Object> unwrappedProperty : creatorUnwrapped) {
@@ -1378,6 +1379,7 @@ final class DeserBean<T> extends BeanInitializations.Bean {
             );
         }
 
+        @SuppressWarnings("java:S3776")
         DerProperty(ConversionService conversionService,
                     BeanIntrospection<B> introspection,
                     int index,
@@ -1623,7 +1625,7 @@ final class DeserBean<T> extends BeanInitializations.Bean {
             }
         }
 
-        @SuppressWarnings("NullAway")
+        @SuppressWarnings({"NullAway", "java:S3776"})
         public void deserializeAndSetPropertyValue(Deserializer<P> deserializer,
                                                    Decoder objectDecoder,
                                                    Deserializer.DecoderContext decoderContext,
@@ -1811,7 +1813,7 @@ final class DeserBean<T> extends BeanInitializations.Bean {
             return deserializeDirectPrimitiveValue(objectDecoder);
         }
 
-        @SuppressWarnings("NullAway")
+        @SuppressWarnings({"NullAway", "java:S3776"})
         private void deserializeAndSetDirectPrimitivePropertyValue(Decoder objectDecoder, B beanInstance) throws IOException {
             switch (decoderValueKind) {
                 case DecoderValueKind.BOOLEAN_CODE -> {
@@ -1962,6 +1964,7 @@ final class DeserBean<T> extends BeanInitializations.Bean {
         }
 
         @Nullable
+        @SuppressWarnings("java:S3776")
         P deserializeConstructorValue(Deserializer<P> deserializer, Decoder objectDecoder, Deserializer.DecoderContext decoderContext) throws IOException {
             decoderContext = resolveFeatures(decoderContext);
             try {

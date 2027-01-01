@@ -86,17 +86,7 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
         if (decoder.decodeNull()) {
             return null;
         }
-        Decoder objectDecoder;
-        if (decoder instanceof CsvDecoder csvDecoder && csvDecoder.isInlineValue()) {
-            // A nested bean encoded inline in a single cell carries its own record. The target
-            // type is only known here, so open the inline record with the argument's format.
-            objectDecoder = csvDecoder.decodeInlineObject(CsvIntrospection.formatFor(type)).decodeObject(type);
-        } else {
-            objectDecoder = decoder.decodeObject(type);
-        }
-        if (!(objectDecoder instanceof CsvDecoder rowDecoder)) {
-            throw new CsvException("The CSV bean deserializer requires a CSV decoder");
-        }
+        CsvDecoder rowDecoder = openRow(decoder, type);
         BeanIntrospection<?> introspection = plan.introspection();
         if (introspection == null) {
             throw new CsvException("No bean introspection for " + this.type.getName());
@@ -107,6 +97,39 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
         while ((key = rowDecoder.decodeKey()) != null) {
             row.put(key, rowDecoder.decodeNull() ? null : rowDecoder.decodeString());
         }
+        Object instance = introspection.instantiate(constructorValues(introspection, row, rowDecoder, context));
+        for (PropertyPlan property : plan.setters()) {
+            // The initial value of a property that is not read is retained
+            if (!property.isReadable(context)) {
+                continue;
+            }
+            Object value = readProperty(property, row, rowDecoder);
+            if (value != null || !property.argument().isPrimitive()) {
+                ((BeanProperty<Object, @Nullable Object>) property.property()).set(instance, value);
+            }
+        }
+        return instance;
+    }
+
+    private static CsvDecoder openRow(Decoder decoder, Argument<? super Object> type) throws IOException {
+        Decoder objectDecoder;
+        if (decoder instanceof CsvDecoder csvDecoder && csvDecoder.isInlineValue()) {
+            // A nested bean encoded inline in a single cell carries its own record. The target
+            // type is only known here, so open the inline record with the argument's format.
+            objectDecoder = csvDecoder.decodeInlineObject(CsvIntrospection.formatFor(type)).decodeObject(type);
+        } else {
+            objectDecoder = decoder.decodeObject(type);
+        }
+        if (objectDecoder instanceof CsvDecoder rowDecoder) {
+            return rowDecoder;
+        }
+        throw new CsvException("The CSV bean deserializer requires a CSV decoder");
+    }
+
+    private @Nullable Object[] constructorValues(BeanIntrospection<?> introspection,
+                                                 Map<String, @Nullable String> row,
+                                                 CsvDecoder rowDecoder,
+                                                 Deserializer.DecoderContext context) throws IOException {
         Argument<?>[] constructorArguments = introspection.getConstructorArguments();
         @Nullable Object[] args = new Object[constructorArguments.length];
         for (int i = 0; i < constructorArguments.length; i++) {
@@ -119,18 +142,7 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
                 args[i] = defaultValue(argument.getType());
             }
         }
-        Object instance = introspection.instantiate(args);
-        for (PropertyPlan property : plan.setters()) {
-            // The initial value of a property that is not read is retained
-            if (!property.isReadable(context)) {
-                continue;
-            }
-            Object value = readProperty(property, row, rowDecoder);
-            if (value != null || !property.argument().isPrimitive()) {
-                ((BeanProperty<Object, @Nullable Object>) property.property()).set(instance, value);
-            }
-        }
-        return instance;
+        return args;
     }
 
     private @Nullable Object readProperty(PropertyPlan property,
@@ -324,6 +336,7 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
             this.setters = List.copyOf(writable);
         }
 
+        @SuppressWarnings("java:S1452")
         @Nullable BeanIntrospection<?> introspection() {
             return introspection;
         }
@@ -354,6 +367,7 @@ public final class CsvBeanDeserializer implements Deserializer<Object> {
      * @param argument The property argument
      * @param views    The views the property is restricted to
      */
+    @SuppressWarnings("java:S6218") // Never compared or used as a key.
     private record PropertyPlan(BeanProperty<?, ?> property,
                                 Argument<Object> argument,
                                 Class<?> @Nullable [] views) {

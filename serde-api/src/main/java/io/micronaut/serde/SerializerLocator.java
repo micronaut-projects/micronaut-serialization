@@ -42,6 +42,7 @@ public interface SerializerLocator {
      * @return The serializer
      * @throws io.micronaut.serde.exceptions.SerdeException if an exception occurs
      */
+    @SuppressWarnings("java:S1452")
     <T> Serializer<? super T> findSerializer(Argument<? extends T> forType)
             throws SerdeException;
 
@@ -52,6 +53,7 @@ public interface SerializerLocator {
      * @return The serializer
      * @throws io.micronaut.serde.exceptions.SerdeException if an exception occurs
      */
+    @SuppressWarnings("java:S1452")
     default <T> Serializer<? super T> findSerializer(Class<? extends T> forType)
             throws SerdeException {
         return findSerializer(Argument.of(forType));

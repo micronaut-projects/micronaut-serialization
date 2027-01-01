@@ -28,14 +28,15 @@ import java.util.Map;
  *
  * <p>Subclasses implement format-specific parsing (populating {@link #currentRow})
  * in {@link #decodeObject(Argument)}; all primitive {@link Decoder} methods are
- * delegated to the current row decoder by default.</p>
+ * delegated to the current row decoder by default. A decoder reads one document and is not
+ * thread-safe.</p>
  *
  * @since 3.3.0
  */
 public abstract class AbstractCsvStreamDecoder implements CsvStreamDecoder {
 
     @Nullable
-    protected volatile CsvDecoder currentRow;
+    protected CsvDecoder currentRow;
 
     protected AbstractCsvStreamDecoder() {
     }

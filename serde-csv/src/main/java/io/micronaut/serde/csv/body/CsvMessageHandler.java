@@ -270,43 +270,38 @@ public final class CsvMessageHandler<T> implements MessageBodyHandler<T>, Respon
             return;
         }
         if (Iterable.class.isAssignableFrom(rawType)) {
-            Iterable<?> iterable = (Iterable<?>) object;
-            Argument<?> elementType = type.getWrappedType();
-            Class<?> elementRawType = elementType != null ? elementType.getType() : null;
-
-            // Declared POJO element type: columns come from the declared type's @CsvFormat or
-            // property introspection. Never infer columns or element type from runtime elements.
-            if (elementRawType != null && elementRawType != Object.class && !Map.class.isAssignableFrom(elementRawType)
-                    && elementType != null && isBeanType(elementRawType)) {
-                if (!csvObjectMapper.isPolymorphic(elementType)
-                    && CsvIntrospection.recordFormatFor(elementType).columns().isEmpty()) {
-                    throw new CodecException("Cannot write CSV list without column information on the element type "
-                        + elementRawType.getName() + ". Annotate with @CsvFormat(columns={...}).");
-                }
-                @SuppressWarnings("unchecked")
-                Argument<Object> arg = (Argument<Object>) elementType;
-                csvObjectMapper.writeValues(outputStream, charset, arg, iterable);
-                return;
-            }
-
-            // Map elements: require @CsvFormat(columns=...) on the element type.
-            // Never peek at the first element to derive column names.
-            if (elementRawType != null && Map.class.isAssignableFrom(elementRawType) && elementType != null) {
-                if (CsvIntrospection.recordFormatFor(elementType).columns().isEmpty()) {
-                    throw new CodecException("Cannot write CSV list of maps without @CsvFormat(columns=...) on the element type "
-                        + elementRawType.getName() + ". Please annotate the element type with @CsvFormat(columns={...}).");
-                }
-                @SuppressWarnings("unchecked")
-                Argument<Object> arg = (Argument<Object>) elementType;
-                csvObjectMapper.writeValues(outputStream, charset, arg, iterable);
-                return;
-            }
-
-            throw new CodecException("Cannot write CSV list without column information. "
-                + "Annotate the element type with @CsvFormat(columns={...}) or provide an explicit header.");
+            writeIterable(outputStream, charset, type, (Iterable<?>) object);
         } else {
             csvObjectMapper.writeValue(outputStream, type, object, charset);
         }
+    }
+
+    private void writeIterable(OutputStream outputStream,
+                               Charset charset,
+                               Argument<T> type,
+                               Iterable<?> iterable) throws IOException {
+        Argument<?> elementType = type.getWrappedType();
+        Class<?> elementRawType = elementType.getType();
+        // Columns come from the declared element type: never infer them, or the element type, from
+        // the runtime elements.
+        if (Map.class.isAssignableFrom(elementRawType)) {
+            if (CsvIntrospection.recordFormatFor(elementType).columns().isEmpty()) {
+                throw new CodecException("Cannot write CSV list of maps without @CsvFormat(columns=...) on the element type "
+                    + elementRawType.getName() + ". Please annotate the element type with @CsvFormat(columns={...}).");
+            }
+        } else if (elementRawType != Object.class && isBeanType(elementRawType)) {
+            if (!csvObjectMapper.isPolymorphic(elementType)
+                && CsvIntrospection.recordFormatFor(elementType).columns().isEmpty()) {
+                throw new CodecException("Cannot write CSV list without column information on the element type "
+                    + elementRawType.getName() + ". Annotate with @CsvFormat(columns={...}).");
+            }
+        } else {
+            throw new CodecException("Cannot write CSV list without column information. "
+                + "Annotate the element type with @CsvFormat(columns={...}) or provide an explicit header.");
+        }
+        @SuppressWarnings("unchecked")
+        Argument<Object> arg = (Argument<Object>) elementType;
+        csvObjectMapper.writeValues(outputStream, charset, arg, iterable);
     }
 
     @Override

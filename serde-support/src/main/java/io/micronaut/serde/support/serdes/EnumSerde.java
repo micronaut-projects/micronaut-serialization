@@ -77,6 +77,7 @@ final class EnumSerde<E extends Enum<E>> implements CustomizableDeserializer<E>,
     }
 
     @Override
+    @SuppressWarnings("java:S3776")
     public Deserializer<E> createSpecific(DecoderContext context,
                                           Argument<? super E> type) throws SerdeException {
         Set<DeserializationConfiguration.Feature> features = context.getFeatures();
@@ -204,6 +205,7 @@ final class EnumSerde<E extends Enum<E>> implements CustomizableDeserializer<E>,
     }
 
     @Override
+    @SuppressWarnings("java:S3776")
     public Serializer<E> createSpecific(EncoderContext context,
                                         Argument<? extends E> type) throws SerdeException {
         boolean keySerialization = type.getAnnotationMetadata().hasAnnotation(SerdeConfig.SerKey.class);
@@ -486,6 +488,7 @@ final class EnumValueDeserializer<E extends Enum<E>> implements FormattedDeseria
     }
 
     @Nullable
+    @SuppressWarnings("java:S3776")
     private E transform(Decoder decoder, @Nullable Object value) throws IOException {
         E enumValue = cache.get(value);
         if (enumValue != null) {

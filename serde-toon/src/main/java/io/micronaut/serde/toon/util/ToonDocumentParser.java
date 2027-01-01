@@ -216,6 +216,7 @@ final class ToonDocumentParser extends LimitingStream {
         }
     }
 
+    @SuppressWarnings("java:S3776")
     private void parseOneField(Line line, int parentIndent, Map<String, JsonNode> out) throws SerdeException {
         KeyResult keyResult = readKey(line.content(), line.lineNumber());
         String key = keyResult.key();
@@ -555,6 +556,7 @@ final class ToonDocumentParser extends LimitingStream {
         return new KeyResult(key, content.substring(i));
     }
 
+    @SuppressWarnings("java:S3776")
     private HeaderTail parseHeaderTail(String remainder, int lineNumber) throws SerdeException {
         int i = 1; // skip '['
         int lengthStart = i;
@@ -702,6 +704,7 @@ final class ToonDocumentParser extends LimitingStream {
         }
     }
 
+    @SuppressWarnings("java:S3776")
     private ParseResult<List<FieldSpec>> parseFieldListEntries(String s, int start, char delimiter, int lineNumber) throws SerdeException {
         int i = start + 1; // skip '{'
         List<FieldSpec> specs = new ArrayList<>();

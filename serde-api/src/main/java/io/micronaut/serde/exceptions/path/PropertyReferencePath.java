@@ -42,6 +42,7 @@ public sealed interface PropertyReferencePath extends ReferencePath permits Defa
     /**
      * @return The property
      */
+    @SuppressWarnings("java:S1452")
     Argument<?> property();
 
     @Override

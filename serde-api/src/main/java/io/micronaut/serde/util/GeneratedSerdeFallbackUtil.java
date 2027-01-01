@@ -62,7 +62,7 @@ public final class GeneratedSerdeFallbackUtil {
      * @throws SerdeException If no deserializer can be resolved
      * @since 3.0
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
+    @SuppressWarnings({"unchecked", "rawtypes", "java:S1452"})
     public static Deserializer<?> withRuntimeObjectFallback(Deserializer<?> generatedDeserializer,
                                                             Deserializer.DecoderContext context,
                                                             Argument<?> type) throws SerdeException {
@@ -85,7 +85,7 @@ public final class GeneratedSerdeFallbackUtil {
      * @throws SerdeException If no serializer can be resolved
      * @since 3.0
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
+    @SuppressWarnings({"unchecked", "rawtypes", "java:S1452"})
     public static Serializer<?> withRuntimeObjectFallback(Serializer<?> generatedSerializer,
                                                           Serializer.EncoderContext context,
                                                           Argument<?> type) throws SerdeException {
@@ -151,7 +151,7 @@ public final class GeneratedSerdeFallbackUtil {
      * @throws SerdeException If no serializer can be resolved
      * @since 3.0
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
+    @SuppressWarnings({"unchecked", "rawtypes", "java:S1452"})
     public static Serializer<?> withRuntimeEnumFallback(Serializer<?> generatedSerializer,
                                                         Serializer.EncoderContext context,
                                                         Argument<?> type) throws SerdeException {
@@ -172,6 +172,7 @@ public final class GeneratedSerdeFallbackUtil {
      * @throws SerdeException If no deserializer can be resolved
      * @since 3.0
      */
+    @SuppressWarnings("java:S1452")
     public static Deserializer<?> withRuntimeEnumFallback(Deserializer<?> generatedDeserializer,
                                                           Deserializer.DecoderContext context,
                                                           Argument<?> type) throws SerdeException {
@@ -192,7 +193,7 @@ public final class GeneratedSerdeFallbackUtil {
      * @throws SerdeException If no serializer can be resolved
      * @since 3.0
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
+    @SuppressWarnings({"unchecked", "rawtypes", "java:S1452"})
     public static Serializer<?> runtimeFormattedEnumSerializer(Serializer.EncoderContext context,
                                                                Argument<?> type,
                                                                FormatConfiguration format) throws SerdeException {
@@ -214,7 +215,7 @@ public final class GeneratedSerdeFallbackUtil {
      * @throws SerdeException If no deserializer can be resolved
      * @since 3.0
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
+    @SuppressWarnings({"unchecked", "rawtypes", "java:S1452"})
     public static Deserializer<?> runtimeFormattedEnumDeserializer(Deserializer.DecoderContext context,
                                                                    Argument<?> type,
                                                                    FormatConfiguration format) throws SerdeException {

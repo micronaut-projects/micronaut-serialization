@@ -54,6 +54,7 @@ final class JacksonJsonNodeSerde implements SerdeRegistrar<JsonNode> {
         return toJacksonNode(JsonNodeFactory.instance, decoder.decodeNode());
     }
 
+    @SuppressWarnings("java:S3776")
     private static JsonNode toJacksonNode(JsonNodeFactory factory, io.micronaut.json.tree.JsonNode mnNode) {
         if (mnNode.isArray()) {
             ArrayNode n = factory.arrayNode(mnNode.size());

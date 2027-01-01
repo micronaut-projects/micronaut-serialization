@@ -66,6 +66,7 @@ final class CustomizedObjectSerializer<T> implements ObjectSerializer<T> {
     }
 
     @Override
+    @SuppressWarnings("java:S3776")
     public void serializeInto(Encoder encoder, EncoderContext context, Argument<? extends T> type, T value) throws IOException {
         KeysAwareEncoder keysAwareEncoder = KeysAwareEncoder.of(encoder);
         int propertyIndex = 0;

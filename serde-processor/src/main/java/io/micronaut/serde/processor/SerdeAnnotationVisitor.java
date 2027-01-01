@@ -1618,6 +1618,7 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
         }
     }
 
+    @SuppressWarnings("java:S3776")
     private void visitMixin(ClassElement mixinType, ClassElement type,  VisitorContext context) {
         AnnotationValue<Introspected> introspectedAnnotation = mixinType.getAnnotation(Introspected.class);
         if (introspectedAnnotation != null) {
