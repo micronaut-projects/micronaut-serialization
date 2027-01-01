@@ -290,8 +290,7 @@ final class DevelopmentSerdeReloader {
         for (String className : classNames) {
             internalNames.add(className.replace('.', '/'));
         }
-        String nestedPrefix = type.getName().replace('.', '/') + '$';
-        Set<String> nested = new LinkedHashSet<>();
+        Set<String> nested = Set.of();
         for (Class<?> supertype : ClassUtils.resolveHierarchy(type)) {
             ClassLoader loader = supertype.getClassLoader();
             if (loader == null) {
@@ -302,11 +301,7 @@ final class DevelopmentSerdeReloader {
                 return true;
             }
             if (supertype == type) {
-                for (String className : pool.classNames()) {
-                    if (className.startsWith(nestedPrefix)) {
-                        nested.add(className);
-                    }
-                }
+                nested = nestedClassNames(type, pool);
             }
         }
         for (String className : nested) {
@@ -316,6 +311,22 @@ final class DevelopmentSerdeReloader {
             }
         }
         return false;
+    }
+
+    /**
+     * @param type The enum
+     * @param pool The constant pool of its class file
+     * @return The internal names of the classes nested in the enum that its class file refers to
+     */
+    private static Set<String> nestedClassNames(Class<?> type, ConstantPool pool) {
+        String nestedPrefix = type.getName().replace('.', '/') + '$';
+        Set<String> nested = new LinkedHashSet<>();
+        for (String className : pool.classNames()) {
+            if (className.startsWith(nestedPrefix)) {
+                nested.add(className);
+            }
+        }
+        return nested;
     }
 
     /**
