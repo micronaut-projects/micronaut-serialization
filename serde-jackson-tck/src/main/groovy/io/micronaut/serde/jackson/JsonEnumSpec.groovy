@@ -398,7 +398,7 @@ enum EnumWithDefaultValue {
             jsonMapper.readValue('"unknown value"', enumClass) == DefaultValue
             if (getClass().getName().contains("Serde")) {
                 // Jackson doesn't invoke the creator for the null values
-                jsonMapper.readValue('null', enumClass) == DefaultValue
+                assert jsonMapper.readValue('null', enumClass) == DefaultValue
             }
 
         cleanup:
