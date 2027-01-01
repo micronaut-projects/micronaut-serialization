@@ -13,1653 +13,1653 @@
   <testcase name="jsonArrayTest4()" classname="ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests" time="0"/>
   <testcase name="jsonArrayBuilder11RemoveTest()" classname="ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests" time="0"/>
   <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+  <system-err><![CDATA[Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Create sample JsonObject for testing
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Create sample JsonArray for testing
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip ClassCastException trying to cast a JsonObject to JsonNumber via getJsonNumber(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected ClassCastException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip ClassCastException trying to cast a JsonArray to JsonNumber via getJsonNumber(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected ClassCastException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip ClassCastException trying to cast a JsonNumber to JsonString via getJsonString(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected ClassCastException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip ClassCastException trying to cast a JsonString to JsonNumber via getJsonNumber(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected ClassCastException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip ClassCastException trying to cast a JsonValue.TRUE to JsonNumber via getJsonNumber(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected ClassCastException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip ClassCastException trying to cast a JsonObject to JsonArray via getJsonArray(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected ClassCastException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip ClassCastException trying to cast a JsonArray to JsonObject via getJsonObject(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected ClassCastException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip ClassCastException trying to cast a JsonObject to JsonNumber via getInt(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected ClassCastException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip ClassCastException trying to cast a JsonObject to JsonString via getString(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected ClassCastException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip ClassCastException trying to cast a JsonArray to JsonString via getString(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected ClassCastException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip ClassCastException trying to cast a JsonObject to boolean via getBoolean(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected ClassCastException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip ClassCastException trying to cast a JsonArray to boolean via getBoolean(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected ClassCastException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip ClassCastException trying to cast a JsonString to boolean via getBoolean(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected ClassCastException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip ClassCastException trying to cast a JsonNumber to boolean via getBoolean(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected ClassCastException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip IndexOutOfBoundsException passing -1 as index to getJsonNumber(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected IndexOutOfBoundsException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip IndexOutOfBoundsException passing 10000 as index to getJsonNumber(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected IndexOutOfBoundsException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip IndexOutOfBoundsException passing -1 as index to getJsonArray(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected IndexOutOfBoundsException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip IndexOutOfBoundsException passing 10000 as index to getJsonArray(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected IndexOutOfBoundsException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip IndexOutOfBoundsException passing -1 as index to getJsonObject(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected IndexOutOfBoundsException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip IndexOutOfBoundsException passing 10000 as index to getJsonObject(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected IndexOutOfBoundsException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip IndexOutOfBoundsException passing -1 as index to getJsonString(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected IndexOutOfBoundsException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip IndexOutOfBoundsException passing 10000 as index to getJsonString(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected IndexOutOfBoundsException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip IndexOutOfBoundsException passing -1 as index to getInt(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected IndexOutOfBoundsException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip IndexOutOfBoundsException passing 10000 as index to getInt(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected IndexOutOfBoundsException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip IndexOutOfBoundsException passing -1 as index to getString(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected IndexOutOfBoundsException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip IndexOutOfBoundsException passing 10000 as index to getString(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected IndexOutOfBoundsException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip IndexOutOfBoundsException passing -1 as index to getBoolean(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected IndexOutOfBoundsException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip IndexOutOfBoundsException passing 10000 as index to getBoolean(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected IndexOutOfBoundsException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip IndexOutOfBoundsException passing -1 as index to isNull(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected IndexOutOfBoundsException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip IndexOutOfBoundsException passing 10000 as index to isNull(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected IndexOutOfBoundsException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip NumberFormatException calling add(Double.NaN)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected NumberFormatException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip NumberFormatException calling add(Double.NEGATIVE_INFINITY)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected NumberFormatException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip NumberFormatException calling add(Double.POSITIVE_INFINITY)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected NumberFormatException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip ArithmeticException calling add(12345.12345) and attempting to extract as an exact integer value
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Call JsonArray.getJsonNumber(0).intValueExact()
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected ArithmeticException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip ArithmeticException calling add(12345.12345) and attempting to extract as an exact long value
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Call JsonArray.getJsonNumber(0).longValueExact()
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected ArithmeticException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip ArithmeticException calling add(12345.12345) and attempting to extract as an exact biginteger value
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Call JsonArray.getJsonNumber(0).bigIntegerValueExact()
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected ArithmeticException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip UnsupportedOperationException JsonArray.add(E) trying to modify JsonArray list which should be immutable
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected UnsupportedOperationException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip UnsupportedOperationException JsonArray.add(int,E) trying to modify JsonArray list which should be immutable
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected UnsupportedOperationException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip UnsupportedOperationException JsonArray.addAll(C) trying to modify JsonArray list which should be immutable
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected UnsupportedOperationException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip UnsupportedOperationException JsonArray.addAll(int, C) trying to modify JsonArray list which should be immutable
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected UnsupportedOperationException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip UnsupportedOperationException JsonArray.clear() trying to modify JsonArray list which should be immutable
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected UnsupportedOperationException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip UnsupportedOperationException JsonArray.remove(int) trying to modify JsonArray list which should be immutable
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected UnsupportedOperationException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip UnsupportedOperationException JsonArray.removeAll(C) trying to modify JsonArray list which should be immutable
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected UnsupportedOperationException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Trip UnsupportedOperationException trying to modify JsonArray list which should be immutable
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayExceptionTests
 INFO: Got expected UnsupportedOperationException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayNullValueExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayNullValueExceptionTests
 INFO: Trip NullPointerException for JsonArrayBuilder.add(JsonValue) when JsonValue is null.
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayNullValueExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayNullValueExceptionTests
 INFO: Got expected NullPointerException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayNullValueExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayNullValueExceptionTests
 INFO: Trip NullPointerException for JsonArrayBuilder.add(BigInteger) when BigInteger is null.
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayNullValueExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayNullValueExceptionTests
 INFO: Got expected NullPointerException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayNullValueExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayNullValueExceptionTests
 INFO: Trip NullPointerException for JsonArrayBuilder.add(JsonArrayBuilder) when JsonArrayBuilder is null.
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayNullValueExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayNullValueExceptionTests
 INFO: Got expected NullPointerException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayNullValueExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayNullValueExceptionTests
 INFO: Trip NullPointerException for JsonArrayBuilder.add(JsonObjectBuilder) when JsonObjectBuilder is null.
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayNullValueExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayNullValueExceptionTests
 INFO: Got expected NullPointerException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayNullValueExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayNullValueExceptionTests
 INFO: Trip NullPointerException for JsonArrayBuilder.add(BigDecimal) when BigDecimal is null.
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayNullValueExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayNullValueExceptionTests
 INFO: Got expected NullPointerException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayNullValueExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayNullValueExceptionTests
 INFO: Trip NullPointerException for JsonArrayBuilder.add(String) when String is null.
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayNullValueExceptionTests
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayNullValueExceptionTests
 INFO: Got expected NullPointerException
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet test
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet test
 INFO: JsonArrayBuilder API set() methods added in JSON-P 1.1.
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSet
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSet
 INFO:  - set(int,JsonValue)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSet
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSet
 INFO:  - set(int,String)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSet
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSet
 INFO:  - set(int,Integer)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSet
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSet
 INFO:  - set(int,Long)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSet
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSet
 INFO:  - set(int,Double)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSet
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSet
 INFO:  - set(int,BigInteger)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSet
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSet
 INFO:  - set(int,BigDecimal)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSet
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSet
 INFO:  - set(int,Boolean)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:  - set(int,JsonValue)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:     - Expected exception for index=-1: Index -1 out of bounds for length 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:     - Expected exception for index=2: Index 2 out of bounds for length 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:     - Expected exception for index=3: Index 3 out of bounds for length 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:  - set(int,String)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:     - Expected exception for index=-1: Index -1 out of bounds for length 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:     - Expected exception for index=2: Index 2 out of bounds for length 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:     - Expected exception for index=3: Index 3 out of bounds for length 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:  - set(int,Integer)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:     - Expected exception for index=-1: Index -1 out of bounds for length 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:     - Expected exception for index=2: Index 2 out of bounds for length 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:     - Expected exception for index=3: Index 3 out of bounds for length 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:  - set(int,Long)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:     - Expected exception for index=-1: Index -1 out of bounds for length 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:     - Expected exception for index=2: Index 2 out of bounds for length 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:     - Expected exception for index=3: Index 3 out of bounds for length 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:  - set(int,Double)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:     - Expected exception for index=-1: Index -1 out of bounds for length 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:     - Expected exception for index=2: Index 2 out of bounds for length 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:     - Expected exception for index=3: Index 3 out of bounds for length 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:  - set(int,BigInteger)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:     - Expected exception for index=-1: Index -1 out of bounds for length 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:     - Expected exception for index=2: Index 2 out of bounds for length 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:     - Expected exception for index=3: Index 3 out of bounds for length 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:  - set(int,BigDecimal)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:     - Expected exception for index=-1: Index -1 out of bounds for length 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:     - Expected exception for index=2: Index 2 out of bounds for length 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:     - Expected exception for index=3: Index 3 out of bounds for length 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:  - set(int,Boolean)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:     - Expected exception for index=-1: Index -1 out of bounds for length 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:     - Expected exception for index=2: Index 2 out of bounds for length 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetOutOfBounds
 INFO:     - Expected exception for index=3: Index 3 out of bounds for length 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetNullBuilder
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetNullBuilder
 INFO:  - set(int,(JsonValue)null)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetNullBuilder
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetNullBuilder
 INFO:     - Expected exception: value
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetNullBuilder
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetNullBuilder
 INFO:  - set(int,(String)null)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetNullBuilder
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetNullBuilder
 INFO:     - Expected exception: value
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetNullBuilder
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetNullBuilder
 INFO:  - set(int,(BigInteger)null)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetNullBuilder
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetNullBuilder
 INFO:     - Expected exception: Cannot invoke "Object.getClass()" because "val" is null
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetNullBuilder
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetNullBuilder
 INFO:  - set(int,(BigDecimal)null)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetNullBuilder
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetNullBuilder
 INFO:     - Expected exception: value
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetNull
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetNull
 INFO:  - setNull(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetNullOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetNullOutOfBounds
 INFO:  - setNull(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetNullOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetNullOutOfBounds
 INFO:     - Expected exception for index=-1: Index -1 out of bounds for length 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetNullOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetNullOutOfBounds
 INFO:     - Expected exception for index=2: Index 2 out of bounds for length 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetNullOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetNullOutOfBounds
 INFO:     - Expected exception for index=3: Index 3 out of bounds for length 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetArrayBuilder
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetArrayBuilder
 INFO:  - set(int,JsonArrayBuilder)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetArrayBuilderNull
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetArrayBuilderNull
 INFO:  - set(int,(JsonArrayBuilder)null)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetArrayBuilderNull
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetArrayBuilderNull
 INFO:     - Expected exception: Cannot invoke "jakarta.json.JsonArrayBuilder.build()" because "builder" is null
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetArrayBuilderOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetArrayBuilderOutOfBounds
 INFO:  - set(int,JsonArrayBuilder)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetArrayBuilderOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetArrayBuilderOutOfBounds
 INFO:     - Expected exception for index=-1: Index -1 out of bounds for length 4
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetArrayBuilderOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetArrayBuilderOutOfBounds
 INFO:     - Expected exception for index=5: Index 5 out of bounds for length 4
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetArrayBuilderOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetArrayBuilderOutOfBounds
 INFO:     - Expected exception for index=6: Index 6 out of bounds for length 4
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetObjectBuilder
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetObjectBuilder
 INFO:  - set(int,JsonObjectBuilder)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetObjectBuilderNull
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetObjectBuilderNull
 INFO:  - set(int,(JsonObjectBuilder)null)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetObjectBuilderNull
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetObjectBuilderNull
 INFO:     - Expected exception: Cannot invoke "jakarta.json.JsonObjectBuilder.build()" because "builder" is null
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetObjectBuilderOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetObjectBuilderOutOfBounds
 INFO:  - set(int,JsonObjectBuilder)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetObjectBuilderOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetObjectBuilderOutOfBounds
 INFO:     - Expected exception for index=-1: Index -1 out of bounds for length 4
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetObjectBuilderOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetObjectBuilderOutOfBounds
 INFO:     - Expected exception for index=5: Index 5 out of bounds for length 4
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetObjectBuilderOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildSet testSetObjectBuilderOutOfBounds
 INFO:     - Expected exception for index=6: Index 6 out of bounds for length 4
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayGetValuesAsTest
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayGetValuesAsTest
 INFO: Create sample JsonArray of JsonNumber types for testing
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayGetValuesAsTest
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayGetValuesAsTest
 INFO: Create the expected list of JsonArray values
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: *** Beg: Dumping List contents ***
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: *** Message: Expected List
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: List: [
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: 100
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: 500
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: ]
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: *** End: Dumping List contents ***
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayGetValuesAsTest
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayGetValuesAsTest
 INFO: Create the JsonNumber list of JsonArray values
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayGetValuesAsTest
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayGetValuesAsTest
 INFO: Create the actual list of JsonArray values
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayGetValuesAsTest
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayGetValuesAsTest
 INFO: Compare actual list with expected list for equality
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsList
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsList
 INFO: Lists are equal - match (Success)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsList
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsList
 INFO: Expected: List: [100,500]
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsList
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsList
 INFO: Actual:   List: [100,500]
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayGetValuesAsTest
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayGetValuesAsTest
 INFO: Create sample JsonArray of JsonString types for testing
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayGetValuesAsTest
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayGetValuesAsTest
 INFO: Create the list of JsonString values
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayGetValuesAsTest
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayGetValuesAsTest
 INFO: Comparing JsonString list elements to expected values.
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: String match
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: hello
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   hello
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: String match
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: world
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   world
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd test
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd test
 INFO: JsonArrayBuilder API add() methods added in JSON-P 1.1.
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAdd
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAdd
 INFO:  - add(int,JsonValue)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAdd
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAdd
 INFO:  - add(int,String)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAdd
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAdd
 INFO:  - add(int,Integer)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAdd
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAdd
 INFO:  - add(int,Long)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAdd
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAdd
 INFO:  - add(int,Double)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAdd
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAdd
 INFO:  - add(int,BigInteger)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAdd
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAdd
 INFO:  - add(int,BigDecimal)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAdd
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAdd
 INFO:  - add(int,Boolean)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddNullBuilder
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddNullBuilder
 INFO:  - add(int,(JsonValue)null)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddNullBuilder
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddNullBuilder
 INFO:     - Expected exception: value
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddNullBuilder
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddNullBuilder
 INFO:  - add(int,(String)null)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddNullBuilder
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddNullBuilder
 INFO:     - Expected exception: value
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddNullBuilder
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddNullBuilder
 INFO:  - add(int,(BigInteger)null)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddNullBuilder
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddNullBuilder
 INFO:     - Expected exception: Cannot invoke "Object.getClass()" because "val" is null
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddNullBuilder
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddNullBuilder
 INFO:  - add(int,(BigDecimal)null)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddNullBuilder
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddNullBuilder
 INFO:     - Expected exception: value
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:  - add(int,JsonValue)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:     - Expected exception for index=-1: Index: -1, Size: 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:     - Expected exception for index=2: Index: 2, Size: 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:     - Expected exception for index=3: Index: 3, Size: 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:  - add(int,String)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:     - Expected exception for index=-1: Index: -1, Size: 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:     - Expected exception for index=2: Index: 2, Size: 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:     - Expected exception for index=3: Index: 3, Size: 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:  - add(int,Integer)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:     - Expected exception for index=-1: Index: -1, Size: 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:     - Expected exception for index=2: Index: 2, Size: 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:     - Expected exception for index=3: Index: 3, Size: 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:  - add(int,Long)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:     - Expected exception for index=-1: Index: -1, Size: 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:     - Expected exception for index=2: Index: 2, Size: 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:     - Expected exception for index=3: Index: 3, Size: 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:  - add(int,Double)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:     - Expected exception for index=-1: Index: -1, Size: 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:     - Expected exception for index=2: Index: 2, Size: 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:     - Expected exception for index=3: Index: 3, Size: 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:  - add(int,BigInteger)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:     - Expected exception for index=-1: Index: -1, Size: 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:     - Expected exception for index=2: Index: 2, Size: 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:     - Expected exception for index=3: Index: 3, Size: 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:  - add(int,BigDecimal)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:     - Expected exception for index=-1: Index: -1, Size: 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:     - Expected exception for index=2: Index: 2, Size: 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:     - Expected exception for index=3: Index: 3, Size: 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:  - add(int,Boolean)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:     - Expected exception for index=-1: Index: -1, Size: 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:     - Expected exception for index=2: Index: 2, Size: 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddOutOfBounds
 INFO:     - Expected exception for index=3: Index: 3, Size: 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddNull
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddNull
 INFO:  - addNull(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddNullOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddNullOutOfBounds
 INFO:  - addNull(int)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddNullOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddNullOutOfBounds
 INFO:     - Expected exception for index=-1: Index: -1, Size: 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddNullOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddNullOutOfBounds
 INFO:     - Expected exception for index=2: Index: 2, Size: 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddNullOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddNullOutOfBounds
 INFO:     - Expected exception for index=3: Index: 3, Size: 1
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddArrayBuilder
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddArrayBuilder
 INFO:  - add(int,JsonArrayBuilder)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddArrayBuilderNull
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddArrayBuilderNull
 INFO:  - add(int,(JsonArrayBuilder)null)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddArrayBuilderNull
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddArrayBuilderNull
 INFO:     - Expected exception: Cannot invoke "jakarta.json.JsonArrayBuilder.build()" because "builder" is null
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddArrayBuilderOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddArrayBuilderOutOfBounds
 INFO:  - add(int,JsonArrayBuilder)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddArrayBuilderOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddArrayBuilderOutOfBounds
 INFO:     - Expected exception for index=-1: Index: -1, Size: 4
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddArrayBuilderOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddArrayBuilderOutOfBounds
 INFO:     - Expected exception for index=5: Index: 5, Size: 4
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddArrayBuilderOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddArrayBuilderOutOfBounds
 INFO:     - Expected exception for index=6: Index: 6, Size: 4
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddObjectBuilder
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddObjectBuilder
 INFO:  - add(int,JsonObjectBuilder)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddObjectBuilderNull
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddObjectBuilderNull
 INFO:  - add(int,(JsonObjectBuilder)null)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddObjectBuilderNull
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddObjectBuilderNull
 INFO:     - Expected exception: Cannot invoke "jakarta.json.JsonObjectBuilder.build()" because "builder" is null
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddObjectBuilderOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddObjectBuilderOutOfBounds
 INFO:  - add(int,JsonObjectBuilder)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddObjectBuilderOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddObjectBuilderOutOfBounds
 INFO:     - Expected exception for index=-1: Index: -1, Size: 4
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddObjectBuilderOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddObjectBuilderOutOfBounds
 INFO:     - Expected exception for index=5: Index: 5, Size: 4
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddObjectBuilderOutOfBounds
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddObjectBuilderOutOfBounds
 INFO:     - Expected exception for index=6: Index: 6, Size: 4
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddAllString
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddAllString
 INFO:  - addAll(JsonArrayBuilder) for String array
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddAllInt
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddAllInt
 INFO:  - addAll(JsonArrayBuilder) for int array
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddAllBool
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddAllBool
 INFO:  - addAll(JsonArrayBuilder) for boolean array
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddAllObject
+Jan 01, 2027 6:09:06 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddAllObject
 INFO:  - addAll(JsonArrayBuilder) for JsonObject array
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddAllNull
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddAllNull
 INFO:  - addAll(JsonArrayBuilder) for null builder argument
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddAllNull
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildAdd testAddAllNull
 INFO:     - Expected exception: Cannot invoke "jakarta.json.JsonArrayBuilder.build()" because "builder" is null
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuilders test
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuilders test
 INFO: JsonArrayBuilder API factory methods added in JSON-P 1.1.
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuilders testCreateFromCollection
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuilders testCreateFromCollection
 INFO:  - Json#createArrayBuilder(Collection<Object>)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuilders testCreateFromJsonArray
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuilders testCreateFromJsonArray
 INFO:  - Json#createArrayBuilder(JsonArray)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuilders testGetStringValuesAs
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuilders testGetStringValuesAs
 INFO:  - getValuesAs(Function<K,T> on String array
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuilders testGetIntValuesAs
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuilders testGetIntValuesAs
 INFO:  - getValuesAs(Function<K,T> on int array
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest1
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest1
 INFO: Create sample JsonObject for testing
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest1
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest1
 INFO: Create sample JsonArray for testing
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest1
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest1
 INFO: Create the expected list of JsonArray values
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: *** Beg: Dumping List contents ***
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: *** Message: Expected List
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: List: [
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: false
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: true
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: null
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: 4.9E-324
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: 0
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: -2147483648
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: 2147483647
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: -9223372036854775808
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: 9223372036854775807
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: 123456789.12345679
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: 123456789
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: "string1"
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: {"firstName":"John","lastName":"Smith","age":25,"elderly":false,"patriot":true,"address":{"streetAddress":"21 2nd Street","city":"New York","state":"NY","postalCode":"10021"},"phoneNumber":[{"type":"home","number":"212 555-1234"},{"type":"cell","number":"646 555-4567"}],"objectOfFooBar":{"objectFooBar":{"foo":"bar"},"arrayFooBar":["foo","bar"]},"arrayOfFooBar":[{"foo":"bar"},["foo","bar"]]}
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: [{"name1":"value1","name2":"value2"},true,false,null,100,200,"string",123456789,123456789,{"name3":"value3","name4":"value4"},true,false,null,[2,4],{"objectFooBar":{"foo":"bar"},"arrayFooBar":["foo","bar"]},[{"foo":"bar"},["foo","bar"]]]
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: ]
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: *** End: Dumping List contents ***
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest1
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest1
 INFO: Create JsonArray using all JsonArrayBuilder API's
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: *** Beg: Dumping List contents ***
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: *** Message: Actual List
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: List: [
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: false
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: true
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: null
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: 4.9E-324
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: 0
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: -2147483648
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: 2147483647
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: -9223372036854775808
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: 9223372036854775807
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: 123456789.12345679
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: 123456789
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: "string1"
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: {"firstName":"John","lastName":"Smith","age":25,"elderly":false,"patriot":true,"address":{"streetAddress":"21 2nd Street","city":"New York","state":"NY","postalCode":"10021"},"phoneNumber":[{"type":"home","number":"212 555-1234"},{"type":"cell","number":"646 555-4567"}],"objectOfFooBar":{"objectFooBar":{"foo":"bar"},"arrayFooBar":["foo","bar"]},"arrayOfFooBar":[{"foo":"bar"},["foo","bar"]]}
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: [{"name1":"value1","name2":"value2"},true,false,null,100,200,"string",123456789,123456789,{"name3":"value3","name4":"value4"},true,false,null,[2,4],{"objectFooBar":{"foo":"bar"},"arrayFooBar":["foo","bar"]},[{"foo":"bar"},["foo","bar"]]]
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: ]
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpList
 INFO: *** End: Dumping List contents ***
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest1
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest1
 INFO: Compare actual list of JsonArray values with expected list of JsonArray values
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsList
 INFO: Lists are equal - match (Success)
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsList
 INFO: Expected: List: [false,true,null,4.9E-324,0,-2147483648,2147483647,-9223372036854775808,9223372036854775807,123456789.12345679,123456789,"string1",{"firstName":"John","lastName":"Smith","age":25,"elderly":false,"patriot":true,"address":{"streetAddress":"21 2nd Street","city":"New York","state":"NY","postalCode":"10021"},"phoneNumber":[{"type":"home","number":"212 555-1234"},{"type":"cell","number":"646 555-4567"}],"objectOfFooBar":{"objectFooBar":{"foo":"bar"},"arrayFooBar":["foo","bar"]},"arrayOfFooBar":[{"foo":"bar"},["foo","bar"]]},[{"name1":"value1","name2":"value2"},true,false,null,100,200,"string",123456789,123456789,{"name3":"value3","name4":"value4"},true,false,null,[2,4],{"objectFooBar":{"foo":"bar"},"arrayFooBar":["foo","bar"]},[{"foo":"bar"},["foo","bar"]]]]
-Jan 01, 2027 7:05:27 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsList
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsList
 INFO: Actual:   List: [false,true,null,4.9E-324,0,-2147483648,2147483647,-9223372036854775808,9223372036854775807,123456789.12345679,123456789,"string1",{"firstName":"John","lastName":"Smith","age":25,"elderly":false,"patriot":true,"address":{"streetAddress":"21 2nd Street","city":"New York","state":"NY","postalCode":"10021"},"phoneNumber":[{"type":"home","number":"212 555-1234"},{"type":"cell","number":"646 555-4567"}],"objectOfFooBar":{"objectFooBar":{"foo":"bar"},"arrayFooBar":["foo","bar"]},"arrayOfFooBar":[{"foo":"bar"},["foo","bar"]]},[{"name1":"value1","name2":"value2"},true,false,null,100,200,"string",123456789,123456789,{"name3":"value3","name4":"value4"},true,false,null,[2,4],{"objectFooBar":{"foo":"bar"},"arrayFooBar":["foo","bar"]},[{"foo":"bar"},["foo","bar"]]]]
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest2
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest2
 INFO: Create sample JsonObject for testing
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest2
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest2
 INFO: Create sample JsonArray for testing
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest2
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest2
 INFO: Create JsonArray 'myJsonArray1' using all JsonArrayBuilder API's
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest2
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest2
 INFO: Write the JsonArray 'myJsonArray1' out to a JsonWriter
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest2
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest2
 INFO: Close JsonWriter
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest2
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest2
 INFO: Save contents of the JsonWriter as a String
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest2
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest2
 INFO: Dump contents of JsonWriter as a String
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest2
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest2
 INFO: JsonWriterContents=[false,true,null,4.9E-324,1.7976931348623157E+308,-2147483648,2147483647,-9223372036854775808,9223372036854775807,123456789.12345679,123456789,"string1",{"firstName":"John","lastName":"Smith","age":25,"elderly":false,"patriot":true,"address":{"streetAddress":"21 2nd Street","city":"New York","state":"NY","postalCode":"10021"},"phoneNumber":[{"type":"home","number":"212 555-1234"},{"type":"cell","number":"646 555-4567"}],"objectOfFooBar":{"objectFooBar":{"foo":"bar"},"arrayFooBar":["foo","bar"]},"arrayOfFooBar":[{"foo":"bar"},["foo","bar"]]},[{"name1":"value1","name2":"value2"},true,false,null,100,200,"string",123456789,123456789,{"name3":"value3","name4":"value4"},true,false,null,[2,4],{"objectFooBar":{"foo":"bar"},"arrayFooBar":["foo","bar"]},[{"foo":"bar"},["foo","bar"]]]]
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest2
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest2
 INFO: Read the JsonArray back into 'myJsonArray2' using a JsonReader
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest2
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest2
 INFO: Dump contents of JsonArray read from String Contents
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpJsonArray
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpJsonArray
 INFO: dumpJsonArray->[false,true,null,4.9E-324,0,-2147483648,2147483647,-9223372036854775808,9223372036854775807,123456789.12345679,123456789,"string1",{"firstName":"John","lastName":"Smith","age":25,"elderly":false,"patriot":true,"address":{"streetAddress":"21 2nd Street","city":"New York","state":"NY","postalCode":"10021"},"phoneNumber":[{"type":"home","number":"212 555-1234"},{"type":"cell","number":"646 555-4567"}],"objectOfFooBar":{"objectFooBar":{"foo":"bar"},"arrayFooBar":["foo","bar"]},"arrayOfFooBar":[{"foo":"bar"},["foo","bar"]]},[{"name1":"value1","name2":"value2"},true,false,null,100,200,"string",123456789,123456789,{"name3":"value3","name4":"value4"},true,false,null,[2,4],{"objectFooBar":{"foo":"bar"},"arrayFooBar":["foo","bar"]},[{"foo":"bar"},["foo","bar"]]]]
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest2
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest2
 INFO: Compare myJsonArray1 and myJsonArray2 for equality
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonArrays
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonArrays
 INFO: JsonArray match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonArrays
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonArrays
 INFO: Expected: [false,true,null,4.9E-324,0,-2147483648,2147483647,-9223372036854775808,9223372036854775807,123456789.12345679,123456789,"string1",{"firstName":"John","lastName":"Smith","age":25,"elderly":false,"patriot":true,"address":{"streetAddress":"21 2nd Street","city":"New York","state":"NY","postalCode":"10021"},"phoneNumber":[{"type":"home","number":"212 555-1234"},{"type":"cell","number":"646 555-4567"}],"objectOfFooBar":{"objectFooBar":{"foo":"bar"},"arrayFooBar":["foo","bar"]},"arrayOfFooBar":[{"foo":"bar"},["foo","bar"]]},[{"name1":"value1","name2":"value2"},true,false,null,100,200,"string",123456789,123456789,{"name3":"value3","name4":"value4"},true,false,null,[2,4],{"objectFooBar":{"foo":"bar"},"arrayFooBar":["foo","bar"]},[{"foo":"bar"},["foo","bar"]]]]
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonArrays
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonArrays
 INFO: Actual:   [false,true,null,4.9E-324,0,-2147483648,2147483647,-9223372036854775808,9223372036854775807,123456789.12345679,123456789,"string1",{"firstName":"John","lastName":"Smith","age":25,"elderly":false,"patriot":true,"address":{"streetAddress":"21 2nd Street","city":"New York","state":"NY","postalCode":"10021"},"phoneNumber":[{"type":"home","number":"212 555-1234"},{"type":"cell","number":"646 555-4567"}],"objectOfFooBar":{"objectFooBar":{"foo":"bar"},"arrayFooBar":["foo","bar"]},"arrayOfFooBar":[{"foo":"bar"},["foo","bar"]]},[{"name1":"value1","name2":"value2"},true,false,null,100,200,"string",123456789,123456789,{"name3":"value3","name4":"value4"},true,false,null,[2,4],{"objectFooBar":{"foo":"bar"},"arrayFooBar":["foo","bar"]},[{"foo":"bar"},["foo","bar"]]]]
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Create sample JsonObject for testing
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Create sample JsonArray for testing
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Create myArray Jsonarray of 23 elements
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Array size=23
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Checking getValue(0) for correctness
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify (JsonValueType=NUMBER)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: JsonValue.ValueType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Expected: NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Actual:   NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and (expect JsonNumber NumberType be one of INTEGRAL|NON_INTEGRAL)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Json NumberType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Expected: INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Actual:   INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonNumber.intValue()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: -1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   -1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonArray.getInt
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: -1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   -1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonNumber.intValueExact()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: -1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   -1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Checking getValue(1) for correctness
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify (JsonValueType=NUMBER)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: JsonValue.ValueType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Expected: NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Actual:   NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and (expect JsonNumber NumberType be one of INTEGRAL|NON_INTEGRAL)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Json NumberType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Expected: INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Actual:   INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonNumber.intValue()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonArray.getInt
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonNumber.intValueExact()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Checking getValue(2) for correctness
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify (JsonValueType=NUMBER)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: JsonValue.ValueType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Expected: NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Actual:   NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and (expect JsonNumber NumberType be one of INTEGRAL|NON_INTEGRAL)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Json NumberType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Expected: INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Actual:   INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonNumber.intValue()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonArray.getInt
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonNumber.intValueExact()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Checking getValue(3) for correctness
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify (JsonValueType=NUMBER)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: JsonValue.ValueType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Expected: NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Actual:   NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and (expect JsonNumber NumberType be one of INTEGRAL|NON_INTEGRAL)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Json NumberType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Expected: NON_INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Actual:   NON_INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonNumber.intValue()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: -1000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   -1000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonArray.getInt
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: -1000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   -1000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonNumber.intValueExact()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: -1000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   -1000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Checking getValue(4) for correctness
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify (JsonValueType=NUMBER)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: JsonValue.ValueType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Expected: NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Actual:   NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and (expect JsonNumber NumberType be one of INTEGRAL|NON_INTEGRAL)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Json NumberType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Expected: NON_INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Actual:   NON_INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonNumber.intValue()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 1000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   1000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonArray.getInt
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 1000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   1000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonNumber.intValueExact()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 1000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   1000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Checking getValue(5) for correctness
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify (JsonValueType=NUMBER)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: JsonValue.ValueType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Expected: NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Actual:   NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and (expect JsonNumber NumberType be one of INTEGRAL|NON_INTEGRAL)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Json NumberType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Expected: NON_INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Actual:   NON_INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonNumber.intValue()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 1000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   1000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonArray.getInt
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 1000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   1000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonNumber.intValueExact()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 1000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   1000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Checking getValue(6) for correctness
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify (JsonValueType=NUMBER)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: JsonValue.ValueType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Expected: NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Actual:   NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and (expect JsonNumber NumberType be one of INTEGRAL|NON_INTEGRAL)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Json NumberType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Expected: NON_INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Actual:   NON_INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonNumber.intValue()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: -2000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   -2000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonArray.getInt
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: -2000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   -2000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonNumber.intValueExact()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: -2000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   -2000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Checking getValue(7) for correctness
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify (JsonValueType=NUMBER)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: JsonValue.ValueType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Expected: NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Actual:   NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and (expect JsonNumber NumberType be one of INTEGRAL|NON_INTEGRAL)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Json NumberType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Expected: NON_INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Actual:   NON_INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonNumber.intValue()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 2000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   2000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonArray.getInt
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 2000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   2000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonNumber.intValueExact()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 2000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   2000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Checking getValue(8) for correctness
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify (JsonValueType=NUMBER)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: JsonValue.ValueType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Expected: NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Actual:   NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and (expect JsonNumber NumberType be one of INTEGRAL|NON_INTEGRAL)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Json NumberType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Expected: NON_INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Actual:   NON_INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonNumber.intValue()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 2000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   2000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonArray.getInt
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 2000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   2000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonNumber.intValueExact()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 2000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   2000
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Checking getValue(9) for correctness
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify (JsonValueType=NUMBER)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: JsonValue.ValueType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Expected: NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Actual:   NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and (expect JsonNumber NumberType be one of INTEGRAL|NON_INTEGRAL)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Json NumberType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Expected: INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Actual:   INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonNumber.intValue()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 2147483647
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   2147483647
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonArray.getInt
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 2147483647
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   2147483647
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonNumber.intValueExact()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 2147483647
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   2147483647
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Checking getValue(10) for correctness
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify (JsonValueType=NUMBER)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: JsonValue.ValueType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Expected: NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Actual:   NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and (expect JsonNumber NumberType be one of INTEGRAL|NON_INTEGRAL)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Json NumberType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Expected: INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Actual:   INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonNumber.intValue()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: -2147483648
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   -2147483648
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonArray.getInt
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: -2147483648
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   -2147483648
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify integer value via JsonNumber.intValueExact()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: -2147483648
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   -2147483648
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Checking getValue(11) for correctness
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify (JsonValueType=NUMBER)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: JsonValue.ValueType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Expected: NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Actual:   NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and (expect JsonNumber NumberType be INTEGRAL)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberType
 INFO: Json NumberType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberType
 INFO: Expected: INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberType
 INFO: Actual:   INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify long value via JsonNumber.longValue()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: long match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 9223372036854775807
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   9223372036854775807
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify long value via JsonNumber.longValueExact()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: long match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 9223372036854775807
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   9223372036854775807
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Checking getValue(12) for correctness
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify (JsonValueType=NUMBER)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: JsonValue.ValueType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Expected: NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Actual:   NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and (expect JsonNumber NumberType be INTEGRAL)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberType
 INFO: Json NumberType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberType
 INFO: Expected: INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberType
 INFO: Actual:   INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify long value via JsonNumber.longValue()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: long match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: -9223372036854775808
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   -9223372036854775808
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify long value via JsonNumber.longValueExact()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: long match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: -9223372036854775808
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   -9223372036854775808
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Checking getValue(13) for correctness
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify (JsonValueType=NUMBER)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: JsonValue.ValueType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Expected: NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Actual:   NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and (expect JsonNumber NumberType be one of INTEGRAL|NON_INTEGRAL)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Json NumberType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Expected: INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Actual:   INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify double value via JsonNumber.doubleValue()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: double match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 1.7976931348623157E308
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   1.7976931348623157E308
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Checking getValue(14) for correctness
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify (JsonValueType=NUMBER)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: JsonValue.ValueType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Expected: NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Actual:   NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and (expect JsonNumber NumberType be one of INTEGRAL|NON_INTEGRAL)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Json NumberType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Expected: NON_INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Actual:   NON_INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify double value via JsonNumber.doubleValue()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: double match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 4.9E-324
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   4.9E-324
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Checking getValue(15) for correctness
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify (JsonValueType=NUMBER)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: JsonValue.ValueType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Expected: NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Actual:   NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and (expect JsonNumber NumberType be one of INTEGRAL|NON_INTEGRAL)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Json NumberType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Expected: NON_INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberTypes
 INFO: Actual:   NON_INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify BigDecimal value via JsonNumber.bigDecimalValue()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: BigDecimal match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 123456789.12345679
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   123456789.12345679
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Checking getValue(16) for correctness
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify (JsonValueType=NUMBER)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: JsonValue.ValueType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Expected: NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Actual:   NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and (expect JsonNumber NumberType be INTEGRAL)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberType
 INFO: Json NumberType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberType
 INFO: Expected: INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonNumberType
 INFO: Actual:   INTEGRAL
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify BigInteger value via JsonNumber.bigIntegerValue()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: BigInteger match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 123456789
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   123456789
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify BigInteger value via JsonNumber.bigIntegerValueExact()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: BigInteger match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 123456789
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   123456789
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify true value via JsonArray.getBoolean(int)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: boolean match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: true
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   true
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify false value via JsonArray.getBoolean(int)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: boolean match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: false
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   false
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify null value via JsonArray.isNull(int)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: boolean match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: true
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   true
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify non-null value via JsonArray.isNull(int)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: boolean match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: false
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   false
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Checking getValue(20) for correctness
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and (expect JsonValueType=STRING)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: JsonValue.ValueType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Expected: STRING
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Actual:   STRING
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify string value via JsonString.getString()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: String match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: !@#$%^&*()_+|~1234567890-=;',./<>? qwertyuiopasdfghjklzxcvbnmQWERTYUIOPASDFGHJKLZXCVBNM
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   !@#$%^&*()_+|~1234567890-=;',./<>? qwertyuiopasdfghjklzxcvbnmQWERTYUIOPASDFGHJKLZXCVBNM
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify string value via JsonArray.getString()
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: String match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: !@#$%^&*()_+|~1234567890-=;',./<>? qwertyuiopasdfghjklzxcvbnmQWERTYUIOPASDFGHJKLZXCVBNM
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   !@#$%^&*()_+|~1234567890-=;',./<>? qwertyuiopasdfghjklzxcvbnmQWERTYUIOPASDFGHJKLZXCVBNM
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Checking getJsonObject(21) for correctness
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and (expect JsonValueType=OBJECT)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: JsonValue.ValueType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Expected: OBJECT
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Actual:   OBJECT
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify object value via JsonArray.getJsonObject(int)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonObjects
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonObjects
 INFO: JsonObject match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonObjects
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonObjects
 INFO: Expected: {"firstName":"John","lastName":"Smith","age":25,"elderly":false,"patriot":true,"address":{"streetAddress":"21 2nd Street","city":"New York","state":"NY","postalCode":"10021"},"phoneNumber":[{"type":"home","number":"212 555-1234"},{"type":"cell","number":"646 555-4567"}],"objectOfFooBar":{"objectFooBar":{"foo":"bar"},"arrayFooBar":["foo","bar"]},"arrayOfFooBar":[{"foo":"bar"},["foo","bar"]]}
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonObjects
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonObjects
 INFO: Actual:   {"firstName":"John","lastName":"Smith","age":25,"elderly":false,"patriot":true,"address":{"streetAddress":"21 2nd Street","city":"New York","state":"NY","postalCode":"10021"},"phoneNumber":[{"type":"home","number":"212 555-1234"},{"type":"cell","number":"646 555-4567"}],"objectOfFooBar":{"objectFooBar":{"foo":"bar"},"arrayFooBar":["foo","bar"]},"arrayOfFooBar":[{"foo":"bar"},["foo","bar"]]}
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Checking getJsonArray(22) for correctness
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and (expect JsonValueType=ARRAY)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: JsonValue.ValueType match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Expected: ARRAY
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonValueType
 INFO: Actual:   ARRAY
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Retrieve and verify array value via JsonArray.getJsonArray(int)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonArrays
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonArrays
 INFO: JsonArray match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonArrays
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonArrays
 INFO: Expected: [{"name1":"value1","name2":"value2"},true,false,null,100,200,"string",123456789,123456789,{"name3":"value3","name4":"value4"},true,false,null,[2,4],{"objectFooBar":{"foo":"bar"},"arrayFooBar":["foo","bar"]},[{"foo":"bar"},["foo","bar"]]]
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonArrays
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonArrays
 INFO: Actual:   [{"name1":"value1","name2":"value2"},true,false,null,100,200,"string",123456789,123456789,{"name3":"value3","name4":"value4"},true,false,null,[2,4],{"objectFooBar":{"foo":"bar"},"arrayFooBar":["foo","bar"]},[{"foo":"bar"},["foo","bar"]]]
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: boolean match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: true
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   true
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: boolean match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: false
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   false
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Testing JsonArray.getBoolean(int, boolean) with/without default value setting.
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: boolean match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: true
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   true
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: boolean match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: false
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   false
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: boolean match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: false
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   false
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: boolean match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: false
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   false
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: boolean match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: false
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   false
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: boolean match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: false
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   false
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Testing JsonArray.getInt(int, int) with/without default value setting.
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: -1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   -1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 10
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   10
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 10
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   10
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 10
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   10
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 10
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   10
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: int match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: 10
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   10
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest3
 INFO: Testing JsonArray.getString(int, String) with/without default value setting.
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: String match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: !@#$%^&*()_+|~1234567890-=;',./<>? qwertyuiopasdfghjklzxcvbnmQWERTYUIOPASDFGHJKLZXCVBNM
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   !@#$%^&*()_+|~1234567890-=;',./<>? qwertyuiopasdfghjklzxcvbnmQWERTYUIOPASDFGHJKLZXCVBNM
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: String match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: foo
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   foo
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: String match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: foo
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   foo
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: String match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: foo
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   foo
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: String match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: foo
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   foo
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: String match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Expected: foo
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEquals
 INFO: Actual:   foo
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest4
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest4
 INFO: Create sample JsonArray for testing
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest4
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest4
 INFO: Write the JsonArray 'myJsonArray1' out to a JsonWriter
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest4
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest4
 INFO: Close JsonWriter
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest4
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest4
 INFO: Save contents of the JsonWriter as a String
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest4
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest4
 INFO: Dump contents of JsonWriter as a String
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest4
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest4
 INFO: JsonWriterContents=[{"name1":"value1","name2":"value2"},true,false,null,100,200,"string",123456789,123456789,{"name3":"value3","name4":"value4"},true,false,null,[2,4],{"objectFooBar":{"foo":"bar"},"arrayFooBar":["foo","bar"]},[{"foo":"bar"},["foo","bar"]]]
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest4
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest4
 INFO: Remove whitespace from contents.
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest4
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ClientTests jsonArrayTest4
 INFO: Compare expected JsonArray text with actual JsonArray text for equality
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonText
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonText
 INFO: JSON text match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonText
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonText
 INFO: Expected: [{"name1":"value1","name2":"value2"},true,false,null,100,200,"string",123456789,123456789,{"name3":"value3","name4":"value4"},true,false,null,[2,4],{"objectFooBar":{"foo":"bar"},"arrayFooBar":["foo","bar"]},[{"foo":"bar"},["foo","bar"]]]
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonText
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonText
 INFO: Actual:   [{"name1":"value1","name2":"value2"},true,false,null,100,200,"string",123456789,123456789,{"name3":"value3","name4":"value4"},true,false,null,[2,4],{"objectFooBar":{"foo":"bar"},"arrayFooBar":["foo","bar"]},[{"foo":"bar"},["foo","bar"]]]
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove test
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove test
 INFO: JsonArrayBuilder API remove() methods added in JSON-P 1.1.
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemove
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemove
 INFO:  - remove(int,JsonValue)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemove
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemove
 INFO:  - remove(int,String)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemove
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemove
 INFO:  - remove(int,Integer)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemove
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemove
 INFO:  - remove(int,Long)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemove
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemove
 INFO:  - remove(int,Double)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemove
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemove
 INFO:  - remove(int,BigInteger)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemove
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemove
 INFO:  - remove(int,BigDecimal)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemove
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemove
 INFO:  - remove(int,Boolean)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:  - remove(int,JsonValue)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:     - Expected exception for index=-1: Index -1 out of bounds for length 1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:     - Expected exception for index=2: Index 2 out of bounds for length 1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:     - Expected exception for index=3: Index 3 out of bounds for length 1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:  - remove(int,String)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:     - Expected exception for index=-1: Index -1 out of bounds for length 1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:     - Expected exception for index=2: Index 2 out of bounds for length 1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:     - Expected exception for index=3: Index 3 out of bounds for length 1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:  - remove(int,Integer)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:     - Expected exception for index=-1: Index -1 out of bounds for length 1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:     - Expected exception for index=2: Index 2 out of bounds for length 1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:     - Expected exception for index=3: Index 3 out of bounds for length 1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:  - remove(int,Long)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:     - Expected exception for index=-1: Index -1 out of bounds for length 1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:     - Expected exception for index=2: Index 2 out of bounds for length 1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:     - Expected exception for index=3: Index 3 out of bounds for length 1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:  - remove(int,Double)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:     - Expected exception for index=-1: Index -1 out of bounds for length 1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:     - Expected exception for index=2: Index 2 out of bounds for length 1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:     - Expected exception for index=3: Index 3 out of bounds for length 1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:  - remove(int,BigInteger)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:     - Expected exception for index=-1: Index -1 out of bounds for length 1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:     - Expected exception for index=2: Index 2 out of bounds for length 1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:     - Expected exception for index=3: Index 3 out of bounds for length 1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:  - remove(int,BigDecimal)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:     - Expected exception for index=-1: Index -1 out of bounds for length 1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:     - Expected exception for index=2: Index 2 out of bounds for length 1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:     - Expected exception for index=3: Index 3 out of bounds for length 1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:  - remove(int,Boolean)
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:     - Expected exception for index=-1: Index -1 out of bounds for length 1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:     - Expected exception for index=2: Index 2 out of bounds for length 1
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonarraytests.ArrayBuildRemove testRemoveOutOfBounds
 INFO:     - Expected exception for index=3: Index 3 out of bounds for length 1
 ]]></system-err>
 </testsuite>

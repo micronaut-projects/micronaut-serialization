@@ -5,119 +5,119 @@
   <testcase name="jsonBuilderFactoryTest1()" classname="ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests" time="0"/>
   <testcase name="jsonBuilderFactoryTest2()" classname="ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests" time="0"/>
   <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory test
+  <system-err><![CDATA[Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory test
 INFO: JsonBuilderFactory API methods added in JSON-P 1.1.
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory testCreateArrayBuilderString
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory testCreateArrayBuilderString
 INFO:  - createArrayBuilder(JsonArray) for String
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory testCreateArrayBuilderInt
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory testCreateArrayBuilderInt
 INFO:  - createArrayBuilder(JsonArray) for int
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory testCreateArrayBuilderBool
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory testCreateArrayBuilderBool
 INFO:  - createArrayBuilder(JsonArray) for boolean
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory testCreateArrayBuilderObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory testCreateArrayBuilderObject
 INFO:  - createArrayBuilder(JsonArray) for JsonObject
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory testCreateArrayBuilderNull
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory testCreateArrayBuilderNull
 INFO:  - createArrayBuilder(JsonArray) for null
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory testCreateArrayBuilderNull
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory testCreateArrayBuilderNull
 INFO:     - Expected exception for null argument: Cannot invoke "jakarta.json.JsonArray.forEach(java.util.function.Consumer)" because "array" is null
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory testCreateObjectBuilderString
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory testCreateObjectBuilderString
 INFO:  - createObjectBuilder(JsonObject) for String
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory verifyCreateObjectBuilder
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory verifyCreateObjectBuilder
 INFO:     - IN: {"address":"In a galaxy far far away"}
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory testCreateObjectBuilderInt
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory testCreateObjectBuilderInt
 INFO:  - createObjectBuilder(JsonObject) for int
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory verifyCreateObjectBuilder
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory verifyCreateObjectBuilder
 INFO:     - IN: {"age":42}
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory testCreateObjectBuilderBool
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory testCreateObjectBuilderBool
 INFO:  - createObjectBuilder(JsonObject) for boolean
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory verifyCreateObjectBuilder
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory verifyCreateObjectBuilder
 INFO:     - IN: {"married":true}
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory testCreateObjectBuilderObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory testCreateObjectBuilderObject
 INFO:  - createObjectBuilder(JsonObject) for JsonObject
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory verifyCreateObjectBuilder
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory verifyCreateObjectBuilder
 INFO:     - IN: {"wife":{"name":"Sarah Connor","age":32}}
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory testCreateObjectBuilderNull
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory testCreateObjectBuilderNull
 INFO:  - createObjectBuilder(JsonObject) for null
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory testCreateObjectBuilderNull
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.BuilderFactory testCreateObjectBuilderNull
 INFO:     - Expected exception for null argument: Cannot invoke "jakarta.json.JsonObject.forEach(java.util.function.BiConsumer)" because "object" is null
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest1
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest1
 INFO: Create JsonBuilderFactory with Map<String, ?> with EMPTY config
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util getEmptyConfig
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util getEmptyConfig
 INFO: getEmptyConfig
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest1
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest1
 INFO: Checking factory configuration properties
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
 INFO: *** Beg: Dumping Config Map contents ***
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
 INFO: *** End: Dumping Config Map contents ***
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
 INFO: Checking factory configuration property size
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
 INFO: Expecting no of properties=0, got=0
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest1
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest1
 INFO: ---------------------------------------------------
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest1
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest1
 INFO: TEST CASE [JsonBuilderFactory.createArrayBuilder()]
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest1
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest1
 INFO: ---------------------------------------------------
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest1
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest1
 INFO: Create JsonArrayBuilder using JsonBuilderFactory
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonArrays
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonArrays
 INFO: JsonArray match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonArrays
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonArrays
 INFO: Expected: [0,2]
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonArrays
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonArrays
 INFO: Actual:   [0,2]
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest1
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest1
 INFO: ----------------------------------------------------
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest1
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest1
 INFO: TEST CASE [JsonBuilderFactory.createObjectBuilder()]
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest1
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest1
 INFO: ----------------------------------------------------
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest1
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest1
 INFO: Create JsonObjectBuilder using JsonBuilderFactory
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonObjects
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonObjects
 INFO: JsonObject match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonObjects
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonObjects
 INFO: Expected: {"foo":"bar"}
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonObjects
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonObjects
 INFO: Actual:   {"foo":"bar"}
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest2
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest2
 INFO: ----------------------------------------------
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest2
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest2
 INFO: Test scenario1: no supported provider property
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest2
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest2
 INFO: ----------------------------------------------
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest2
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest2
 INFO: Create JsonBuilderFactory with Map<String, ?> with EMPTY config
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util getEmptyConfig
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util getEmptyConfig
 INFO: getEmptyConfig
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
 INFO: *** Beg: Dumping Config Map contents ***
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
 INFO: *** End: Dumping Config Map contents ***
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
 INFO: Checking factory configuration property size
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
 INFO: Expecting no of properties=0, got=0
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest2
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest2
 INFO: -----------------------------------------------
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest2
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest2
 INFO: Test scenario2: non supported provider property
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest2
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest2
 INFO: -----------------------------------------------
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest2
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonbuilderfactorytests.ClientTests jsonBuilderFactoryTest2
 INFO: Create JsonBuilderFactory with Map<String, ?> with FOO config
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util getFooConfig
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util getFooConfig
 INFO: getFooConfig
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util getFooConfig
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util getFooConfig
 INFO: Added property: JSONP_Util.FOO_CONFIG
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
 INFO: *** Beg: Dumping Config Map contents ***
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpConfigMap
 INFO: *** End: Dumping Config Map contents ***
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
 INFO: Checking factory configuration property size
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util doConfigCheck
 INFO: Expecting no of properties=0, got=0
 ]]></system-err>
 </testsuite>

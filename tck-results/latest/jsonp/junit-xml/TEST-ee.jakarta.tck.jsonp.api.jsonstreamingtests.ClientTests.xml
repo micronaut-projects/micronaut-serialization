@@ -6,119 +6,119 @@
   <testcase name="streamingTest3()" classname="ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests" time="0"/>
   <testcase name="streamingTest4()" classname="ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests" time="0"/>
   <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest1
+  <system-err><![CDATA[Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest1
 INFO: expJsonText=[1,2,3,4,5,6,7,8,9,10]
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest1
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest1
 INFO: Generate stream of Json Text containing a JsonArray
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest1
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest1
 INFO: actJsonText=[1,2,3,4,5,6,7,8,9,10]
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest1
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest1
 INFO: Compare expJsonText and actJsonText for equality
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonText
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonText
 INFO: JSON text match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonText
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonText
 INFO: Expected: [1,2,3,4,5,6,7,8,9,10]
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonText
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonText
 INFO: Actual:   [1,2,3,4,5,6,7,8,9,10]
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest2
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest2
 INFO: Generate data containing a JsonArray
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest2
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest2
 INFO: Read data from Writer stream containing a JsonArray
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest2
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest2
 INFO: Dump of expJsonArray
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpJsonArray
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpJsonArray
 INFO: dumpJsonArray->[2,4,6,8,10]
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest2
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest2
 INFO: Write JsonArray out to a Writer stream
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest2
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest2
 INFO: Close JsonWriter
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest2
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest2
 INFO: Save contents of the JsonWriter as a String
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest2
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest2
 INFO: writerContents=[2,4,6,8,10]
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest2
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest2
 INFO: Re-read data from Writer stream containing a JsonArray
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest2
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest2
 INFO: Dump of actJsonArray
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpJsonArray
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpJsonArray
 INFO: dumpJsonArray->[2,4,6,8,10]
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest2
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest2
 INFO: Compare expJsonArray and actJsonArray for equality
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonArrays
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonArrays
 INFO: JsonArray match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonArrays
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonArrays
 INFO: Expected: [2,4,6,8,10]
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonArrays
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonArrays
 INFO: Actual:   [2,4,6,8,10]
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest3
 INFO: Generate data containing a JsonObject
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest3
 INFO: Read data from Writer stream containing a JsonObject
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest3
 INFO: Dump of expJsonObject
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpJsonObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpJsonObject
 INFO: dumpJsonObject->{"two":2,"false":false}
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest3
 INFO: Write JsonObject out to a Writer stream
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest3
 INFO: Close JsonWriter
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest3
 INFO: Save contents of the JsonWriter as a String
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest3
 INFO: writerContents={"two":2,"false":false}
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest3
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest3
 INFO: Parse data from Writer stream containing a JsonObject
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util testEventType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util testEventType
 INFO: Got expected event: START_OBJECT
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util testKeyIntegerValue
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util testKeyIntegerValue
 INFO: Got expected event: KEY_NAME
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util testKeyIntegerValue
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util testKeyIntegerValue
 INFO: Got expected keyname: two
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util testKeyIntegerValue
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util testKeyIntegerValue
 INFO: Got expected event: VALUE_NUMBER
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util testKeyIntegerValue
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util testKeyIntegerValue
 INFO: Got expected keyvalue: 2
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util testKeyFalseValue
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util testKeyFalseValue
 INFO: Got expected event: KEY_NAME
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util testKeyFalseValue
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util testKeyFalseValue
 INFO: Got expected keyname: false
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util testKeyFalseValue
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util testKeyFalseValue
 INFO: Got expected event: VALUE_FALSE
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util testEventType
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util testEventType
 INFO: Got expected event: END_OBJECT
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest4
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest4
 INFO: Generate data containing a JsonObject to an OutputStream
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest4
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest4
 INFO: Compare JSON text generated to what is expected.
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonText
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonText
 INFO: JSON text match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonText
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonText
 INFO: Expected: {"two":2,"false":false}
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonText
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonText
 INFO: Actual:   {"two":2,"false":false}
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest4
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest4
 INFO: Read data from InputStream containing a JsonObject
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest4
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest4
 INFO: Close JsonReader
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest4
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest4
 INFO: Dump of expJsonObject
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpJsonObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util dumpJsonObject
 INFO: dumpJsonObject->{"two":2,"false":false}
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest4
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest4
 INFO: Write JsonObject back out to an OutputStream
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest4
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest4
 INFO: Close JsonWriter
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest4
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest4
 INFO: Save contents of the JsonWriter as a String
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest4
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest4
 INFO: writerContents={"two":2,"false":false}
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest4
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.jsonstreamingtests.ClientTests streamingTest4
 INFO: Compare again JSON text generated to what is expected.
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonText
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonText
 INFO: JSON text match
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonText
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonText
 INFO: Expected: {"two":2,"false":false}
-Jan 01, 2027 7:05:28 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonText
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.common.JSONP_Util assertEqualsJsonText
 INFO: Actual:   {"two":2,"false":false}
 ]]></system-err>
 </testsuite>
