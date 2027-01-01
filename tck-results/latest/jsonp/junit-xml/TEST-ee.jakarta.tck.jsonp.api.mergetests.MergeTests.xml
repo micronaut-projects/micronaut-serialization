@@ -7,83 +7,83 @@
   <testcase name="jsonMergeAddValueTest()" classname="ee.jakarta.tck.jsonp.api.mergetests.MergeTests" time="0"/>
   <testcase name="jsonMergeRemoveValueTest()" classname="ee.jakarta.tck.jsonp.api.mergetests.MergeTests" time="0"/>
   <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeNonObject test
+  <system-err><![CDATA[Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeNonObject test
 INFO: Testing RFC 7396: Non object patch
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeNonObject testStringOnEmptyObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeNonObject testStringOnEmptyObject
 INFO:  - for String on empty JSON object
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeNonObject testStringOnSimpleObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeNonObject testStringOnSimpleObject
 INFO:  - for String on simple JSON object
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeNonObject testStringOnSimpleArray
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeNonObject testStringOnSimpleArray
 INFO:  - for String on simple JSON array
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeNonObject testIntOnEmptyObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeNonObject testIntOnEmptyObject
 INFO:  - for int on empty JSON object
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeNonObject testIntOnSimpleObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeNonObject testIntOnSimpleObject
 INFO:  - for int on simple JSON object
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeNonObject testIntOnSimpleArray
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeNonObject testIntOnSimpleArray
 INFO:  - for int on simple JSON array
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeNonObject testBoolOnEmptyObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeNonObject testBoolOnEmptyObject
 INFO:  - for boolean on empty JSON object
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeNonObject testBoolOnSimpleObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeNonObject testBoolOnSimpleObject
 INFO:  - for boolean on simple JSON object
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeNonObject testBoolOnSimpleArray
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeNonObject testBoolOnSimpleArray
 INFO:  - for boolean on simple JSON array
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeNonObject testArrayOnEmptyObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeNonObject testArrayOnEmptyObject
 INFO:  - for JsonArray on empty JSON object
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeNonObject testArrayOnCompoundObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeNonObject testArrayOnCompoundObject
 INFO:  - for JsonArray on compound JSON object
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeNonObject testArrayOnSimpleArray
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeNonObject testArrayOnSimpleArray
 INFO:  - for JsonArray on simple JSON array
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeRFCSample test
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeRFCSample test
 INFO: Testing RFC 7396: Example JSON object
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeRFCSample testMerge
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeRFCSample testMerge
 INFO:  - merge
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeRFCSample testDiff
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeRFCSample testDiff
 INFO:  - diff
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeReplaceValue test
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeReplaceValue test
 INFO: Testing RFC 7396: Replace existing values
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeReplaceValue testStringOnsimpleObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeReplaceValue testStringOnsimpleObject
 INFO:  - for String on simple JSON object
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeReplaceValue testIntOnsimpleObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeReplaceValue testIntOnsimpleObject
 INFO:  - for int on simple JSON object
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeReplaceValue testBoolOnsimpleObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeReplaceValue testBoolOnsimpleObject
 INFO:  - for boolean on simple JSON object
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeReplaceValue testObjectOnsimpleObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeReplaceValue testObjectOnsimpleObject
 INFO:  - for JsonObject on simple JSON object
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeAddValue test
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeAddValue test
 INFO: Testing RFC 7396: Add non existing values
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeAddValue testStringOnEmptyObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeAddValue testStringOnEmptyObject
 INFO:  - for String on empty JSON object
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeAddValue testStringOnsimpleObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeAddValue testStringOnsimpleObject
 INFO:  - for String on simple JSON object
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeAddValue testIntOnEmptyObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeAddValue testIntOnEmptyObject
 INFO:  - for int on empty JSON object
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeAddValue testIntOnsimpleObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeAddValue testIntOnsimpleObject
 INFO:  - for int on simple JSON object
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeAddValue testBoolOnEmptyObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeAddValue testBoolOnEmptyObject
 INFO:  - for boolean on empty JSON object
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeAddValue testBoolOnsimpleObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeAddValue testBoolOnsimpleObject
 INFO:  - for boolean on simple JSON object
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeAddValue testObjectOnEmptyObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeAddValue testObjectOnEmptyObject
 INFO:  - for JsonObject on empty JSON object
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeAddValue testObjectOnsimpleObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeAddValue testObjectOnsimpleObject
 INFO:  - for JsonObject on compound JSON object
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeRemoveValue test
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeRemoveValue test
 INFO: Testing RFC 7396: Remove existing values
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeRemoveValue testStringOnEmptyObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeRemoveValue testStringOnEmptyObject
 INFO:  - for String to produce empty JSON object
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeRemoveValue testStringOnsimpleObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeRemoveValue testStringOnsimpleObject
 INFO:  - for String on simple JSON object
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeRemoveValue testIntOnEmptyObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeRemoveValue testIntOnEmptyObject
 INFO:  - for int to produce empty JSON object
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeRemoveValue testIntOnsimpleObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeRemoveValue testIntOnsimpleObject
 INFO:  - for int on simple JSON object
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeRemoveValue testBoolOnEmptyObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeRemoveValue testBoolOnEmptyObject
 INFO:  - for boolean to produce empty JSON object
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeRemoveValue testBoolOnsimpleObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeRemoveValue testBoolOnsimpleObject
 INFO:  - for boolean on simple JSON object
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeRemoveValue testObjectOnEmptyObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeRemoveValue testObjectOnEmptyObject
 INFO:  - for JsonObject to produce empty JSON object
-Dec 31, 2026 10:09:15 AM ee.jakarta.tck.jsonp.api.mergetests.MergeRemoveValue testObjectOnsimpleObject
+Jan 01, 2027 6:09:07 PM ee.jakarta.tck.jsonp.api.mergetests.MergeRemoveValue testObjectOnsimpleObject
 INFO:  - for JsonObject on compoubnd JSON object
 ]]></system-err>
 </testsuite>
