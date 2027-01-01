@@ -24,6 +24,7 @@ import io.micronaut.serde.Serializer;
 import io.micronaut.serde.config.SerdeConfiguration;
 import io.micronaut.serde.exceptions.SerdeException;
 import io.micronaut.serde.support.SerdeRegistrar;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.time.LocalDate;
@@ -45,7 +46,7 @@ public final class LocalDateTimeSerde extends DefaultFormattedTemporalSerde<Loca
     }
 
     private LocalDateTimeSerde(DateTimeFormatter stringFormatter, boolean strictIJson) {
-        super(stringFormatter);
+        super(stringFormatter, DateTimeFormatter.ISO_DATE_TIME);
         this.strictIJson = strictIJson;
     }
 
@@ -55,12 +56,22 @@ public final class LocalDateTimeSerde extends DefaultFormattedTemporalSerde<Loca
     }
 
     @Override
+    @Nullable String formatIso(LocalDateTime value) {
+        return IsoTemporalFormat.formatLocalDateTime(value);
+    }
+
+    @Override
+    @Nullable LocalDateTime parseIso(String text) {
+        return IsoTemporalFormat.parseLocalDateTime(text);
+    }
+
+    @Override
     public Serializer<LocalDateTime> createSpecific(EncoderContext context,
                                                     Argument<? extends LocalDateTime> type,
                                                     FormatConfiguration format) {
         Serializer<LocalDateTime> specific = super.createSpecific(context, type, format);
         if (isArrayShape(format)) {
-            return new LocalDateTimeArrayShapeSerializer(specific, TemporalArrayShapeSupport.writeDateTimestampsAsNanos(context));
+            return new LocalDateTimeArrayShapeSerializer(specific, TemporalArrayShapeSupport.writeDateTimestampsAsNanos(context, type, format));
         }
         return specific;
     }
@@ -71,7 +82,7 @@ public final class LocalDateTimeSerde extends DefaultFormattedTemporalSerde<Loca
                                                       FormatConfiguration format) throws SerdeException {
         Deserializer<LocalDateTime> specific = super.createSpecific(decoderContext, type, format);
         if (isArrayShape(format)) {
-            return new LocalDateTimeArrayShapeDeserializer(specific, TemporalArrayShapeSupport.readDateTimestampsAsNanos(decoderContext));
+            return new LocalDateTimeArrayShapeDeserializer(specific, TemporalArrayShapeSupport.readDateTimestampsAsNanos(decoderContext, type, format));
         }
         return specific;
     }

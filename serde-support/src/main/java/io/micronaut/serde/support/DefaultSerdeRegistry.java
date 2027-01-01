@@ -16,6 +16,7 @@
 package io.micronaut.serde.support;
 
 import io.micronaut.context.BeanContext;
+import io.micronaut.context.BeanRegistration;
 import io.micronaut.context.BeanResolutionContext;
 import io.micronaut.context.DefaultBeanResolutionContext;
 import io.micronaut.context.Qualifier;
@@ -24,6 +25,9 @@ import io.micronaut.context.annotation.DependsOn;
 import io.micronaut.context.annotation.Secondary;
 import io.micronaut.context.event.BeanCreatedEventListener;
 import io.micronaut.context.exceptions.ConfigurationException;
+import io.micronaut.context.exceptions.DisabledBeanException;
+import io.micronaut.context.exceptions.NoSuchBeanException;
+import io.micronaut.context.exceptions.NonUniqueBeanException;
 import io.micronaut.core.annotation.AnnotationMetadata;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.annotation.Order;
@@ -58,9 +62,13 @@ import io.micronaut.serde.support.serdes.ObjectArraySerde;
 import io.micronaut.serde.support.serdes.Serdes;
 import io.micronaut.serde.support.serializers.CoreSerializers;
 import io.micronaut.serde.support.serializers.ObjectSerializer;
+import io.micronaut.serde.support.util.ContextBoundSerdes;
 import io.micronaut.serde.support.util.TypeKey;
 import io.micronaut.serde.util.CustomizableDeserializer;
 import io.micronaut.serde.util.CustomizableSerializer;
+import io.micronaut.serde.util.DocumentContextTracker;
+import io.micronaut.serde.util.GeneratedSerde;
+import io.micronaut.serde.util.UserSerdes;
 import jakarta.inject.Singleton;
 import org.jspecify.annotations.Nullable;
 
@@ -70,6 +78,8 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 
@@ -87,6 +97,11 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
      * deserializers invoke it, so generated deserializers stand down while one is registered.
      */
     private final boolean preInstantiateCallbackPresent;
+    /**
+     * The definition of the callback given to the runtime object deserializers, kept only for the development
+     * mode check of {@link #isBuiltFromCurrentDefinitions()}.
+     */
+    private final @Nullable BeanDefinition<SerdeDeserializationPreInstantiateCallback> preInstantiateCallbackDefinition;
     private final List<BeanDefinition<Serde>> internalSerdes = new ArrayList<>(100);
 
     // if there is a single Serde that is part of the serializerMap *and* deserializerMap, this can
@@ -104,6 +119,12 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
     private final SerdeConfiguration serdeConfiguration;
     private final SerializationConfiguration serializationConfiguration;
     private final DeserializationConfiguration deserializationConfiguration;
+    // The contexts of every document share these: the configuration of a registry does not change
+    private final Optional<SerdeConfiguration> optionalSerdeConfiguration;
+    private final Optional<SerializationConfiguration> optionalSerializationConfiguration;
+    private final Optional<DeserializationConfiguration> optionalDeserializationConfiguration;
+    private final Set<SerializationConfiguration.Feature> serializationFeatures;
+    private final Set<DeserializationConfiguration.Feature> deserializationFeatures;
 
     /**
      * Default constructor.
@@ -125,6 +146,11 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
         this.serdeConfiguration = serdeConfiguration;
         this.serializationConfiguration = serializationConfiguration;
         this.deserializationConfiguration = deserializationConfiguration;
+        this.optionalSerdeConfiguration = Optional.of(serdeConfiguration);
+        this.optionalSerializationConfiguration = Optional.of(serializationConfiguration);
+        this.optionalDeserializationConfiguration = Optional.of(deserializationConfiguration);
+        this.serializationFeatures = SerializationConfiguration.features(serializationConfiguration);
+        this.deserializationFeatures = deserializationConfiguration.features();
         this.introspections = introspections;
         this.beanContext = beanContext;
         this.conversionService = conversionService;
@@ -137,7 +163,9 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
             serdeConfiguration,
             serializationConfiguration,
             beanContext);
-        SerdeDeserializationPreInstantiateCallback preInstantiateCallback = beanContext.findBean(SerdeDeserializationPreInstantiateCallback.class).orElse(null);
+        BeanRegistration<SerdeDeserializationPreInstantiateCallback> callbackRegistration = preInstantiateCallbackRegistration(beanContext);
+        SerdeDeserializationPreInstantiateCallback preInstantiateCallback = callbackRegistration == null ? null : callbackRegistration.getBean();
+        this.preInstantiateCallbackDefinition = callbackRegistration == null ? null : callbackRegistration.getBeanDefinition();
         this.preInstantiateCallbackPresent = preInstantiateCallback != null;
         this.objectDeserializer = new ObjectDeserializer(introspections,
             deserializationConfiguration,
@@ -151,32 +179,95 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
         if (beanContext == null) {
             return;
         }
-        for (BeanDefinition<Serializer> serializer : beanContext.getBeanDefinitions(Serializer.class)) {
-            if (serializer.getDeclaringType().orElse(null) == LegacyBeansFactory.class) {
+        addContextDefinitions(beanContext, Serializer.class, serializers);
+        addContextDefinitions(beanContext, Deserializer.class, deserializers);
+    }
+
+    private static <S> void addContextDefinitions(BeanContext beanContext, Class<S> serdeType, List<BeanDefinition<S>> target) {
+        for (BeanDefinition<S> definition : beanContext.getBeanDefinitions(serdeType)) {
+            if (definition.getDeclaringType().orElse(null) == LegacyBeansFactory.class) {
                 continue;
             }
-            final List<Argument<?>> typeArguments = serializer.getTypeArguments(Serializer.class);
+            final List<Argument<?>> typeArguments = definition.getTypeArguments(serdeType);
             if (CollectionUtils.isEmpty(typeArguments)) {
-                throw new ConfigurationException("Serializer without generic types defined: " + serializer.getBeanType());
+                throw new ConfigurationException(serdeType.getSimpleName() + " without generic types defined: " + definition.getBeanType());
             }
             final Argument<?> argument = typeArguments.iterator().next();
             if (!argument.equalsType(Argument.OBJECT_ARGUMENT)) {
-                serializers.add(serializer);
+                target.add(definition);
             }
         }
-        for (BeanDefinition<Deserializer> deserializer : beanContext.getBeanDefinitions(Deserializer.class)) {
-            if (deserializer.getDeclaringType().orElse(null) == LegacyBeansFactory.class) {
-                continue;
-            }
-            final List<Argument<?>> typeArguments = deserializer.getTypeArguments(Deserializer.class);
-            if (CollectionUtils.isEmpty(typeArguments)) {
-                throw new ConfigurationException("Deserializer without generic types defined: " + deserializer.getBeanType());
-            }
-            final Argument<?> argument = typeArguments.iterator().next();
-            if (!argument.equalsType(Argument.OBJECT_ARGUMENT)) {
-                deserializers.add(deserializer);
+    }
+
+    /**
+     * Whether the serializer, deserializer and pre-instantiate callback definitions of the context are still those
+     * this registry was built from. Development mode asks once, after it starts watching the definitions, so that a
+     * registry created before then, which a definition registered in between would have missed, is rebuilt. Nothing
+     * else calls it, and nothing is kept for it: it reads the definitions again.
+     *
+     * @return Whether the registry is built from the current definitions
+     */
+    boolean isBuiltFromCurrentDefinitions() {
+        List<BeanDefinition<Serializer>> currentSerializers = new ArrayList<>();
+        List<BeanDefinition<Deserializer>> currentDeserializers = new ArrayList<>();
+        addContextDefinitions(beanContext, Serializer.class, currentSerializers);
+        addContextDefinitions(beanContext, Deserializer.class, currentDeserializers);
+        return holdsExactly(serializers, currentSerializers)
+            && holdsExactly(deserializers, currentDeserializers)
+            && holdsCurrentPreInstantiateCallback();
+    }
+
+    private boolean holdsCurrentPreInstantiateCallback() {
+        if (preInstantiateCallbackDefinition != null) {
+            // the definition the context selects now, compared without creating a callback, which a prototype would
+            // create again only to be discarded
+            return preInstantiateCallbackDefinition.equals(selectedPreInstantiateCallbackDefinition(beanContext));
+        }
+        // no callback held: one that the context now selects is current only if it creates none, as a factory that
+        // disables its callback does
+        return preInstantiateCallbackRegistration(beanContext) == null;
+    }
+
+    private static @Nullable BeanDefinition<SerdeDeserializationPreInstantiateCallback> selectedPreInstantiateCallbackDefinition(BeanContext beanContext) {
+        try {
+            return beanContext.findBeanDefinition(SerdeDeserializationPreInstantiateCallback.class).orElse(null);
+        } catch (NonUniqueBeanException _) {
+            // no single one, which the registry, built from one, does not hold
+            return null;
+        }
+    }
+
+    /**
+     * The callback the context resolves, with the definition it resolved it from, both from the one resolution, so that
+     * a callback registered in between cannot pair one callback with the definition of another. Like an optional
+     * lookup of the callback, it leaves none when there is none or when its factory disables it.
+     *
+     * @param beanContext The bean context
+     * @return The registration of the callback, or {@code null} if there is none
+     */
+    private static @Nullable BeanRegistration<SerdeDeserializationPreInstantiateCallback> preInstantiateCallbackRegistration(BeanContext beanContext) {
+        try {
+            BeanRegistration<SerdeDeserializationPreInstantiateCallback> registration =
+                beanContext.getBeanRegistration(SerdeDeserializationPreInstantiateCallback.class, null);
+            // a nullable definition leaves a registration without a bean, which getBean does not declare, and an optional
+            // lookup leaves no callback for it
+            return registration.getBean() == null ? null : registration; // NOSONAR java:S2583
+        } catch (NonUniqueBeanException e) {
+            // a subtype of NoSuchBeanException: two callbacks of equal precedence fail the lookup, as an optional one does
+            throw e;
+        } catch (NoSuchBeanException | DisabledBeanException _) {
+            return null;
+        }
+    }
+
+    private static <S> boolean holdsExactly(List<BeanDefinition<S>> held, List<BeanDefinition<S>> current) {
+        int fromContext = 0;
+        for (BeanDefinition<S> definition : held) {
+            if (!(definition instanceof InternalSerdeBeanDefinition<?>)) {
+                fromContext++;
             }
         }
+        return fromContext == current.size() && held.containsAll(current);
     }
 
     @Override
@@ -245,13 +336,17 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
     @Override
     public <T, D extends Serializer<? extends T>> D findCustomSerializer(Class<? extends D> serializerClass) throws SerdeException {
         checkBeanContext();
-        return beanContext().findBean(serializerClass).orElseThrow(() -> new SerdeException("Cannot find serializer: " + serializerClass));
+        D serializer = beanContext().findBean(serializerClass).orElseThrow(() -> new SerdeException("Cannot find serializer: " + serializerClass));
+        beanContext().findBeanDefinition(serializerClass).ifPresent(definition -> markUserSerde(definition, serializer));
+        return serializer;
     }
 
     @Override
     public <T, D extends Deserializer<? extends T>> D findCustomDeserializer(Class<? extends D> deserializerClass) throws SerdeException {
         checkBeanContext();
-        return beanContext().findBean(deserializerClass).orElseThrow(() -> new SerdeException("Cannot find deserializer: " + deserializerClass));
+        D deserializer = beanContext().findBean(deserializerClass).orElseThrow(() -> new SerdeException("Cannot find deserializer: " + deserializerClass));
+        beanContext().findBeanDefinition(deserializerClass).ifPresent(definition -> markUserSerde(definition, deserializer));
+        return deserializer;
     }
 
     @Override
@@ -288,6 +383,7 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
         Collection<BeanDefinition<Deserializer>> beanDefinitions = MatchArgumentQualifier.covariant(Deserializer.class, type)
             .filter(Deserializer.class, deserializers);
         beanDefinitions = withoutSpecificSerdesForOtherTypes(beanDefinitions, Deserializer.class, type, this::createSpecificDeserializerConstructor);
+        beanDefinitions = withoutSpecificSerdesReplacedForType(beanDefinitions, Deserializer.class, type, this::createSpecificDeserializerConstructor);
         if (preInstantiateCallbackPresent) {
             beanDefinitions = beanDefinitions.stream().filter(candidate -> !createSpecificDeserializerConstructor(candidate)).toList();
         }
@@ -307,6 +403,7 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
                 deser = new SpecificBeanDeserializer(specificBeanFactory(deserBeanDefinition));
             } else {
                 deser = beanContext.getBean(deserBeanDefinition);
+                markUserSerde(deserBeanDefinition, deser);
             }
             deserializerMap.put(key, deser);
             return (Deserializer<? extends T>) deser;
@@ -342,6 +439,7 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
         Collection<BeanDefinition<Serializer>> beanDefinitions = MatchArgumentQualifier.contravariant(Serializer.class, type)
             .filter(Serializer.class, serializers);
         beanDefinitions = withoutSpecificSerdesForOtherTypes(beanDefinitions, Serializer.class, type, this::createSpecificSerializerConstructor);
+        beanDefinitions = withoutSpecificSerdesReplacedForType(beanDefinitions, Serializer.class, type, this::createSpecificSerializerConstructor);
         BeanDefinition<Serializer> serializerBeanDefinition;
         if (beanDefinitions.size() == 1) {
             serializerBeanDefinition = beanDefinitions.iterator().next();
@@ -358,6 +456,7 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
                 ser = new SpecificBeanSerializer(specificBeanFactory(serializerBeanDefinition));
             } else {
                 ser = beanContext.getBean(serializerBeanDefinition);
+                markUserSerde(serializerBeanDefinition, ser);
             }
             serializerMap.put(key, new SerializerWrapper(ser));
             return (Serializer<? super T>) ser;
@@ -400,6 +499,34 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
         return filtered;
     }
 
+    /**
+     * A serde bean declared for exactly the looked up type, such as a hand-written serializer or
+     * deserializer, replaces the serde created per type from the context and the argument, such as a
+     * generated serde, for that type. The generated serde stands in for the runtime object serde, which
+     * a declared serde bean always took precedence over.
+     */
+    private static <S> Collection<BeanDefinition<S>> withoutSpecificSerdesReplacedForType(Collection<BeanDefinition<S>> candidates,
+                                                                                          Class<S> serdeType,
+                                                                                          Argument<?> type,
+                                                                                          Predicate<BeanDefinition<S>> specific) {
+        if (candidates.size() < 2) {
+            return candidates;
+        }
+        boolean anySpecific = false;
+        boolean anyReplacement = false;
+        for (BeanDefinition<S> candidate : candidates) {
+            if (specific.test(candidate)) {
+                anySpecific = true;
+            } else if (declaresExactType(candidate, serdeType, type)) {
+                anyReplacement = true;
+            }
+        }
+        if (!anySpecific || !anyReplacement) {
+            return candidates;
+        }
+        return candidates.stream().filter(specific.negate()).toList();
+    }
+
     private static <S> boolean isSpecificForOtherType(BeanDefinition<S> candidate,
                                                       Class<S> serdeType,
                                                       Argument<?> type,
@@ -432,7 +559,10 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
         boolean createdByDefinition = !beanDefinition.isProxy()
             && !beanDefinition.hasAnnotation(DependsOn.class)
             && !hasBeanCreatedEventListener(beanDefinition.getBeanType());
-        return new SpecificBeanFactory<>(beanContext, parametrizedBeanDefinition, arguments[0].getName(), arguments[1].getName(), createdByDefinition);
+        // A generated serde passes the context of each document on; a user serde may keep the one it is created with.
+        // The generated serdes are declared @Internal (the javax Generated annotation is not kept at runtime)
+        boolean contextBound = !beanDefinition.hasDeclaredAnnotation(Internal.class);
+        return new SpecificBeanFactory<>(beanContext, parametrizedBeanDefinition, arguments[0].getName(), arguments[1].getName(), createdByDefinition, contextBound);
     }
 
     private boolean hasBeanCreatedEventListener(Class<?> beanType) {
@@ -563,6 +693,58 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
         return deserializationConfiguration;
     }
 
+    final Optional<SerdeConfiguration> optionalSerdeConfiguration() {
+        return optionalSerdeConfiguration;
+    }
+
+    final Optional<SerializationConfiguration> optionalSerializationConfiguration() {
+        return optionalSerializationConfiguration;
+    }
+
+    final Optional<DeserializationConfiguration> optionalDeserializationConfiguration() {
+        return optionalDeserializationConfiguration;
+    }
+
+    final Set<SerializationConfiguration.Feature> serializationFeatures() {
+        return serializationFeatures;
+    }
+
+    final Set<DeserializationConfiguration.Feature> deserializationFeatures() {
+        return deserializationFeatures;
+    }
+
+    /**
+     * Records a serde resolved from a bean of the application as a user serde. A serde bean declared {@code @Internal}
+     * belongs to a Micronaut module, as the serdes of Micronaut Serialization and the generated serdes do.
+     *
+     * @param definition The bean definition the serde was resolved from
+     * @param serde      The serde
+     */
+    private static void markUserSerde(BeanDefinition<?> definition, Object serde) {
+        if (!definition.hasDeclaredAnnotation(Internal.class)) {
+            UserSerdes.mark(serde.getClass());
+        }
+    }
+
+    /**
+     * Marks the serdes created with the context as bound to the document when a lookup returns a user serde. A
+     * user serde's {@code createSpecific} can return an instance that keeps the context, or state of one document,
+     * so the serdes created with it must not be cached across documents. A user serde is one the registry resolved
+     * from a bean of the application, see {@link #markUserSerde}; the serdes Micronaut Serialization registers and
+     * the generated serdes are not.
+     *
+     * @param context The encoder or decoder context of the lookup
+     * @param serde   The serde found
+     * @param <S>     The serde type
+     * @return The serde
+     */
+    static <S> S trackUserSerde(Object context, S serde) {
+        if (UserSerdes.isUser(serde.getClass())) {
+            DocumentContextTracker.markDocumentBound(context);
+        }
+        return serde;
+    }
+
     /**
      * Creates the beans of a serde definition that takes the context and the type as constructor arguments, the way
      * {@link BeanContext#createBean(Class, Object...)} creates a bean once it has found its definition. The registry
@@ -576,15 +758,24 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
      * @param contextName         The name of the context argument
      * @param typeName            The name of the type argument
      * @param createdByDefinition Whether the bean is created from the definition, otherwise by the bean context
+     * @param contextBound        Whether the bean may keep the context it is created with, such as a user serde
      * @param <T>                 The serde type
      */
     private record SpecificBeanFactory<T>(BeanContext beanContext,
                                           ParametrizedInstantiatableBeanDefinition<T> beanDefinition,
                                           String contextName,
                                           String typeName,
-                                          boolean createdByDefinition) {
+                                          boolean createdByDefinition,
+                                          boolean contextBound) {
 
         T create(Object context, Argument<?> type) {
+            if (contextBound) {
+                ContextBoundSerdes.created();
+            }
+            if (!GeneratedSerde.class.isAssignableFrom(beanDefinition.getBeanType())) {
+                // A user serde can keep the context it is created with
+                DocumentContextTracker.markDocumentBound(context);
+            }
             if (!createdByDefinition) {
                 return beanContext.createBean(beanDefinition.getBeanType(), context, type);
             }
@@ -651,26 +842,38 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
     }
 
     private static final class InternalSerdeBeanDefinition<T> implements BeanDefinition<T> {
-        private final Argument<?> argument;
+        /**
+         * The annotation metadata of each order. Every built-in serde registers three definitions,
+         * so sharing the metadata keeps it to a few instances.
+         */
+        private static final Map<Integer, AnnotationMetadata> ORDER_METADATA = new ConcurrentHashMap<>();
+
+        private final Class<T> container;
         private final Argument<?> typeArgument;
         private final T value;
         private final List<Argument<?>> typeParameters;
         private final AnnotationMetadata annotationMetadata;
+        @Nullable
+        private Argument<?> argument;
 
         private InternalSerdeBeanDefinition(Argument<?> typeArgument,
                                             Class<T> container,
                                             T value,
                                             int order) {
-            this.argument = Argument.of(container, typeArgument);
+            this.container = container;
             this.value = value;
             this.typeArgument = typeArgument;
-            this.typeParameters = List.of(argument.getTypeParameters());
+            this.typeParameters = List.of(typeArgument);
             if (order == 0) {
                 order = 10; // Assign internal serdes to a lower priority
             }
+            annotationMetadata = ORDER_METADATA.computeIfAbsent(order, InternalSerdeBeanDefinition::orderMetadata);
+        }
+
+        private static AnnotationMetadata orderMetadata(Integer order) {
             MutableAnnotationMetadata mutableAnnotationMetadata = new MutableAnnotationMetadata();
             mutableAnnotationMetadata.addAnnotation(Order.class.getName(), Map.of("value", order));
-            annotationMetadata = mutableAnnotationMetadata;
+            return mutableAnnotationMetadata;
         }
 
         @Override
@@ -680,7 +883,13 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
 
         @Override
         public Argument<T> asArgument() {
-            return (Argument<T>) argument;
+            Argument<?> resolved = argument;
+            if (resolved == null) {
+                // Created on demand: the registry matches the type argument, not this one
+                resolved = Argument.of(container, typeArgument);
+                argument = resolved;
+            }
+            return (Argument<T>) resolved;
         }
 
         @Override
@@ -708,7 +917,7 @@ public class DefaultSerdeRegistry implements SerdeRegistry {
 
         @Override
         public String toString() {
-            return argument.getTypeName();
+            return asArgument().getTypeName();
         }
 
     }

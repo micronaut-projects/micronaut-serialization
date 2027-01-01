@@ -46,6 +46,7 @@ public final class TypeKey {
         return hashCode;
     }
 
+    @SuppressWarnings("java:S1452")
     public Argument<?> getType() {
         return type;
     }

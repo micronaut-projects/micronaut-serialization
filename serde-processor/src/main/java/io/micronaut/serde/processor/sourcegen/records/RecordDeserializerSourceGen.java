@@ -15,6 +15,7 @@
  */
 package io.micronaut.serde.processor.sourcegen.records;
 
+import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.reflect.ReflectionUtils;
 import io.micronaut.core.type.Argument;
 import io.micronaut.context.annotation.Parameter;
@@ -33,6 +34,7 @@ import io.micronaut.serde.processor.sourcegen.SerdeSourceGenSwitches;
 import io.micronaut.serde.util.GeneratedSerdeExceptionUtil;
 import io.micronaut.serde.util.GeneratedSerdeFallbackUtil;
 import io.micronaut.serde.util.GeneratedSerdeLazyUtil;
+import io.micronaut.serde.util.GeneratedSerde;
 import io.micronaut.sourcegen.model.AnnotationDef;
 import io.micronaut.sourcegen.model.ClassDef;
 import io.micronaut.sourcegen.model.ClassTypeDef;
@@ -75,6 +77,7 @@ public final class RecordDeserializerSourceGen {
     private static final String CONTEXT_PARAMETER = "context";
     private static final String KEYS_FIELD = "KEYS";
     private static final String FAIL_ON_NULL_FOR_PRIMITIVES_FIELD = "failOnNullForPrimitives";
+    private static final String FAIL_ON_NULL_FOR_PRIMITIVES_METHOD_NAME = "failOnNullForPrimitives";
     private static final String IGNORE_UNKNOWN_FIELD = "ignoreUnknown";
     private static final String STRICT_NULLABLE_FIELD = "strictNullable";
     private static final String REQUIRE_ALL_CREATOR_PARAMETERS_FIELD = "requireAllCreatorParameters";
@@ -156,7 +159,7 @@ public final class RecordDeserializerSourceGen {
     );
     private static final Method FAIL_ON_NULL_FOR_PRIMITIVES_METHOD = ReflectionUtils.getRequiredMethod(
         GeneratedSerdeExceptionUtil.class,
-        "failOnNullForPrimitives",
+        FAIL_ON_NULL_FOR_PRIMITIVES_METHOD_NAME,
         Deserializer.DecoderContext.class
     );
     private static final Method IGNORE_UNKNOWN_METHOD = ReflectionUtils.getRequiredMethod(
@@ -319,6 +322,8 @@ public final class RecordDeserializerSourceGen {
         ClassDef.ClassDefBuilder classDefBuilder = ClassDef.builder(SerdeSourceGenClassNaming.generatedDeserializerClassName(element))
             .addModifiers(Modifier.PUBLIC, Modifier.FINAL)
             .addAnnotation(Prototype.class)
+            // Generated serdes are not API: their constructors follow the generator, not the type
+            .addAnnotation(Internal.class)
             .addAnnotation(AnnotationDef.builder(Generated.class)
                 .addMember(GENERATED_VALUE_MEMBER, "Micronaut")
                 .build())
@@ -328,6 +333,7 @@ public final class RecordDeserializerSourceGen {
                 .addMember(GENERATED_VALUE_MEMBER, NULLAWAY_WARNING)
                 .build())
             .addSuperinterface(TypeDef.parameterized(Deserializer.class, recordTypeDef))
+            .addSuperinterface(TypeDef.of(GeneratedSerde.class))
             .addFields(fields)
             .addMethod(generateCreateSpecificMethod(recordTypeDef))
             .addMethod(generateDeserializeMethod(element, recordTypeDef, deserializerClassTypeDef, recordSerdeShape, keyFieldNames, argumentFieldNames, deserializerFieldNames, new AliasKeys(aliasKeyFieldNames, aliasTargets)));
@@ -996,7 +1002,7 @@ public final class RecordDeserializerSourceGen {
         );
     }
 
-    @SuppressWarnings("java:S107")
+    @SuppressWarnings({"java:S107", "java:S3776"})
     private StatementDef deserializeComponentDirect(VariableDef.This aThis,
                                                    ClassTypeDef deserializerClassTypeDef,
                                                    VariableDef objectDecoder,
@@ -1258,10 +1264,16 @@ public final class RecordDeserializerSourceGen {
         );
     }
 
+    /**
+     * Whether an absent component fails the strict nullable check. A component initialized with a
+     * non-null default when it is absent (an empty optional or collection) is not checked, matching the
+     * runtime deserializer, which supplies the same default before checking the constructor arguments.
+     */
     private boolean requiresStrictNullableCheck(RecordSerdeShape.RecordComponent component) {
         return component.nonNull()
             && !component.nullable()
-            && (!component.type().isPrimitive() || component.type().isArray());
+            && (!component.type().isPrimitive() || component.type().isArray())
+            && !RecordSerdeSourceGenUtils.hasNonNullDefaultValue(component.type());
     }
 
     private boolean requiresStrictNullableCheck(RecordSerdeShape recordSerdeShape) {

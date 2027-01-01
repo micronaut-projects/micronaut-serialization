@@ -56,6 +56,7 @@ record DeserBeanSubtypeInfo<T>(
      * @param discriminatorValue The discriminator value
      * @return The {@link DeserBean}
      */
+    @SuppressWarnings("java:S1452")
     DeserBean<? extends T> findDeserBean(@Nullable String discriminatorValue) throws SerdeException {
         SubtypeDef<T> subtypeDef;
         if (discriminatorValue == null) {
@@ -82,6 +83,7 @@ record DeserBeanSubtypeInfo<T>(
     }
 
     @Nullable
+    @SuppressWarnings("java:S3776")
     static <T> DeserBeanSubtypeInfo<T> create(@Nullable SubtypeInfo subtypeInfo,
                                               BeanIntrospection<T> introspection,
                                               Deserializer.DecoderContext decoderContext,
@@ -125,7 +127,7 @@ record DeserBeanSubtypeInfo<T>(
             if (hasNotResolvedGenerics) {
                 subtypeDef = new SubtypeDef<>(null, argument);
             } else {
-                final DeserBean<? extends T> deserBean = deserBeanRegistry.getDeserializableBean(
+                final DeserBean<? extends T> deserBean = deserBeanRegistry.getOrCreateDeserializableBean(
                     argument,
                     null,
                     decoderContext
@@ -158,7 +160,7 @@ record DeserBeanSubtypeInfo<T>(
             } else {
                 Argument<? extends T> argument = Argument.of(defaultType);
                 defaultDeserType = new SubtypeDef<>(
-                    deserBeanRegistry.getDeserializableBean(argument, null, decoderContext),
+                    deserBeanRegistry.getOrCreateDeserializableBean(argument, null, decoderContext),
                     argument
                 );
             }

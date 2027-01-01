@@ -87,6 +87,7 @@ final class SimpleRecordLikeObjectDeserializer implements Deserializer<Object>, 
     }
 
     @Override
+    @SuppressWarnings("java:S3776")
     public Object deserialize(Decoder decoder, DecoderContext decoderContext, Argument<? super Object> beanType) throws IOException {
         final KeysAwareDecoder objectDecoder = KeysAwareDecoder.of(decoder.decodeObject(beanType));
         final DeserBean.DerProperty<Object, Object>[] localConstructorParameters = constructorParameters;

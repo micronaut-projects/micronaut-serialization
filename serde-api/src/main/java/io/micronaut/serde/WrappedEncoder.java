@@ -34,6 +34,17 @@ public interface WrappedEncoder extends Encoder {
     Encoder wrappedEncoder();
 
     /**
+     * A wrapper writes through the wrapped encoder, so it answers what that encoder answers.
+     *
+     * @return Whether a whole floating-point value can be written as an integer
+     * @since 3.3.0
+     */
+    @Override
+    default boolean allowsWholeFloatsAsIntegers() {
+        return wrappedEncoder().allowsWholeFloatsAsIntegers();
+    }
+
+    /**
      * Unwrap all nested encoder wrappers.
      *
      * @param encoder The encoder

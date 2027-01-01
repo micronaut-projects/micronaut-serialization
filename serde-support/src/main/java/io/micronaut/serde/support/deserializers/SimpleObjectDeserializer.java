@@ -114,6 +114,7 @@ final class SimpleObjectDeserializer implements Deserializer<Object>, UpdatingDe
         deserializeInto(decoder, decoderContext, beanType, beanInstance, false);
     }
 
+    @SuppressWarnings("java:S3776")
     private void deserializeInto(Decoder decoder,
                                  DecoderContext decoderContext,
                                  Argument<? super Object> beanType,

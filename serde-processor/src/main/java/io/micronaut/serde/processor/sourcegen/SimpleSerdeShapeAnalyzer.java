@@ -80,6 +80,7 @@ public final class SimpleSerdeShapeAnalyzer {
      */
     private static final Set<String> SUPPORTED_JACKSON_ANNOTATIONS = Set.of(
         JACKSON_ANNOTATION_PREFIX + "JsonProperty",
+        JACKSON_ANNOTATION_PREFIX + "JsonGetter",
         JACKSON_ANNOTATION_PREFIX + "JsonIgnore",
         JACKSON_ANNOTATION_PREFIX + "JsonIgnoreProperties",
         JACKSON_ANNOTATION_PREFIX + "JsonIgnoreType",
@@ -275,8 +276,16 @@ public final class SimpleSerdeShapeAnalyzer {
         // generators still hand those shapes to the runtime serde.
         boolean propertyExclusionSupported = analysis.propertyExclusionSupported();
         if (analysis.open()
-            && hasUnsupportedSerdeConfigMetadata(element.getAnnotationMetadata(), propertyExclusionSupported)
+            && hasUnsupportedSerdeConfigMetadata(element.getAnnotationMetadata(), propertyExclusionSupported, element)
             && analysis.failBoth(FallbackReason.UNSUPPORTED_SHAPE)) {
+            return true;
+        }
+        // Only the generated serializers write the features a type sets. A generated deserializer reads a scalar
+        // property itself, not with a deserializer the application registered for its type, so a type that sets
+        // a feature keeps the runtime deserializer.
+        if (analysis.deserializerOpen()
+            && hasFeatureOverrides(element.getAnnotationMetadata())
+            && analysis.failDeserializer(FallbackReason.UNSUPPORTED_SHAPE)) {
             return true;
         }
         if (analysis.open() && hasUnsupportedIgnoredConfig(element, propertyExclusionSupported) && analysis.failBoth(FallbackReason.UNSUPPORTED_SHAPE)) {
@@ -349,8 +358,7 @@ public final class SimpleSerdeShapeAnalyzer {
         if (analysis.open() && hasDirectIterableProperties(element) && analysis.failBoth(FallbackReason.UNSUPPORTED_SHAPE)) {
             return true;
         }
-        // Two properties serialized under one name cannot share a generated key
-        if (analysis.open() && hasDuplicateSerializedNames(element) && analysis.failBoth(FallbackReason.UNSUPPORTED_SHAPE)) {
+        if (analyzePropertyNames(analysis)) {
             return true;
         }
         if (analysis.open()
@@ -361,10 +369,33 @@ public final class SimpleSerdeShapeAnalyzer {
         if (analysis.open() && hasAnnotation(element, BSON_REPRESENTATION) && analysis.failBoth(FallbackReason.UNSUPPORTED_SHAPE)) {
             return true;
         }
+        if (analysis.serializerOpen()
+            && hasUnsupportedGetterMethod(element, analysis.propertyExclusionSupported())
+            && analysis.failSerializer(FallbackReason.UNSUPPORTED_SHAPE)) {
+            return true;
+        }
         return analysis.shapeKind == ShapeKind.ENUM
             && analysis.open()
             && hasComplexEnumCustomization(element)
             && analysis.failBoth(FallbackReason.COMPLEX_ENUM);
+    }
+
+    /**
+     * The names the properties are written and read with.
+     *
+     * @return {@code true} once the analysis is complete
+     */
+    private boolean analyzePropertyNames(Analysis analysis) {
+        ClassElement element = analysis.element;
+        // Two properties serialized under one name cannot share a generated key
+        if (analysis.open() && hasDuplicateSerializedNames(element) && analysis.failBoth(FallbackReason.UNSUPPORTED_SHAPE)) {
+            return true;
+        }
+        // A property written and read with different names is handled by the runtime serdes
+        if (analysis.open() && hasDirectionalNames(element) && analysis.failBoth(FallbackReason.UNSUPPORTED_SHAPE)) {
+            return true;
+        }
+        return readsPropertyNameOfAnotherParameter(analysis) && analysis.failDeserializer(FallbackReason.COMPLEX_CREATOR);
     }
 
     /**
@@ -661,6 +692,56 @@ public final class SimpleSerdeShapeAnalyzer {
             || element.booleanValue(SerdeableGenerated.class, "skipDeserializer").orElse(false);
     }
 
+    /**
+     * A getter method the runtime serializer writes is generated as a call of the method, which has to be
+     * accessible from the generated serializer and return a resolved type. Getter methods inherited from a
+     * supertype are not covered by the checks of the declared members, so their metadata is checked here.
+     */
+    private boolean hasUnsupportedGetterMethod(ClassElement element, boolean propertyExclusionSupported) {
+        for (MethodElement method : SerdeSourceGenGetterMethods.getterMethods(element, beanProperties(element))) {
+            AnnotationMetadata annotationMetadata = method.getAnnotationMetadata();
+            if (!SerdeSourceGenGetterMethods.isSerialized(annotationMetadata)) {
+                continue;
+            }
+            ClassElement returnType = method.getGenericReturnType();
+            if (!method.isAccessible(element, false)
+                || hasTypeVariable(returnType)
+                || isDirectIterableType(returnType)
+                || returnType.hasDeclaredAnnotation(SerdeConfig.SerSubtyped.class)
+                || hasAnnotation(returnType, SerdeConfig.SerValue.class)
+                || method.hasAnnotation(SERDEABLE_SERIALIZABLE)
+                || hasUnsupportedSerdeConfigMetadata(annotationMetadata, propertyExclusionSupported, element)) {
+                return true;
+            }
+            var unsupportedAnnotations = new LinkedHashMap<String, Boolean>();
+            collectJacksonAnnotationNames(method.getAnnotationNames(), unsupportedAnnotations);
+            if (!unsupportedAnnotations.isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The runtime reads the property name of a creator parameter as another parameter that is explicitly named so,
+     * which a generated deserializer cannot do.
+     */
+    private static boolean readsPropertyNameOfAnotherParameter(Analysis analysis) {
+        return analysis.deserializerOpen()
+            && (analysis.shapeKind == ShapeKind.RECORD || analysis.shapeKind == ShapeKind.CONSTRUCTOR_BEAN)
+            && RecordSerdeShapeResolver.readsPropertyNameOfAnotherParameter(analysis.element);
+    }
+
+    private boolean hasDirectionalNames(ClassElement element) {
+        for (PropertyElement property : beanProperties(element)) {
+            if (property.stringValue(SerdeConfig.class, SerdeConfig.SERIALIZE_PROPERTY_NAME).isPresent()
+                || property.stringValue(SerdeConfig.class, SerdeConfig.DESERIALIZE_PROPERTY_NAME).isPresent()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private boolean hasDuplicateSerializedNames(ClassElement element) {
         Set<String> serializedNames = new HashSet<>();
         for (PropertyElement property : beanProperties(element)) {
@@ -760,7 +841,7 @@ public final class SimpleSerdeShapeAnalyzer {
     }
 
     private boolean hasUnsupportedPropertySerdeConfig(ClassElement element, boolean propertyExclusionSupported, boolean constructorBound) {
-        Predicate<AnnotationMetadata> unsupported = annotationMetadata -> hasUnsupportedSerdeConfigMetadata(annotationMetadata, propertyExclusionSupported);
+        Predicate<AnnotationMetadata> unsupported = annotationMetadata -> hasUnsupportedSerdeConfigMetadata(annotationMetadata, propertyExclusionSupported, element);
         for (PropertyElement property : beanProperties(element)) {
             if (hasUnsupportedPropertyMetadata(property, unsupported)) {
                 return true;
@@ -962,7 +1043,13 @@ public final class SimpleSerdeShapeAnalyzer {
         return false;
     }
 
-    private boolean hasUnsupportedSerdeConfigMetadata(AnnotationMetadata annotationMetadata, boolean propertyExclusionSupported) {
+    /**
+     * @param annotationMetadata The metadata of the type or of one of its members
+     * @param type               The type. The generated serializers write {@code WRITE_WHOLE_FLOATS_AS_INTEGERS}
+     *                           for a type that sets it; a member that sets a feature, and any other feature, are
+     *                           left to the runtime serde.
+     */
+    private boolean hasUnsupportedSerdeConfigMetadata(AnnotationMetadata annotationMetadata, boolean propertyExclusionSupported, ClassElement type) {
         if (!propertyExclusionSupported
             && (annotationMetadata.booleanValue(SerdeConfig.class, SerdeConfig.IGNORED).orElse(false)
             || annotationMetadata.booleanValue(SerdeConfig.class, SerdeConfig.IGNORED_SERIALIZATION).orElse(false)
@@ -975,7 +1062,7 @@ public final class SimpleSerdeShapeAnalyzer {
         return annotationMetadata.stringValue(SerdeConfig.class, SerdeConfig.FILTER).isPresent()
             || annotationMetadata.booleanValue(SerdeConfig.class, SerdeConfig.MERGE).orElse(false)
             || FormatConfiguration.from(annotationMetadata) != null
-            || hasFeatureOverrides(annotationMetadata)
+            || SerdeWholeFloatsSourceGen.hasUnsupportedFeatureOverrides(annotationMetadata, type.getAnnotationMetadata())
             || hasSerializeAsOverride(annotationMetadata)
             || hasDeserializeAsOverride(annotationMetadata)
             || hasCustomNaming(annotationMetadata)
@@ -1020,7 +1107,9 @@ public final class SimpleSerdeShapeAnalyzer {
      * generated serdes use. Only a strategy that has to be looked up at runtime needs the runtime serde.
      */
     private boolean hasCustomNaming(AnnotationMetadata annotationMetadata) {
-        return annotationMetadata.stringValue(SerdeConfig.class, SerdeConfig.RUNTIME_NAMING).isPresent();
+        return annotationMetadata.stringValue(SerdeConfig.class, SerdeConfig.RUNTIME_NAMING).isPresent()
+            || annotationMetadata.stringValue(SerdeConfig.class, SerdeConfig.SERIALIZE_RUNTIME_NAMING).isPresent()
+            || annotationMetadata.stringValue(SerdeConfig.class, SerdeConfig.DESERIALIZE_RUNTIME_NAMING).isPresent();
     }
 
     private boolean hasAnnotation(MethodElement methodElement, Class<? extends Annotation> annotation) {

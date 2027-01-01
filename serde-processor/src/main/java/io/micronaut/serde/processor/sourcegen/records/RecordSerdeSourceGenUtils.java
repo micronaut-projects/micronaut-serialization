@@ -19,8 +19,8 @@ import io.micronaut.core.annotation.AnnotationMetadata;
 import io.micronaut.core.reflect.ReflectionUtils;
 import io.micronaut.core.type.Argument;
 import io.micronaut.inject.ast.ClassElement;
-import io.micronaut.inject.ast.WildcardElement;
 import io.micronaut.serde.config.annotation.SerdeConfig;
+import io.micronaut.serde.processor.sourcegen.SerdeSourceGenArgumentTypes;
 import io.micronaut.serde.util.SerdeArgumentConstants;
 import io.micronaut.sourcegen.model.ClassTypeDef;
 import io.micronaut.sourcegen.model.ExpressionDef;
@@ -31,7 +31,6 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
@@ -105,9 +104,9 @@ final class RecordSerdeSourceGenUtils {
     }
 
     static ExpressionDef argumentExpression(ClassElement classElement) {
-        ClassElement argumentType = normalizeArgumentType(classElement);
+        ClassElement argumentType = SerdeSourceGenArgumentTypes.normalize(classElement);
         Map<String, ClassElement> typeArgumentsByName = argumentType.getTypeArguments();
-        List<? extends ClassElement> typeArguments = resolveTypeArguments(argumentType);
+        List<? extends ClassElement> typeArguments = SerdeSourceGenArgumentTypes.typeArguments(argumentType);
         if (!typeArguments.isEmpty()) {
             List<ExpressionDef> typeArgumentExpressions = new ArrayList<>(typeArguments.size());
             if (typeArgumentsByName.size() == typeArguments.size()) {
@@ -138,12 +137,12 @@ final class RecordSerdeSourceGenUtils {
     }
 
     private static ExpressionDef typeVariableArgumentExpression(String variableName, ClassElement classElement) {
-        ClassElement argumentType = normalizeArgumentType(classElement);
+        ClassElement argumentType = SerdeSourceGenArgumentTypes.normalize(classElement);
         Map<String, ClassElement> typeArgumentsByName = argumentType.getTypeArguments();
-        List<? extends ClassElement> typeArguments = resolveTypeArguments(argumentType);
+        List<? extends ClassElement> typeArguments = SerdeSourceGenArgumentTypes.typeArguments(argumentType);
         if (typeArguments.isEmpty()) {
             return ClassTypeDef.of(Argument.class)
-                .invokeStatic(ARGUMENT_OF_TYPE_VARIABLE_METHOD, ExpressionDef.constant(TypeDef.erasure(argumentType)), ExpressionDef.constant(variableName));
+                .invokeStatic(ARGUMENT_OF_TYPE_VARIABLE_METHOD, classExpression(argumentType), ExpressionDef.constant(variableName));
         }
         List<ExpressionDef> typeArgumentExpressions = new ArrayList<>(typeArguments.size());
         if (typeArgumentsByName.size() == typeArguments.size()) {
@@ -158,7 +157,7 @@ final class RecordSerdeSourceGenUtils {
         return ClassTypeDef.of(Argument.class)
             .invokeStatic(
                 ARGUMENT_OF_TYPE_VARIABLE_WITH_TYPE_PARAMETERS_METHOD,
-                ExpressionDef.constant(TypeDef.erasure(argumentType)),
+                classExpression(argumentType),
                 ExpressionDef.constant(variableName),
                 ExpressionDef.constant(variableName),
                 ClassTypeDef.of(AnnotationMetadata.class).getStaticField(EMPTY_ANNOTATION_METADATA_FIELD),
@@ -216,22 +215,9 @@ final class RecordSerdeSourceGenUtils {
     }
 
     static ExpressionDef defaultValueExpression(ClassElement classElement, boolean nonNullCollectionDefault) {
-        switch (classElement.getName()) {
-            case "java.util.Optional":
-                return ClassTypeDef.of(Optional.class).invokeStatic(OPTIONAL_EMPTY_METHOD);
-            case "java.util.OptionalInt":
-                return ClassTypeDef.of(OptionalInt.class).invokeStatic(OPTIONAL_INT_EMPTY_METHOD);
-            case "java.util.OptionalDouble":
-                return ClassTypeDef.of(OptionalDouble.class).invokeStatic(OPTIONAL_DOUBLE_EMPTY_METHOD);
-            case "java.util.OptionalLong":
-                return ClassTypeDef.of(OptionalLong.class).invokeStatic(OPTIONAL_LONG_EMPTY_METHOD);
-            default:
-        }
-        if (nonNullCollectionDefault) {
-            ExpressionDef emptyCollection = emptyCollectionExpression(classElement);
-            if (emptyCollection != null) {
-                return emptyCollection;
-            }
+        ExpressionDef nonNullDefault = nonNullDefaultValueExpression(classElement, nonNullCollectionDefault);
+        if (nonNullDefault != null) {
+            return nonNullDefault;
         }
         if (!classElement.isPrimitive() || classElement.isArray()) {
             return ExpressionDef.nullValue().cast(TypeDef.erasure(classElement));
@@ -246,6 +232,33 @@ final class RecordSerdeSourceGenUtils {
             case "byte", SHORT_TYPE, "int" -> ExpressionDef.constant(0).cast(TypeDef.erasure(classElement));
             default -> ExpressionDef.constant(0).cast(TypeDef.erasure(classElement));
         };
+    }
+
+    /**
+     * Whether an absent non-null component of the given type is initialized with a non-null value by
+     * {@link #defaultValueExpression(ClassElement, boolean)}: an empty optional, or an empty collection or
+     * map of an implementation assignable to the declared type.
+     *
+     * @param classElement The declared type
+     * @return {@code true} if the default of an absent non-null component of this type is not {@code null}
+     */
+    static boolean hasNonNullDefaultValue(ClassElement classElement) {
+        return nonNullDefaultValueExpression(classElement, true) != null;
+    }
+
+    private static @Nullable ExpressionDef nonNullDefaultValueExpression(ClassElement classElement, boolean nonNullCollectionDefault) {
+        switch (classElement.getName()) {
+            case "java.util.Optional":
+                return ClassTypeDef.of(Optional.class).invokeStatic(OPTIONAL_EMPTY_METHOD);
+            case "java.util.OptionalInt":
+                return ClassTypeDef.of(OptionalInt.class).invokeStatic(OPTIONAL_INT_EMPTY_METHOD);
+            case "java.util.OptionalDouble":
+                return ClassTypeDef.of(OptionalDouble.class).invokeStatic(OPTIONAL_DOUBLE_EMPTY_METHOD);
+            case "java.util.OptionalLong":
+                return ClassTypeDef.of(OptionalLong.class).invokeStatic(OPTIONAL_LONG_EMPTY_METHOD);
+            default:
+        }
+        return nonNullCollectionDefault ? emptyCollectionExpression(classElement) : null;
     }
 
     /**
@@ -321,54 +334,5 @@ final class RecordSerdeSourceGenUtils {
             default -> throw new IllegalArgumentException("Unsupported key metadata property: " + property);
         };
         return SERDE_CONFIG_TYPE.getStaticField(field);
-    }
-
-    private static List<? extends ClassElement> resolveTypeArguments(ClassElement classElement) {
-        Map<String, ClassElement> byName = classElement.getTypeArguments();
-        if (!byName.isEmpty()) {
-            return new ArrayList<>(byName.values());
-        }
-        return classElement.getBoundGenericTypes();
-    }
-
-    private static ClassElement normalizeArgumentType(ClassElement classElement) {
-        if (classElement.isPrimitive() && !classElement.isArray()) {
-            return switch (classElement.getName()) {
-                case BOOLEAN_TYPE -> ClassElement.of(Boolean.class);
-                case "byte" -> ClassElement.of(Byte.class);
-                case SHORT_TYPE -> ClassElement.of(Short.class);
-                case "char" -> ClassElement.of(Character.class);
-                case "int" -> ClassElement.of(Integer.class);
-                case "long" -> ClassElement.of(Long.class);
-                case FLOAT_TYPE -> ClassElement.of(Float.class);
-                case DOUBLE_TYPE -> ClassElement.of(Double.class);
-                default -> classElement;
-            };
-        }
-        if ("java.lang.Iterable".equals(classElement.getName())) {
-            ClassElement collectionType = ClassElement.of(Collection.class);
-            List<? extends ClassElement> iterableTypeArguments = resolveTypeArguments(classElement);
-            if (!iterableTypeArguments.isEmpty()) {
-                collectionType = collectionType.withTypeArguments(new ArrayList<>(iterableTypeArguments));
-            }
-            return collectionType;
-        }
-        if (classElement instanceof WildcardElement wildcardElement) {
-            if (!wildcardElement.getUpperBounds().isEmpty()) {
-                return normalizeArgumentType(wildcardElement.getUpperBounds().get(0));
-            }
-            if (!wildcardElement.getLowerBounds().isEmpty()) {
-                return normalizeArgumentType(wildcardElement.getLowerBounds().get(0));
-            }
-            return ClassElement.of(Object.class);
-        }
-        if (classElement.isTypeVariable()) {
-            List<? extends ClassElement> bounds = classElement.getBoundGenericTypes();
-            if (!bounds.isEmpty()) {
-                return normalizeArgumentType(bounds.get(0));
-            }
-            return ClassElement.of(Object.class);
-        }
-        return classElement;
     }
 }

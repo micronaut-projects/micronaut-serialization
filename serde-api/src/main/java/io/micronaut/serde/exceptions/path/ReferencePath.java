@@ -71,6 +71,7 @@ public sealed interface ReferencePath permits CollectionItemReferencePath, MapIt
     /**
      * @return The referenced argument
      */
+    @SuppressWarnings("java:S1452")
     Argument<?> getArgument();
 
 }

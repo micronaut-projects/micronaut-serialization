@@ -25,6 +25,7 @@ dependencies {
     testImplementation(mn.micronaut.inject.java.test)
     testImplementation(mnTest.micronaut.test.junit5)
     testImplementation(libs.protobuf.java)
+    testImplementation(mn.jackson.annotations)
 
     testImplementation(mnTest.junit.jupiter.params)
 

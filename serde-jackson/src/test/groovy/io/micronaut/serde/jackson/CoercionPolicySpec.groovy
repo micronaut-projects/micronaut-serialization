@@ -1,8 +1,10 @@
 package io.micronaut.serde.jackson
 
+import com.fasterxml.jackson.annotation.JsonFormat
 import com.fasterxml.jackson.annotation.JsonSubTypes
 import com.fasterxml.jackson.annotation.JsonTypeInfo
 import io.micronaut.context.ApplicationContext
+import io.micronaut.json.tree.JsonNode
 import io.micronaut.serde.Decoder
 import io.micronaut.serde.LimitingStream
 import io.micronaut.serde.ObjectMapper
@@ -14,6 +16,10 @@ import org.intellij.lang.annotations.Language
 import spock.lang.Specification
 import spock.lang.Unroll
 import tools.jackson.core.json.JsonFactoryBuilder
+
+import java.time.Duration
+import java.time.Month
+import java.time.temporal.ChronoUnit
 
 class CoercionPolicySpec extends Specification {
 
@@ -255,6 +261,230 @@ class CoercionPolicySpec extends Specification {
         ctx.close()
     }
 
+    @Unroll
+    def 'strict mode reads a month from #json'() {
+        given:
+        def ctx = ApplicationContext.run(['micronaut.serde.deserialization.coercion-mode': 'STRICT'])
+        def mapper = ctx.getBean(ObjectMapper)
+
+        expect:
+        mapper.readValue('{"month":' + json + '}', MonthHolder).month == Month.SEPTEMBER
+
+        cleanup:
+        ctx.close()
+
+        where:
+        json << ['9', '"9"', '"SEPTEMBER"']
+    }
+
+    @Unroll
+    def 'a numeric duration is read from #json with coercion mode #mode #settings'() {
+        given:
+        def ctx = ApplicationContext.run(['micronaut.serde.deserialization.coercion-mode': mode] + settings)
+        def mapper = ctx.getBean(ObjectMapper)
+        def read = { String input ->
+            try {
+                return mapper.readValue('{"duration":' + input + '}', DurationHolder).duration
+            } catch (SerdeException ignored) {
+                return 'error'
+            }
+        }
+
+        expect:
+        read(json) == expected
+
+        cleanup:
+        ctx.close()
+
+        where:
+        mode      | settings                                                         | json                      | expected
+        'STRICT'  | [:]                                                              | '123'                     | Duration.ofSeconds(123)
+        'STRICT'  | [:]                                                              | '123.456'                 | Duration.ofMillis(123456)
+        'STRICT'  | [:]                                                              | '"PT2M3.456S"'            | Duration.ofMillis(123456)
+        'STRICT'  | [:]                                                              | '"123"'                   | 'error'
+        'STRICT'  | [:]                                                              | '"123.456"'               | 'error'
+        'STRICT'  | [:]                                                              | 'true'                    | 'error'
+        'LENIENT' | [:]                                                              | '123'                     | Duration.ofSeconds(123)
+        'LENIENT' | [:]                                                              | '"PT2M3.456S"'            | Duration.ofMillis(123456)
+        'LENIENT' | [:]                                                              | '"123"'                   | Duration.ofSeconds(123)
+        'LENIENT' | [:]                                                              | '"P"'                     | 'error'
+        'STRICT'  | ['micronaut.serde.deserialization.accept-string-as-number': true] | '"123"'                   | Duration.ofSeconds(123)
+        'STRICT'  | ['micronaut.serde.deserialization.accept-string-as-number': true] | '123'                     | Duration.ofSeconds(123)
+        'STRICT'  | ['micronaut.serde.deserialization.accept-scalar-as-string': true] | '"123"'                   | 'error'
+        'STRICT'  | ['micronaut.serde.deserialization.accept-scalar-as-string': true] | '123.456'                 | Duration.ofMillis(123456)
+        'LENIENT' | [:]                                                              | '1700000000.123456789'    | Duration.ofSeconds(1700000000, 123456789)
+        'STRICT'  | [:]                                                              | '1700000000.123456789'    | Duration.ofSeconds(1700000000, 123456789)
+        'STRICT'  | [:]                                                              | '1e-9'                    | Duration.ofNanos(1)
+        'LENIENT' | [:]                                                              | '1e-9'                    | Duration.ofNanos(1)
+        'LENIENT' | [:]                                                              | '"1E+3"'                  | Duration.ofSeconds(1000)
+        'LENIENT' | [:]                                                              | '"1e99999999999"'         | 'error'
+        'LENIENT' | [:]                                                              | '"1e-2147483647"'         | Duration.ZERO
+        'LENIENT' | [:]                                                              | '"-1e-10"'                | Duration.ZERO
+        'LENIENT' | [:]                                                              | '"1.5e-9"'                | Duration.ofNanos(1)
+        'STRICT'  | [:]                                                              | '9223372036854775807'     | Duration.ofSeconds(Long.MAX_VALUE)
+        'STRICT'  | [:]                                                              | '9223372036854775808'     | 'error'
+        'LENIENT' | [:]                                                              | '9223372036854775808'     | 'error'
+    }
+
+    def 'a month is not read from the floating-point token in #document, either order around the discriminator, with coercion mode #mode'() {
+        given:
+        def ctx = ApplicationContext.run(['micronaut.serde.deserialization.coercion-mode': mode])
+        def mapper = ctx.getBean(ObjectMapper)
+
+        when:
+        mapper.readValue(document, Base)
+
+        then:
+        thrown SerdeException
+
+        cleanup:
+        ctx.close()
+
+        where:
+        [mode, document] << [['STRICT', 'LENIENT'], ['{"month":9e0,"type":"sub"}', '{"type":"sub","month":9e0}',
+                                                     '{"month":9.0,"type":"sub"}', '{"type":"sub","month":9.0}']].combinations()
+    }
+
+    @Unroll
+    def 'a month is not read from the floating-point token #json with coercion mode #mode'() {
+        given:
+        def ctx = ApplicationContext.run(['micronaut.serde.deserialization.coercion-mode': mode])
+        def mapper = ctx.getBean(ObjectMapper)
+
+        when:
+        mapper.readValue('{"month":' + json + '}', MonthHolder)
+
+        then:
+        thrown SerdeException
+
+        cleanup:
+        ctx.close()
+
+        where:
+        mode      | json
+        'STRICT'  | '9.0'
+        'LENIENT' | '9.0'
+        'STRICT'  | '9.5'
+        'LENIENT' | '9.5'
+    }
+
+    @Unroll
+    def 'a duration of #duration round trips with coercion mode #mode'() {
+        given:
+        def ctx = ApplicationContext.run(['micronaut.serde.deserialization.coercion-mode': mode])
+        def mapper = ctx.getBean(ObjectMapper)
+
+        when:
+        def seconds = new DurationHolder(duration: duration)
+        def millis = new MillisDurationHolder(duration: duration.truncatedTo(ChronoUnit.MILLIS))
+
+        then:
+        mapper.readValue(mapper.writeValueAsString(seconds), DurationHolder).duration == seconds.duration
+        mapper.readValue(mapper.writeValueAsString(millis), MillisDurationHolder).duration == millis.duration
+
+        cleanup:
+        ctx.close()
+
+        where:
+        [mode, duration] << [['STRICT', 'LENIENT'], [Duration.ofNanos(1), Duration.ofSeconds(1700000000, 123456789),
+                                                     Duration.ofMillis(Long.MAX_VALUE), Duration.ofMillis(Long.MIN_VALUE)]].combinations()
+    }
+
+    @Unroll
+    def 'a decimal duration in a subtype keeps its precision from #json with coercion mode #mode'() {
+        given:
+        def ctx = ApplicationContext.run(['micronaut.serde.deserialization.coercion-mode': mode])
+        def mapper = ctx.getBean(ObjectMapper)
+
+        expect: 'decoded through the subtype decoder, or buffered until the discriminator is read'
+        mapper.readValue(json, Base).duration == Duration.ofSeconds(1700000000, 123456789)
+
+        cleanup:
+        ctx.close()
+
+        where:
+        [mode, json] << [['STRICT', 'LENIENT'], ['{"type":"sub","duration":1700000000.123456789}',
+                                                 '{"duration":1700000000.123456789,"type":"sub"}']].combinations()
+    }
+
+    def 'a decimal buffered before the discriminator keeps its digits for a BigDecimal and is the double it was for any other reader'() {
+        given:
+        def ctx = ApplicationContext.run()
+        def mapper = ctx.getBean(ObjectMapper)
+
+        when:
+        Base buffered = mapper.readValue('{"amount":1700000000.123456789,"any":1700000000.123456789,"ratio":1700000000.123456789,"tree":{"v":[1700000000.123456789]},"type":"sub"}', Base)
+        Base streamed = mapper.readValue('{"type":"sub","amount":1700000000.123456789,"any":1700000000.123456789,"ratio":1700000000.123456789,"tree":{"v":[1700000000.123456789]}}', Base)
+
+        then:
+        buffered.amount == new BigDecimal('1700000000.123456789')
+        buffered.amount.class == BigDecimal
+        buffered.any == streamed.any
+        buffered.any.class == streamed.any.class
+        buffered.ratio == streamed.ratio
+        buffered.tree == streamed.tree
+        buffered.tree.get("v").get(0).numberValue.class == streamed.tree.get("v").get(0).numberValue.class
+
+        and: 'a decimal past the range of a double keeps its digits too'
+        mapper.readValue('{"amount":1e-324,"type":"sub"}', Base).amount == new BigDecimal('1e-324')
+        mapper.readValue('{"amount":1e309,"type":"sub"}', Base).amount == new BigDecimal('1e309')
+
+        and: 'a decimal keeps its scale in either order'
+        mapper.readValue('{"amount":1.2300,"type":"sub"}', Base).amount.scale() == 4
+        mapper.readValue('{"type":"sub","amount":1.2300}', Base).amount.scale() == 4
+        mapper.readValue('{"amount":1.2300,"type":"sub"}', Base).amount == new BigDecimal('1.2300')
+
+        cleanup:
+        ctx.close()
+    }
+
+    def 'a single element array is a millisecond duration if single value arrays are unwrapped (#unwrap), in #mode mode, whether streamed or buffered'() {
+        given:
+        def ctx = ApplicationContext.run(['micronaut.serde.deserialization.coercion-mode': mode, 'micronaut.serde.deserialization.unwrap-single-value-arrays': unwrap])
+        def mapper = ctx.getBean(ObjectMapper)
+
+        when:
+        def streamed = readOrNull { mapper.readValue('{"duration":[123]}', MillisDurationHolder).duration }
+        def decimal = readOrNull { mapper.readValue('{"duration":[1.5]}', MillisDurationHolder).duration }
+        def buffered = readOrNull { mapper.readValue('{"millis":[123],"type":"sub"}', Base).millis }
+
+        then:
+        streamed == (unwrap ? Duration.ofMillis(123) : null)
+        decimal == (unwrap ? Duration.ofMillis(1500) : null)
+        buffered == (unwrap ? Duration.ofMillis(123) : null)
+
+        cleanup:
+        ctx.close()
+
+        where:
+        [mode, unwrap] << [['STRICT', 'LENIENT'], [true, false]].combinations()
+    }
+
+    private static Duration readOrNull(Closure<Duration> reader) {
+        try {
+            return reader.call()
+        } catch (SerdeException _) {
+            return null
+        }
+    }
+
+    @Serdeable
+    static class DurationHolder {
+        @JsonFormat(shape = JsonFormat.Shape.NUMBER)
+        Duration duration
+    }
+
+    @Serdeable
+    static class MillisDurationHolder {
+        @JsonFormat(shape = JsonFormat.Shape.NUMBER_INT)
+        Duration duration
+    }
+
+    @Serdeable
+    static class MonthHolder {
+        Month month
+    }
+
     @Serdeable
     static class Plain {
         Integer number
@@ -269,6 +499,15 @@ class CoercionPolicySpec extends Specification {
     static abstract class Base {
         Integer number
         String text
+        @JsonFormat(shape = JsonFormat.Shape.NUMBER)
+        Duration duration
+        BigDecimal amount
+        @JsonFormat(shape = JsonFormat.Shape.NUMBER_INT)
+        Duration millis
+        Month month
+        Object any
+        double ratio
+        JsonNode tree
     }
 
     @Serdeable

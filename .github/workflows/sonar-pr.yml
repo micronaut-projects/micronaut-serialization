@@ -109,6 +109,7 @@ jobs:
                 echo "::error::'${requested_sha}' is not a commit SHA."
                 exit 1
                 ;;
+              *) ;;
             esac
             if [ "${#requested_sha}" -ne 40 ]; then
               echo "::error::'${requested_sha}' is abbreviated. Pass the full 40 character SHA, which 'gh pr view ${PR_NUMBER} --json headRefOid' will print."
@@ -250,14 +251,14 @@ jobs:
       # and the job's token is `contents: read`. Kept because dropping it makes
       # release resolution flaky against the GitHub API rate limit.
       - name: "🔧 Setup GraalVM CE"
-        uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173 # v1
+        uses: graalvm/setup-graalvm@60e76998d25690099182b796e99b8804da582d90 # v1
         with:
           distribution: 'graalvm'
           java-version: '25'
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: "🔧 Setup Gradle"
-        uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
 
       - name: "❓ Optional setup step"
         run: |
@@ -274,6 +275,12 @@ jobs:
       - name: "🛠 Build with Gradle"
         run: |
           ./gradlew check jacocoReport --no-daemon --continue
+
+      - name: "Test the vulnerability audit filter"
+        run: |
+          if [ -f .github/scripts/test-vulnerability-audit.sh ]; then
+            bash .github/scripts/test-vulnerability-audit.sh
+          fi
 
       # Analysis is a second Gradle invocation rather than `check jacocoReport
       # sonar` in one, matching gradle.yml, for two reasons. `sonar` needs

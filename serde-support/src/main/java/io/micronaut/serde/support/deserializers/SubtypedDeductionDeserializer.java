@@ -80,6 +80,7 @@ final class SubtypedDeductionDeserializer implements Deserializer<Object> {
         }
     }
 
+    @SuppressWarnings("java:S3776")
     private Deserializer<Object> findDeserializer(Decoder objectDecoder) throws IOException {
         KeysAwareDecoder keysAwareDecoder = KeysAwareDecoder.of(objectDecoder);
         Map<String, DeserBeanSubtypeInfo.SubtypeDef<?>> subtypes = new LinkedHashMap<>(subtypeInfo.subtypes());

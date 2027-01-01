@@ -38,6 +38,7 @@ public sealed interface MapItemReferencePath extends ReferencePath permits Defau
     /**
      * @return The map argument
      */
+    @SuppressWarnings("java:S1452")
     Argument<?> mapArgument();
 
     /**

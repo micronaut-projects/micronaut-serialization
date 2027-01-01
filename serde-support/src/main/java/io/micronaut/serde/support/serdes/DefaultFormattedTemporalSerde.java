@@ -26,6 +26,7 @@ import io.micronaut.serde.config.SerdeConfiguration;
 import io.micronaut.serde.config.SerializationConfiguration;
 import io.micronaut.serde.exceptions.SerdeException;
 import io.micronaut.serde.support.util.SerdeFeatures;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.time.DateTimeException;
@@ -49,12 +50,22 @@ import static io.micronaut.serde.config.SerdeConfiguration.TimeShape.STRING;
 public abstract sealed class DefaultFormattedTemporalSerde<T extends TemporalAccessor> implements TemporalSerde<T> permits LocalDateSerde, LocalDateTimeSerde, NumericSupportTemporalSerde {
 
     private final DateTimeFormatter stringFormatter;
+    private final boolean isoFastPath;
 
     /**
      * @param stringFormatter The resolved string formatter
      */
     protected DefaultFormattedTemporalSerde(DateTimeFormatter stringFormatter) {
+        this(stringFormatter, null);
+    }
+
+    /**
+     * @param stringFormatter The resolved string formatter
+     * @param isoFormatter    The JDK formatter that {@link #formatIso} and {@link #parseIso} reproduce
+     */
+    DefaultFormattedTemporalSerde(DateTimeFormatter stringFormatter, @Nullable DateTimeFormatter isoFormatter) {
         this.stringFormatter = stringFormatter;
+        this.isoFastPath = isoFormatter != null && stringFormatter == isoFormatter;
     }
 
     protected static Optional<DateTimeFormatter> createFormatter(SerdeConfiguration configuration) {
@@ -68,24 +79,23 @@ public abstract sealed class DefaultFormattedTemporalSerde<T extends TemporalAcc
                 .orElse(formatter));
     }
 
-    private static SerdeConfiguration.TimeShape serializationTimeShape(SerdeConfiguration configuration, FormatConfiguration.Shape shape) {
+    /**
+     * As Jackson 3.3 does, a numeric shape writes a decimal number of seconds when timestamps are written in
+     * nanoseconds, and an integer number of milliseconds when they are not.
+     *
+     * @param configuration The configuration
+     * @param shape         The shape
+     * @param nanoseconds   Whether timestamps are written in nanoseconds
+     * @return The time shape
+     */
+    private static SerdeConfiguration.TimeShape serializationTimeShape(SerdeConfiguration configuration,
+                                                                       FormatConfiguration.Shape shape,
+                                                                       boolean nanoseconds) {
         return switch (shape) {
             case STRING -> STRING;
-            case NUMBER, NUMBER_FLOAT, ARRAY -> DECIMAL;
-            case NUMBER_INT -> INTEGER;
+            case NUMBER, NUMBER_FLOAT, NUMBER_INT, ARRAY -> nanoseconds ? DECIMAL : INTEGER;
             default -> configuration.getTimeWriteShape();
         };
-    }
-
-    private static SerdeConfiguration.NumericTimeUnit serializationNumericUnit(FormatConfiguration format,
-                                                                               Set<SerializationConfiguration.Feature> features) {
-        if (format.shape() == FormatConfiguration.Shape.NUMBER_INT) {
-            return MILLISECONDS;
-        }
-        if (features.contains(SerializationConfiguration.Feature.WRITE_DATE_TIMESTAMPS_AS_NANOSECONDS)) {
-            return SECONDS;
-        }
-        return MILLISECONDS;
     }
 
     private static SerdeConfiguration.TimeShape deserializationTimeShape(SerdeConfiguration configuration, FormatConfiguration.Shape shape) {
@@ -97,12 +107,17 @@ public abstract sealed class DefaultFormattedTemporalSerde<T extends TemporalAcc
         };
     }
 
-    private static SerdeConfiguration.NumericTimeUnit deserializationNumericUnit(FormatConfiguration format,
-                                                                                 Set<DeserializationConfiguration.Feature> features) {
-        if (features.contains(DeserializationConfiguration.Feature.READ_DATE_TIMESTAMPS_AS_NANOSECONDS)) {
-            return SECONDS;
-        }
-        return MILLISECONDS;
+    /**
+     * The unit of a decimal that is read with a format. A numeric or array shape reads a decimal number of seconds, as
+     * Jackson 3.3 does, while any other shape falls back to the configured time shape, which the serializer writes in
+     * the unit of an integer, so it is read back in that unit.
+     */
+    private static SerdeConfiguration.NumericTimeUnit deserializationDecimalUnit(FormatConfiguration.Shape shape,
+                                                                                 SerdeConfiguration.NumericTimeUnit integerUnit) {
+        return switch (shape) {
+            case STRING, NUMBER, NUMBER_FLOAT, NUMBER_INT, ARRAY -> SECONDS;
+            default -> integerUnit;
+        };
     }
 
     private static SerdeConfiguration.NumericTimeUnit serializationNumericUnit(SerdeConfiguration.NumericTimeUnit numericUnit,
@@ -186,11 +201,12 @@ public abstract sealed class DefaultFormattedTemporalSerde<T extends TemporalAcc
         if (specific != this) {
             return specific;
         }
+        boolean nanoseconds = TemporalTimestamps.writeNanoseconds(type, format, encoderContext.getFeatures());
         return encoderContext.getSerdeConfiguration()
             .map(configuration -> createSpecificForSerialization(
                 stringFormatter(configuration, format, encoderContext.getFeatures()),
-                serializationTimeShape(configuration, format.shape()),
-                serializationNumericUnit(format, encoderContext.getFeatures()),
+                serializationTimeShape(configuration, format.shape(), nanoseconds),
+                nanoseconds ? SECONDS : MILLISECONDS,
                 format,
                 encoderContext.getFeatures()
             ))
@@ -204,11 +220,16 @@ public abstract sealed class DefaultFormattedTemporalSerde<T extends TemporalAcc
         if (specific != this) {
             return specific;
         }
+        // as Jackson 3.3 does, a decimal is a number of seconds, and an integer a number of seconds when timestamps
+        // are read in nanoseconds and of milliseconds when they are not
+        boolean nanoseconds = TemporalTimestamps.readNanoseconds(type, format, decoderContext.getFeatures());
+        SerdeConfiguration.NumericTimeUnit integerUnit = nanoseconds ? SECONDS : MILLISECONDS;
         return decoderContext.getSerdeConfiguration()
             .map(configuration -> createSpecificForDeserialization(
                 stringFormatter(configuration, format, Set.of()),
                 deserializationTimeShape(configuration, format.shape()),
-                deserializationNumericUnit(format, decoderContext.getFeatures()),
+                deserializationDecimalUnit(format.shape(), integerUnit),
+                integerUnit,
                 format,
                 decoderContext.getFeatures()
             ))
@@ -324,6 +345,26 @@ public abstract sealed class DefaultFormattedTemporalSerde<T extends TemporalAcc
     }
 
     /**
+     * Create the same serde with deserialization format-derived values, reading an integer in its own unit.
+     *
+     * @param stringFormatter The resolved string formatter
+     * @param timeWriteShape  The time write shape
+     * @param numericUnit     The numeric time unit
+     * @param integerUnit     The numeric time unit of an integer
+     * @param format          The format configuration
+     * @param features        The active deserialization features
+     * @return The updated serde
+     */
+    DefaultFormattedTemporalSerde<T> createSpecificForDeserialization(DateTimeFormatter stringFormatter,
+                                                                      SerdeConfiguration.TimeShape timeWriteShape,
+                                                                      SerdeConfiguration.NumericTimeUnit numericUnit,
+                                                                      SerdeConfiguration.NumericTimeUnit integerUnit,
+                                                                      FormatConfiguration format,
+                                                                      Set<DeserializationConfiguration.Feature> features) {
+        return createSpecificForDeserialization(stringFormatter, timeWriteShape, numericUnit, format, features);
+    }
+
+    /**
      * Create the same serde with deserialization configuration-derived values.
      *
      * @param stringFormatter The resolved string formatter
@@ -353,12 +394,20 @@ public abstract sealed class DefaultFormattedTemporalSerde<T extends TemporalAcc
      * @param value   The value to serialize
      */
     void serialize0(Encoder encoder, T value) throws IOException {
-        encoder.encodeString(stringFormatter.format(value));
+        String text = isoFastPath ? formatIso(value) : null;
+        encoder.encodeString(text == null ? stringFormatter.format(value) : text);
     }
 
     @Override
     public final T deserialize(Decoder decoder, DecoderContext decoderContext, Argument<? super T> type) throws IOException {
         String text = decoder.decodeString();
+        if (isoFastPath) {
+            // an ISO formatter never parses a plain number, so go to the numeric fallback without the exception
+            T value = parseNumber(text);
+            if (value != null) {
+                return value;
+            }
+        }
         try {
             return parseString(text);
         } catch (DateTimeException e) {
@@ -373,7 +422,43 @@ public abstract sealed class DefaultFormattedTemporalSerde<T extends TemporalAcc
      * @return The parsed value
      */
     T parseString(String text) {
+        if (isoFastPath) {
+            T value = parseIso(text);
+            if (value != null) {
+                return value;
+            }
+        }
         return stringFormatter.parse(text, query());
+    }
+
+    /**
+     * Formats like the ISO formatter given to the constructor, without the formatter.
+     *
+     * @param value The value
+     * @return The text, or {@code null} to use the formatter
+     */
+    @Nullable String formatIso(T value) {
+        return null;
+    }
+
+    /**
+     * Parses the plain shape of the ISO formatter given to the constructor, without the formatter.
+     *
+     * @param text The text
+     * @return The value, or {@code null} to use the formatter
+     */
+    @Nullable T parseIso(String text) {
+        return null;
+    }
+
+    /**
+     * Parses a plain number the way {@link #deserializeFallback} would, when the formatter is an ISO formatter.
+     *
+     * @param text The text
+     * @return The value, or {@code null} when the text is not a plain number
+     */
+    @Nullable T parseNumber(String text) {
+        return null;
     }
 
     /**

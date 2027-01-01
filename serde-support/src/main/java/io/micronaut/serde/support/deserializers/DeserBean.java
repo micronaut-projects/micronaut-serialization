@@ -50,6 +50,8 @@ import io.micronaut.serde.exceptions.InvalidPropertyFormatException;
 import io.micronaut.serde.exceptions.NullValueSerdeException;
 import io.micronaut.serde.exceptions.SerdeException;
 import io.micronaut.serde.exceptions.path.ReferencePath;
+import io.micronaut.serde.support.util.BeanInitializations;
+import io.micronaut.serde.support.util.ContextBoundSerdes;
 import io.micronaut.serde.support.util.DecoderValueKind;
 import io.micronaut.serde.support.util.DocumentIdUtil;
 import io.micronaut.serde.support.util.ObjectShapeSerdeHelper;
@@ -58,6 +60,7 @@ import io.micronaut.serde.support.util.SerdeArgumentConf;
 import io.micronaut.serde.support.util.SerdeFeatures;
 import io.micronaut.serde.support.util.SubtypeInfo;
 import io.micronaut.serde.util.GeneratedSerdeExceptionUtil;
+import io.micronaut.serde.util.DocumentContextTracker;
 import io.micronaut.serde.util.SerdePropertyAccess;
 import org.jspecify.annotations.Nullable;
 
@@ -66,7 +69,9 @@ import java.lang.reflect.Array;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -86,7 +91,7 @@ import java.util.function.Predicate;
  * @param <T> The generic type
  */
 @Internal
-final class DeserBean<T> {
+final class DeserBean<T> extends BeanInitializations.Bean {
     private static final String JK_PROP = "com.fasterxml.jackson.annotation.JsonProperty";
 
     // CHECKSTYLE:OFF
@@ -145,8 +150,13 @@ final class DeserBean<T> {
     // Annotation-derived features, resolved once to avoid per-call annotation lookups
     private final Set<DeserializationConfiguration.Feature> beanFeaturesWith;
     private final Set<DeserializationConfiguration.Feature> beanFeaturesWithout;
-    private volatile boolean initialized;
-    private volatile boolean initializing;
+    @Nullable
+    private final SerdeArgumentConf serdeArgumentConf;
+    /**
+     * Whether resolving constructor-time collaborators (such as an already-published subtype or naming strategy)
+     * bound this bean to the document context.
+     */
+    private final boolean constructorDocumentBound;
 
     // CHECKSTYLE:ON
 
@@ -167,7 +177,10 @@ final class DeserBean<T> {
                      @Nullable SerdeArgumentConf serdeArgumentConf)
         throws SerdeException {
 
+        // the constructor resolves the subtypes and the unwrapped creator parameters, which can bind the document
+        int constructorBindings = DocumentContextTracker.documentBindings(decoderContext);
         this.typeArguments = typeArguments;
+        this.serdeArgumentConf = serdeArgumentConf;
         AnnotationMetadata beanAnnotationMetadata = introspection.getAnnotationMetadata();
         this.beanFeaturesWith = SerdeFeatures.deserializationFeaturesWith(beanAnnotationMetadata);
         this.beanFeaturesWithout = SerdeFeatures.deserializationFeaturesWithout(beanAnnotationMetadata);
@@ -263,18 +276,24 @@ final class DeserBean<T> {
             final boolean isUnwrapped = annotationMetadata.hasAnnotation(SerdeConfig.SerUnwrapped.class);
             DeserBean<Object> unwrapped = null;
             if (isUnwrapped && !isUnwrappedMap(constructorArgument)) {
-                unwrapped = deserBeanRegistry.getDeserializableBean(
+                unwrapped = deserBeanRegistry.getOrCreateDeserializableBean(
                     serdeArgumentConf == null ? constructorWithPropertyArgument : serdeArgumentConf.extendArgumentWithPrefixSuffix(constructorWithPropertyArgument),
                     typeArguments,
                     decoderContext
                 );
             }
+            // A constructor argument named apart from its property is also read with the names the property is written
+            // with, such as one a naming strategy derives. A builder argument is the property itself.
+            String @Nullable [] propertyAliases = hasBuilder || isIgnored ? null : renamedPropertyNames(
+                serdeArgumentConf, introspection, constructorArguments, i, propertyName, decoderContext, entityPropertyNamingStrategy
+            );
             DerProperty<T, Object> derProperty = new DerProperty<>(
                 conversionService,
                 introspection,
                 i,
                 propertyName,
                 constructorWithPropertyArgument,
+                constructorWithPropertyArgument.getAnnotationMetadata(),
                 isIgnored ? null : introspection.getProperty(propertyName)
                     .or(() -> introspection.getProperty(constructorArgument.getName()))
                     .orElse(null),
@@ -284,7 +303,8 @@ final class DeserBean<T> {
                 isIgnored,
                 deserializationConfiguration,
                 failOnNullForPrimitives,
-                unresolvedTypeVariableName
+                unresolvedTypeVariableName,
+                propertyAliases
             );
             if (isUnwrapped) {
                 if (creatorUnwrapped == null) {
@@ -342,7 +362,10 @@ final class DeserBean<T> {
             BeanMethod<T, Object> anySetter = null;
             for (BeanMethod<T, Object> method : beanMethods) {
                 if (method.isAnnotationPresent(SerdeConfig.SerSetter.class)) {
-                    jsonSetters.add(method);
+                    // only a method of one argument sets a property: an introspected getter can carry the annotation of its field
+                    if (method.getArguments().length == 1) {
+                        jsonSetters.add(method);
+                    }
                 } else if (method.isAnnotationPresent(SerdeConfig.SerAnySetter.class) && ArrayUtils.isNotEmpty(method.getArguments())) {
                     anySetter = method;
                 } else if (method.isAnnotationPresent(SerdeConfig.SerValue.class) && ArrayUtils.isEmpty(method.getArguments())) {
@@ -395,7 +418,7 @@ final class DeserBean<T> {
 
                         DeserBean<Object> unwrapped = null;
                         if (isUnwrapped && !isUnwrappedMap(propertyArgument)) {
-                            unwrapped = deserBeanRegistry.getDeserializableBean(
+                            unwrapped = deserBeanRegistry.getOrCreateDeserializableBean(
                                 serdeArgumentConf == null ? propertyArgument : serdeArgumentConf.extendArgumentWithPrefixSuffix(propertyArgument),
                                 typeArguments,
                                 decoderContext
@@ -520,6 +543,8 @@ final class DeserBean<T> {
 
         simpleBean = isSimpleBean();
         recordLikeBean = isRecordLikeBean();
+        this.constructorDocumentBound = DocumentContextTracker.documentBindings(decoderContext) != constructorBindings;
+        setDocumentBound(this.constructorDocumentBound);
     }
 
     /**
@@ -653,26 +678,55 @@ final class DeserBean<T> {
 
     void initialize(ReentrantLock lock, Deserializer.DecoderContext decoderContext) throws SerdeException {
         // Double check locking
-        if (!initialized) {
+        if (!isInitialized()) {
             lock.lock();
             try {
-                if (!initialized && !initializing) {
-                    initializing = true;
-                    decoderContext = decoderContext.withFeatures(beanFeaturesWith, beanFeaturesWithout);
-                    try {
-                        initializeInternal(decoderContext);
-                        initialized = true;
-                    } finally {
-                        initializing = false;
-                    }
+                if (!isInitialized()) {
+                    BeanInitializations.initialize(this, bean -> bean.initializeInWave(decoderContext));
                 }
             } finally {
                 lock.unlock();
             }
         }
+        markDocumentBound(decoderContext);
     }
 
+    void initializeInWave(Deserializer.DecoderContext decoderContext) throws SerdeException {
+        Deserializer.DecoderContext beanContext = documentContext(decoderContext);
+        int bindings = DocumentContextTracker.documentBindings(beanContext);
+        initializeInternal(beanContext);
+        if (DocumentContextTracker.documentBindings(beanContext) != bindings) {
+            setDocumentBound(true);
+        }
+    }
+
+    void markDocumentBound(Deserializer.DecoderContext decoderContext) {
+        if (isDocumentBound()) {
+            DocumentContextTracker.markDocumentBound(decoderContext);
+        }
+    }
+
+    @Override
+    protected void onRollback() {
+        setDocumentBound(constructorDocumentBound);
+    }
+
+    @SuppressWarnings("java:S3776")
     private void initializeInternal(Deserializer.DecoderContext decoderContext) throws SerdeException {
+        if (creatorUnwrapped != null) {
+            for (DerProperty<T, Object> unwrappedProperty : creatorUnwrapped) {
+                if (unwrappedProperty.unwrapped != null) {
+                    initializeChild(unwrappedProperty.unwrapped, decoderContext);
+                }
+            }
+        }
+        if (unwrappedProperties != null) {
+            for (DerProperty<T, Object> unwrappedProperty : unwrappedProperties) {
+                if (unwrappedProperty.unwrapped != null) {
+                    initializeChild(unwrappedProperty.unwrapped, decoderContext);
+                }
+            }
+        }
         if (injectProperties != null) {
             for (DerProperty<T, Object> property : injectProperties.getProperties()) {
                 initProperty(property, decoderContext);
@@ -684,7 +738,10 @@ final class DeserBean<T> {
             }
         }
         if (anySetter != null) {
-            anySetter.deserializer = anySetter.valueType.equalsType(Argument.OBJECT_ARGUMENT) ? null : findDeserializer(decoderContext, anySetter.valueType);
+            Argument<Object> anySetterValueType = anySetter.valueType;
+            anySetter.deserializer = anySetterValueType.equalsType(Argument.OBJECT_ARGUMENT)
+                ? null
+                : ContextBoundSerdes.specialize(context -> findDeserializer(documentContext(context), anySetterValueType), decoderContext);
         }
         if (unwrappedProperties != null) {
             for (DerProperty<T, Object> unwrappedProperty : unwrappedProperties) {
@@ -697,6 +754,33 @@ final class DeserBean<T> {
                 initUnwrappedMap(unwrappedProperty, decoderContext);
             }
         }
+        if (subtypeInfo != null) {
+            for (DeserBeanSubtypeInfo.SubtypeDef<T> subtype : subtypeInfo.subtypes().values()) {
+                initializeSubtype(subtype, decoderContext);
+            }
+            initializeSubtype(subtypeInfo.defaultType(), decoderContext);
+        }
+    }
+
+    private void initializeSubtype(DeserBeanSubtypeInfo.@Nullable SubtypeDef<T> subtype,
+                                   Deserializer.DecoderContext decoderContext) throws SerdeException {
+        if (subtype != null) {
+            DeserBean<? extends T> subtypeBean = subtype.deserBean();
+            if (subtypeBean != null && subtypeBean != this) {
+                initializeChild(subtypeBean, decoderContext);
+            }
+        }
+    }
+
+    void ensureChildInitialized(DeserBean<?> child, Deserializer.DecoderContext decoderContext) throws SerdeException {
+        if (!child.isInitialized() && child != this) {
+            initializeChild(child, documentContext(decoderContext));
+        }
+    }
+
+    private void initializeChild(DeserBean<?> child, Deserializer.DecoderContext decoderContext) throws SerdeException {
+        BeanInitializations.initialize(child, bean -> bean.initializeInWave(decoderContext));
+        child.markDocumentBound(decoderContext);
     }
 
     /**
@@ -719,7 +803,9 @@ final class DeserBean<T> {
             ? (Argument<Object>) property.argument.getTypeVariable("V").orElse(Argument.OBJECT_ARGUMENT)
             : Argument.OBJECT_ARGUMENT;
         property.unwrappedValueType = valueType;
-        property.unwrappedValueDeserializer = valueType.equalsType(Argument.OBJECT_ARGUMENT) ? null : findDeserializer(decoderContext, valueType);
+        property.unwrappedValueDeserializer = valueType.equalsType(Argument.OBJECT_ARGUMENT)
+            ? null
+            : ContextBoundSerdes.specialize(context -> findDeserializer(documentContext(context), valueType), decoderContext);
     }
 
     private boolean isSimpleBean() {
@@ -756,25 +842,41 @@ final class DeserBean<T> {
         return true;
     }
 
+    /**
+     * The context a deserializer specialized again for a document is created with: the features of the bean argument
+     * and of the bean apply to it as they did to the context the bean was initialized with.
+     */
+    private Deserializer.DecoderContext documentContext(Deserializer.DecoderContext context) {
+        Deserializer.DecoderContext argumentContext = serdeArgumentConf == null ? context : serdeArgumentConf.withFeatures(context);
+        return argumentContext.withFeatures(beanFeaturesWith, beanFeaturesWithout);
+    }
+
     private void initProperty(DerProperty<T, Object> property, Deserializer.DecoderContext decoderContext) throws SerdeException {
         if (property.ignored) {
             return;
         }
-        Deserializer.DecoderContext propertyContext = decoderContext.withFeatures(property.featuresWith, property.featuresWithout);
-        property.deserializer = unwrapErrorCatching(property.format == null
-            ? findDeserializerWithoutFormat(propertyContext, property.argument)
-            : findDeserializer(propertyContext, property.argument, property.format));
-        if (property.format == null && !property.hasFeatureOverrides && property.deserializer instanceof DecoderValueKind.Provider decoderValueKind) {
-            property.decoderValueKind = decoderValueKind.decoderValueKind().code();
-            property.updateDirectModes();
-        }
+        ContextBoundSerdes.DeserializerFactory<Object> factory = context -> {
+            Deserializer.DecoderContext propertyContext = documentContext(context).withFeatures(property.featuresWith, property.featuresWithout);
+            return unwrapErrorCatching(property.format == null
+                ? findDeserializerWithoutFormat(propertyContext, property.argument)
+                : findDeserializer(propertyContext, property.argument, property.format));
+        };
+        // The bean keeps its property deserializers between documents: one that a serde bean bound to the context
+        // of this document is specialized again for the context of each document
+        property.deserializer = ContextBoundSerdes.specialize(factory, decoderContext);
+        property.decoderValueKind = property.format == null && !property.hasFeatureOverrides && property.deserializer instanceof DecoderValueKind.Provider decoderValueKind
+            ? decoderValueKind.decoderValueKind().code()
+            : DecoderValueKind.NONE_CODE;
+        property.updateDirectModes();
+        property.mergeDeserializer = null;
         if (property.merge
             && property.beanReadProperty != null
             && property.format == null
             && !property.hasFeatureOverrides
             && !property.argument.getType().isArray()
             && !(property.deserializer instanceof UpdatingDeserializer)) {
-            UpdatingDeserializer<Object> mergeDeserializer = ObjectShapeSerdeHelper.updatingObjectDeserializer(propertyContext, property.argument);
+            UpdatingDeserializer<Object> mergeDeserializer = ObjectShapeSerdeHelper.updatingObjectDeserializer(
+                decoderContext.withFeatures(property.featuresWith, property.featuresWithout), property.argument);
             if (mergeDeserializer != null) {
                 property.mergeDeserializer = unwrapErrorCatching(mergeDeserializer);
             }
@@ -792,8 +894,12 @@ final class DeserBean<T> {
     private PropertyNamingStrategy getPropertyNamingStrategy(AnnotationMetadata annotationMetadata,
                                                              Deserializer.DecoderContext decoderContext,
                                                              @Nullable PropertyNamingStrategy defaultNamingStrategy) throws SerdeException {
-        Class<? extends PropertyNamingStrategy> namingStrategyClass = annotationMetadata.classValue(SerdeConfig.class, SerdeConfig.RUNTIME_NAMING)
+        Class<? extends PropertyNamingStrategy> namingStrategyClass = annotationMetadata.classValue(SerdeConfig.class, SerdeConfig.DESERIALIZE_RUNTIME_NAMING)
             .orElse(null);
+        if (namingStrategyClass == null) {
+            namingStrategyClass = annotationMetadata.classValue(SerdeConfig.class, SerdeConfig.RUNTIME_NAMING)
+                .orElse(null);
+        }
         return namingStrategyClass == null ? defaultNamingStrategy : decoderContext.findNamingStrategy(namingStrategyClass);
     }
 
@@ -884,6 +990,10 @@ final class DeserBean<T> {
                                List<AnnotationMetadata> annotationMetadata,
                                @Nullable PropertyNamingStrategy namingStrategy) {
         for (AnnotationMetadata metadataElement : annotationMetadata) {
+            Optional<String> deserProp = metadataElement.stringValue(SerdeConfig.class, SerdeConfig.DESERIALIZE_PROPERTY_NAME);
+            if (deserProp.isPresent()) {
+                return deserProp.get();
+            }
             Optional<String> serde = metadataElement.stringValue(SerdeConfig.class, SerdeConfig.PROPERTY);
             if (serde.isPresent()) {
                 return serde.get();
@@ -1234,6 +1344,7 @@ final class DeserBean<T> {
          * decode-and-set a plain scalar property with one branch instead of re-deriving the
          * same decision from five flags on every property of every object.
          */
+        private boolean directStringSet;
         private boolean directNullableSet;
         private boolean directPrimitiveKeepDefault;
 
@@ -1263,10 +1374,12 @@ final class DeserBean<T> {
                 ignored,
                 deserializationConfiguration,
                 failOnNullForPrimitives,
-                unresolvedTypeVariableName
+                unresolvedTypeVariableName,
+                null
             );
         }
 
+        @SuppressWarnings("java:S3776")
         DerProperty(ConversionService conversionService,
                     BeanIntrospection<B> introspection,
                     int index,
@@ -1280,7 +1393,8 @@ final class DeserBean<T> {
                     boolean ignored,
                     DeserializationConfiguration deserializationConfiguration,
                     boolean failOnNullForPrimitives,
-                    @Nullable String unresolvedTypeVariableName) throws SerdeException {
+                    @Nullable String unresolvedTypeVariableName,
+                    String @Nullable [] extraAliases) throws SerdeException {
             this.introspection = introspection;
             this.index = index;
             this.ignored = ignored;
@@ -1338,9 +1452,12 @@ final class DeserBean<T> {
             this.unwrapped = unwrapped;
             this.unwrappedProperty = unwrappedProperty;
             this.isAnySetter = annotationMetadata.isAnnotationPresent(SerdeConfig.SerAnySetter.class);
-            final String[] aliases = annotationMetadata.stringValues(SerdeConfig.class, SerdeConfig.ALIASES);
-            if (ArrayUtils.isNotEmpty(aliases)) {
-                this.aliases = ArrayUtils.concat(aliases, property);
+            String[] declaredAliases = annotationMetadata.stringValues(SerdeConfig.class, SerdeConfig.ALIASES);
+            if (extraAliases != null) {
+                declaredAliases = ArrayUtils.concat(declaredAliases, extraAliases);
+            }
+            if (ArrayUtils.isNotEmpty(declaredAliases)) {
+                this.aliases = ArrayUtils.concat(declaredAliases, property);
             } else {
                 this.aliases = null;
             }
@@ -1451,34 +1568,21 @@ final class DeserBean<T> {
                 && !merge
                 && !explicitlyRequired;
             directNullableSet = plain && !primitive && !rejectsNullValue;
+            directStringSet = directNullableSet && decoderValueKind == DecoderValueKind.STRING_CODE;
             directPrimitiveKeepDefault = plain && primitive && !failOnNullForPrimitives && !rejectsNullValue;
         }
 
-        @SuppressWarnings("NullAway")
         void deserializeAndSetSimplePropertyValue(Decoder objectDecoder, Deserializer.DecoderContext decoderContext, B beanInstance) throws IOException {
+            if (directStringSet) {
+                setUnsafePropertyValue(beanInstance, decodeStringPropertyValue(objectDecoder));
+                return;
+            }
             if (directNullableSet) {
-                P value;
-                try {
-                    value = deserializeDirectValue(objectDecoder);
-                } catch (Exception e) {
-                    throw convertException(e, false);
-                }
-                try {
-                    setPropertyValue(beanInstance, value);
-                } catch (Exception e) {
-                    throw convertException(e, true); // Only convert exceptions from `setUnsafe`
-                }
+                setUnsafePropertyValue(beanInstance, deserializeDirectNullableValue(objectDecoder));
                 return;
             }
             if (directPrimitiveKeepDefault) {
-                try {
-                    P value = deserializeDirectNullableValue(objectDecoder);
-                    if (value != null) {
-                        setPropertyValue(beanInstance, value);
-                    }
-                } catch (Exception e) {
-                    throw convertException(e, true); // Only convert exceptions from `setUnsafe`
-                }
+                deserializeAndSetDirectPrimitiveKeepDefault(objectDecoder, beanInstance);
                 return;
             }
             if (!rejectsNullValue || decoderValueKind == DecoderValueKind.NONE_CODE) {
@@ -1502,7 +1606,26 @@ final class DeserBean<T> {
             }
         }
 
+        @SuppressWarnings("unchecked")
+        @Nullable
+        private P decodeStringPropertyValue(Decoder objectDecoder) throws IOException {
+            try {
+                return (P) objectDecoder.decodeStringNullable();
+            } catch (Exception e) {
+                throw convertException(e, false);
+            }
+        }
+
         @SuppressWarnings("NullAway")
+        private void setUnsafePropertyValue(B beanInstance, @Nullable P value) throws SerdeException {
+            try {
+                beanProperty.setUnsafe(beanInstance, value);
+            } catch (Exception e) {
+                throw convertException(e, true); // Only convert exceptions from `setUnsafe`
+            }
+        }
+
+        @SuppressWarnings({"NullAway", "java:S3776"})
         public void deserializeAndSetPropertyValue(Deserializer<P> deserializer,
                                                    Decoder objectDecoder,
                                                    Deserializer.DecoderContext decoderContext,
@@ -1690,7 +1813,7 @@ final class DeserBean<T> {
             return deserializeDirectPrimitiveValue(objectDecoder);
         }
 
-        @SuppressWarnings("NullAway")
+        @SuppressWarnings({"NullAway", "java:S3776"})
         private void deserializeAndSetDirectPrimitivePropertyValue(Decoder objectDecoder, B beanInstance) throws IOException {
             switch (decoderValueKind) {
                 case DecoderValueKind.BOOLEAN_CODE -> {
@@ -1801,6 +1924,17 @@ final class DeserBean<T> {
             }
         }
 
+        private void deserializeAndSetDirectPrimitiveKeepDefault(Decoder objectDecoder, B beanInstance) throws IOException {
+            P value = deserializeDirectNullableValue(objectDecoder);
+            if (value != null) {
+                try {
+                    setPropertyValue(beanInstance, value);
+                } catch (Exception e) {
+                    throw convertException(e, true);
+                }
+            }
+        }
+
         @Nullable
         private P deserializeDirectNullableValue(Decoder objectDecoder) throws IOException {
             try {
@@ -1830,6 +1964,7 @@ final class DeserBean<T> {
         }
 
         @Nullable
+        @SuppressWarnings("java:S3776")
         P deserializeConstructorValue(Deserializer<P> deserializer, Decoder objectDecoder, Deserializer.DecoderContext decoderContext) throws IOException {
             decoderContext = resolveFeatures(decoderContext);
             try {
@@ -1940,6 +2075,55 @@ final class DeserBean<T> {
             .filter(metadata -> !hasDifferentExplicitName(annotationMetadata, metadata))
             .orElse(AnnotationMetadata.EMPTY_METADATA);
         return new AnnotationMetadataHierarchy(propertyMetadata, annotationMetadata);
+    }
+
+    /**
+     * The names a constructor argument named apart from its property is read with as well: the name the property is
+     * written with, resolved like a written property, and its aliases, except for names that other constructor
+     * arguments are read with.
+     */
+    private String @Nullable [] renamedPropertyNames(@Nullable SerdeArgumentConf serdeArgumentConf,
+                                                     BeanIntrospection<T> introspection,
+                                                     Argument<?>[] constructorArguments,
+                                                     int index,
+                                                     String argumentName,
+                                                     Deserializer.DecoderContext decoderContext,
+                                                     @Nullable PropertyNamingStrategy entityPropertyNamingStrategy) throws SerdeException {
+        Argument<?> argument = constructorArguments[index];
+        if (findExplicitName(argument.getAnnotationMetadata()) == null) {
+            return null;
+        }
+        BeanProperty<T, ?> property = introspection.getProperty(argument.getName(), argument.getType()).orElse(null);
+        if (property == null) {
+            return null;
+        }
+        AnnotationMetadata propertyMetadata = property.getAnnotationMetadata();
+        // the name the property is written with: the serializer reads the property over its creator argument
+        AnnotationMetadata writtenMetadata = new AnnotationMetadataHierarchy(argument.getAnnotationMetadata(), propertyMetadata);
+        String propertyName = resolveName(serdeArgumentConf, property, writtenMetadata,
+            getPropertyNamingStrategy(writtenMetadata, decoderContext, entityPropertyNamingStrategy));
+        if (propertyName.equals(argumentName)
+            || !SerdePropertyAccess.canDeserialize(propertyMetadata)
+            || propertyMetadata.booleanValue(SerdeConfig.class, SerdeConfig.IGNORED).orElse(false)
+            || propertyMetadata.booleanValue(SerdeConfig.class, SerdeConfig.IGNORED_DESERIALIZATION).orElse(false)) {
+            return null;
+        }
+        // a name another constructor argument is read with stays that argument's
+        Set<String> otherArgumentNames = new HashSet<>();
+        for (int i = 0; i < constructorArguments.length; i++) {
+            if (i != index) {
+                Argument<?> other = constructorArguments[i];
+                AnnotationMetadata otherMetadata = resolveArgumentMetadata(introspection, other, other.getAnnotationMetadata());
+                otherArgumentNames.add(resolveName(serdeArgumentConf, other, otherMetadata,
+                    getPropertyNamingStrategy(otherMetadata, decoderContext, entityPropertyNamingStrategy)));
+            }
+        }
+        Set<String> names = new LinkedHashSet<>();
+        Collections.addAll(names, propertyMetadata.stringValues(SerdeConfig.class, SerdeConfig.ALIASES));
+        names.add(propertyName);
+        names.removeAll(otherArgumentNames);
+        names.remove(argumentName);
+        return names.isEmpty() ? null : names.toArray(String[]::new);
     }
 
     private static boolean hasDifferentExplicitName(AnnotationMetadata argumentMetadata, AnnotationMetadata propertyMetadata) {

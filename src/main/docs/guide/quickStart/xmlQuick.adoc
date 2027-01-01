@@ -98,6 +98,11 @@ Names, transient properties, ordering, enum lexical values, and `type` overrides
 [.lang-python]
 NOTE: The Jakarta XML Binding annotations are supported for Java, Kotlin and Groovy types. There is no Python example for them: a `@XmlElement(defaultValue = "...")` property written as a nil element reads back as `None` rather than the declared default, so use the Jackson XML annotations shown below from Python.
 
+[.multi-language-text.lang-scala]
+--
+NOTE: In Scala, annotate a `String` property that has an `@XmlElement(defaultValue = "...")` with `@NonNull` to read a nil element as the declared default. Without it, a nil element is read as `null`.
+--
+
 With the correct dependencies in place you can define an XML-serializable type:
 
 snippet::example.Book[project-base="doc-examples/example-stax-xml", source="main"]

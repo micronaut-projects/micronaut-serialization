@@ -8,9 +8,15 @@ import io.micronaut.json.tree.JsonNode
 import io.micronaut.serde.ObjectMapper
 import io.micronaut.serde.yaml.data.Book
 import io.micronaut.serde.yaml.data.MutableBook
+import io.micronaut.serde.yaml.data.Shape
+import io.micronaut.serde.yaml.data.Timing
+import io.micronaut.serde.yaml.data.TimedEvent
+import io.micronaut.serde.exceptions.SerdeException
 import io.micronaut.test.extensions.spock.annotation.MicronautTest
 import jakarta.inject.Inject
 import spock.lang.Specification
+
+import java.time.Duration
 
 @MicronautTest
 class YamlObjectMapperSpec extends Specification {
@@ -112,5 +118,77 @@ class YamlObjectMapperSpec extends Specification {
         flow.yamlConfiguration.is(configuration)
         flow.writeValueAsString(new Book("A", 1)) == "{title: A, pages: 1}\n"
         mapper.writeValueAsString(new Book("A", 1)) == "title: A\npages: 1\n"
+    }
+
+    def "a list property of a value nested in a map serializes (#1505)"() {
+        given:
+        def root = new Shape(type: 'object')
+            .addProperty('s', new Shape(type: 'integer', values: [1, 2]))
+            .addProperty('t', new Shape(type: 'integer', values: [3]))
+
+        when:
+        String yaml = mapper.writeValueAsString(root)
+
+        then:
+        yaml == """type: object
+properties:
+  s:
+    type: integer
+    values:
+    - 1
+    - 2
+  t:
+    type: integer
+    values:
+    - 3
+"""
+        mapper.readValue(yaml, Shape).properties.t.values == [3]
+    }
+
+    def "a duration in seconds keeps its nanoseconds and one in milliseconds stays an integer"() {
+        given:
+        def value = new Timing(Duration.ofSeconds(1700000000, 123456789), Duration.ofMillis(123))
+
+        expect: 'the decimal is read with its digits rather than as the double it parses to'
+        mapper.readValue(mapper.writeValueAsBytes(value), Timing) == value
+        mapper.readValue('seconds: 1700000000.123456789\nmillis: 123\n'.getBytes('UTF-8'), Timing) == value
+    }
+
+    def "a duration in seconds keeps its nanoseconds before and after the subtype discriminator: #yaml"() {
+        expect:
+        mapper.readValue(yaml.getBytes('UTF-8'), TimedEvent).after() == Duration.ofSeconds(1700000000, 123456789)
+
+        where:
+        yaml << ['type: started\nafter: 1700000000.123456789\n', 'after: 1700000000.123456789\ntype: started\n']
+    }
+
+    def "a single element sequence is a duration when single value arrays are unwrapped"() {
+        given:
+        def ctx = ApplicationContext.run(['micronaut.serde.deserialization.unwrap-single-value-arrays': true])
+        def yaml = ctx.getBean(YamlObjectMapper)
+
+        when:
+        def read = yaml.readValue('seconds: [1.5]\nmillis: [123]\n'.getBytes('UTF-8'), Timing)
+
+        then:
+        read == new Timing(Duration.ofMillis(1500), Duration.ofMillis(123))
+
+        cleanup:
+        ctx.close()
+    }
+
+    def "a single element sequence is rejected as a duration when single value arrays are not unwrapped"() {
+        given:
+        def ctx = ApplicationContext.run(['micronaut.serde.deserialization.unwrap-single-value-arrays': false])
+        def yaml = ctx.getBean(YamlObjectMapper)
+
+        when:
+        yaml.readValue('seconds: 1\nmillis: [123]\n'.getBytes('UTF-8'), Timing)
+
+        then:
+        thrown(SerdeException)
+
+        cleanup:
+        ctx.close()
     }
 }

@@ -21,25 +21,26 @@ import io.micronaut.core.beans.BeanIntrospection;
 import io.micronaut.core.beans.exceptions.IntrospectionException;
 import io.micronaut.core.type.Argument;
 import io.micronaut.core.util.CollectionUtils;
-import io.micronaut.core.util.SupplierUtil;
 import io.micronaut.serde.Decoder;
 import io.micronaut.serde.Deserializer;
+import io.micronaut.serde.Keys;
 import io.micronaut.serde.SerdeIntrospections;
 import io.micronaut.serde.UpdatingDeserializer;
 import io.micronaut.serde.config.DeserializationConfiguration;
 import io.micronaut.serde.config.SerdeConfiguration;
 import io.micronaut.serde.config.annotation.SerdeConfig;
 import io.micronaut.serde.exceptions.SerdeException;
+import io.micronaut.serde.support.util.BeanInitializations;
 import io.micronaut.serde.support.util.SerdeArgumentConf;
 import io.micronaut.serde.support.util.SubtypeInfo;
 import io.micronaut.serde.util.CustomizableDeserializer;
+import io.micronaut.serde.util.DocumentContextTracker;
 
 import java.io.IOException;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.locks.ReentrantLock;
-import java.util.function.Supplier;
+import java.util.concurrent.ConcurrentMap;
 
 /**
  * Implementation for deserialization of objects that uses introspection metadata.
@@ -50,13 +51,13 @@ import java.util.function.Supplier;
 @Internal
 public class ObjectDeserializer implements CustomizableDeserializer<Object>, DeserBeanRegistry {
     private final SerdeIntrospections introspections;
-    private final Map<DeserBeanKey, Supplier<DeserBean<?>>> deserBeanMap = new ConcurrentHashMap<>(50);
+    private final ConcurrentMap<DeserBeanKey, DeserBean<?>> deserBeanMap = new ConcurrentHashMap<>(50);
+    // The keys of the discriminator names, shared by the subtyped deserializers this registry creates per document
+    private final Map<String, Keys> discriminatorKeys = new ConcurrentHashMap<>();
     private final DeserializationConfiguration deserializationConfiguration;
     private final SerdeConfiguration serdeConfiguration;
     @Nullable
     private final SerdeDeserializationPreInstantiateCallback preInstantiateCallback;
-
-    private final ReentrantLock lock = new ReentrantLock();
 
     public ObjectDeserializer(SerdeIntrospections introspections,
                               DeserializationConfiguration deserializationConfiguration,
@@ -114,10 +115,11 @@ public class ObjectDeserializer implements CustomizableDeserializer<Object>, Des
         return !subtypeInfo.subtypes().isEmpty() || subtypeInfo.defaultType() != null;
     }
 
+    @SuppressWarnings("java:S3776")
     private Deserializer<Object> createSubtypeDeserializer(DecoderContext context,
                                                            DeserializationConfiguration deserializationConfiguration,
                                                            DeserBean<? super Object> deserBean,
-                                                           Argument<? super Object> type) {
+                                                           Argument<? super Object> type) throws SerdeException {
         DeserBeanSubtypeInfo<Object> subtypeInfo = Objects.requireNonNull(deserBean.subtypeInfo);
         SubtypeInfo info = subtypeInfo.info();
         SerdeConfig.SerSubtyped.DiscriminatorType discriminatorType = info.discriminatorType();
@@ -133,6 +135,7 @@ public class ObjectDeserializer implements CustomizableDeserializer<Object>, Des
                 hasUnresolved = true;
                 continue;
             }
+            deserBean.ensureChildInitialized(subtypeDeserBean, context);
             // Leaf subtypes may still carry SerSubtyped metadata (e.g. @BsonDiscriminator
             // on every level as required by the MongoDB POJO docs) without registering any
             // further children. Do not nest another subtype resolution pass for those.
@@ -150,6 +153,7 @@ public class ObjectDeserializer implements CustomizableDeserializer<Object>, Des
         if (defaultDeserializer == null && subtypeInfo.defaultType() != null) {
             DeserBean<?> defaultDeserBean = subtypeInfo.defaultType().deserBean();
             if (defaultDeserBean != null) {
+                deserBean.ensureChildInitialized(defaultDeserBean, context);
                 defaultDeserializer = findDeserializer(deserializationConfiguration, (DeserBean<? super Object>) defaultDeserBean, disallowUnwrap);
             }
         }
@@ -157,6 +161,9 @@ public class ObjectDeserializer implements CustomizableDeserializer<Object>, Des
         if (!hasUnresolved) {
             deserializerSubtypeInfo = resolved;
         } else {
+            // the subtypes with unresolved generics are resolved later, with the context of this call, so the
+            // deserializer is bound to this document
+            DocumentContextTracker.markDocumentBound(context);
             Deserializer<Object> finalDefaultDeserializer = defaultDeserializer;
             deserializerSubtypeInfo = new DeserializerSubtypeInfo<>() {
                 @Override
@@ -202,7 +209,8 @@ public class ObjectDeserializer implements CustomizableDeserializer<Object>, Des
             case WRAPPER_ARRAY ->
                 new WrappedArraySubtypedDeserializer(deserializerSubtypeInfo, deserBean.ignoreUnknown);
             case PROPERTY, EXISTING_PROPERTY ->
-                new SubtypedPropertyObjectDeserializer(deserializerSubtypeInfo);
+                new SubtypedPropertyObjectDeserializer(deserializerSubtypeInfo,
+                    discriminatorKeys.computeIfAbsent(info.discriminatorName(), Keys::create));
             case EXTERNAL_PROPERTY ->
                 new SubtypedExternalPropertyObjectDeserializer(deserializerSubtypeInfo);
         };
@@ -239,7 +247,24 @@ public class ObjectDeserializer implements CustomizableDeserializer<Object>, Des
     }
 
     @Override
-    public <T> DeserBean<T> getDeserializableBean(Argument<T> type, @Nullable Map<String, Argument<?>> typeArguments, DecoderContext decoderContext) throws SerdeException {
+    public <T> DeserBean<T> getDeserializableBean(Argument<T> type,
+                                                  @Nullable Map<String, Argument<?>> typeArguments,
+                                                  DecoderContext decoderContext) throws SerdeException {
+        return resolveDeserializableBean(type, typeArguments, decoderContext, true);
+    }
+
+    @Override
+    public <T> DeserBean<T> getOrCreateDeserializableBean(Argument<T> type,
+                                                          @Nullable Map<String, Argument<?>> typeArguments,
+                                                          DecoderContext decoderContext) throws SerdeException {
+        return resolveDeserializableBean(type, typeArguments, decoderContext, false);
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> DeserBean<T> resolveDeserializableBean(Argument<T> type,
+                                                       @Nullable Map<String, Argument<?>> typeArguments,
+                                                       DecoderContext decoderContext,
+                                                       boolean initialize) throws SerdeException {
         DeserializationConfiguration resolvedDeserializationConfiguration = decoderContext.getDeserializationConfiguration().orElse(deserializationConfiguration);
         SerdeArgumentConf serdeArgumentConf = type.getAnnotationMetadata().isEmpty() ?
             null : new SerdeArgumentConf(type.getAnnotationMetadata());
@@ -254,10 +279,13 @@ public class ObjectDeserializer implements CustomizableDeserializer<Object>, Des
             serdeArgumentConf
         );
         DecoderContext beanContext = decoderContext;
-        // Use suppliers to prevent recursive update because the lambda can call the same method again
-        Supplier<DeserBean<?>> deserBeanSupplier = deserBeanMap.computeIfAbsent(key, ignore -> SupplierUtil.memoizedNonEmpty(() -> createDeserBean(type, typeArguments, serdeArgumentConf, beanContext)));
-        DeserBean<?> deserBean = deserBeanSupplier.get();
-        deserBean.initialize(lock, beanContext);
+        DeserBean<?> deserBean = BeanInitializations.find(
+            deserBeanMap,
+            key,
+            () -> createDeserBean(type, typeArguments, serdeArgumentConf, beanContext),
+            initialize ? bean -> bean.initializeInWave(beanContext) : null
+        );
+        deserBean.markDocumentBound(beanContext);
         return (DeserBean<T>) deserBean;
     }
 

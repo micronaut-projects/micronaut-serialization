@@ -34,6 +34,7 @@ import java.util.Objects;
  * @since 3.1
  */
 @Internal
+@SuppressWarnings({"java:S3077", "java:S6218"}) // Keep the volatile array snapshot for the hot lookup path.
 public final class KeysSupport {
 
     private static final Object[][] EMPTY_CONTRIBUTIONS = new Object[0][];
@@ -154,6 +155,7 @@ public final class KeysSupport {
         private final StringIntMap keyToIndex;
         private volatile Object[][] contributedKeys;
 
+        @SuppressWarnings("java:S2637") // False positive: assigned from the constructor argument.
         private DefaultKeys(List<String> keys,
                             @Nullable List<KeyDescriptor> descriptors,
                             boolean caseInsensitive,
@@ -161,6 +163,7 @@ public final class KeysSupport {
             this.keys = keys;
             this.descriptors = descriptors;
             this.caseInsensitive = caseInsensitive;
+            this.contributedKeys = contributedKeys;
             this.keyToIndex = new StringIntMap(keys.size());
             for (int i = 0; i < keys.size(); i++) {
                 String key = normalize(keys.get(i));
@@ -168,7 +171,6 @@ public final class KeysSupport {
                     keyToIndex.put(key, i);
                 }
             }
-            this.contributedKeys = contributedKeys;
         }
 
         @Override
