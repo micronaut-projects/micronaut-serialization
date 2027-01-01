@@ -1036,6 +1036,13 @@ final class SpecificObjectDeserializer implements UpdatingDeserializer<Object> {
                     deserializer = findTypeVariableDeserializer(decoderContext, objectArgument, property, deserializer);
                 }
                 value = property.deserializeConstructorValue(deserializer, decoder, decoderContext);
+                if (value == null
+                    && property.forcesNullConstructorValue
+                    && property.defaultValue == null
+                    && !property.mustSetFieldForConstructor
+                    && !property.explicitlyRequiredForConstructor) {
+                    value = BeanIntrospection.FORCE_NULL;
+                }
             }
             if (value == null) {
                 property.setDefaultConstructorValue(decoderContext, values);
@@ -1360,7 +1367,7 @@ final class SpecificObjectDeserializer implements UpdatingDeserializer<Object> {
                     anyValuesDeserializer.bind(values);
                 }
                 if (conf.preInstantiateCallback != null) {
-                    conf.preInstantiateCallback.preInstantiate(introspection, values);
+                    ExplicitNulls.preInstantiate(conf.preInstantiateCallback, introspection, values);
                 }
                 if (allowNullInstance && objectArgument.isNullable() && allNull(values) && propertiesConsumer == null && anyValuesDeserializer == null) {
                     return null;
@@ -1380,7 +1387,7 @@ final class SpecificObjectDeserializer implements UpdatingDeserializer<Object> {
 
         private boolean allNull(Object[] values) {
             for (Object value : values) {
-                if (value != null) {
+                if (value != null && value != BeanIntrospection.FORCE_NULL) {
                     return false;
                 }
             }

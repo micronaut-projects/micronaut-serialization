@@ -1276,6 +1276,11 @@ final class DeserBean<T> extends BeanInitializations.Bean {
         public final boolean nullable;
         public final boolean primitive;
         public final boolean rejectsNullValue;
+        /**
+         * Whether a {@code null} read for the constructor parameter is passed as {@link BeanIntrospection#FORCE_NULL},
+         * so that the constructor does not replace it with the default value the parameter declares.
+         */
+        public final boolean forcesNullConstructorValue;
         public final boolean isAnySetter;
         @Nullable
         public final Class<?> @Nullable [] views;
@@ -1428,6 +1433,7 @@ final class DeserBean<T> extends BeanInitializations.Bean {
                 || type.equals(OptionalInt.class);
             this.mustSetField = (nonNull && !nullable) || optional;
             this.mustSetFieldForConstructor = mustSetField || (primitive && !nullable); // Kotlin primitives with defaults can be nullable
+            this.forcesNullConstructorValue = annotationMetadata.booleanValue(SerdeConfig.class, SerdeConfig.NULLABLE_WITH_DEFAULT).orElse(false);
 
             if (beanProperty != null) {
                 this.beanProperty = (UnsafeBeanWriteProperty<B, P>) beanProperty;
@@ -1554,7 +1560,8 @@ final class DeserBean<T> extends BeanInitializations.Bean {
 
         @SuppressWarnings("NullAway")
         public void deserializeAndSetConstructorValue(Decoder objectDecoder, Deserializer.DecoderContext decoderContext, Object[] values) throws IOException {
-            values[index] = deserializeConstructorValue(deserializer, objectDecoder, decoderContext);
+            P value = deserializeConstructorValue(deserializer, objectDecoder, decoderContext);
+            values[index] = value == null && forcesNullConstructorValue ? BeanIntrospection.FORCE_NULL : value;
         }
 
         @SuppressWarnings("NullAway")

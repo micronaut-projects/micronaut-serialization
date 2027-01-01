@@ -18,6 +18,7 @@ package io.micronaut.serde.processor;
 import io.micronaut.context.annotation.Executable;
 import io.micronaut.core.annotation.AnnotationClassValue;
 import io.micronaut.core.annotation.AnnotationMetadata;
+import io.micronaut.core.annotation.AnnotationUtil;
 import io.micronaut.core.annotation.AnnotationValue;
 import io.micronaut.core.annotation.Creator;
 import io.micronaut.core.annotation.Introspected;
@@ -1042,6 +1043,17 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
         return element.getSuperType().map(superType -> isTypeInHierarchy(superType, typeName, seen)).orElse(false);
     }
 
+    /**
+     * The nullability of the parameter itself cannot be used, a parameter with a default value is always nullable.
+     */
+    private static void markNullableParametersWithDefault(MethodElement constructor) {
+        for (ParameterElement parameter : constructor.getParameters()) {
+            if (parameter.hasDefault() && parameter.getAnnotationMetadata().hasAnnotation(AnnotationUtil.NULLABLE)) {
+                parameter.annotate(SerdeConfig.class, builder -> builder.member(SerdeConfig.NULLABLE_WITH_DEFAULT, true));
+            }
+        }
+    }
+
     private void visitClassInternal(ClassElement element, VisitorContext context, boolean isImport) {
         visitClassSubtypes(element, context);
 
@@ -1107,6 +1119,7 @@ public class SerdeAnnotationVisitor implements TypeElementVisitor<SerdeConfig, S
 
             final MethodElement primaryConstructor = element.getPrimaryConstructor().orElse(null);
             if (primaryConstructor != null) {
+                markNullableParametersWithDefault(primaryConstructor);
 
                 this.creatorMode = primaryConstructor.enumValue(Creator.class, "mode", SerdeConfig.SerCreatorMode.class)
                     .orElse(SerdeConfig.SerCreatorMode.PROPERTIES);
