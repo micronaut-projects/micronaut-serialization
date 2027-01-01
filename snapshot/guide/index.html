@@ -127,17 +127,19 @@
         
         <div class="toc-item" style="margin-left:10px" id="toc-item-cborQuick"><a href="#cborQuick"><strong>3.5</strong><span>CBOR</span></a></div>
         
-        <div class="toc-item" style="margin-left:10px" id="toc-item-csvQuick"><a href="#csvQuick"><strong>3.6</strong><span>CSV</span></a></div>
+        <div class="toc-item" style="margin-left:10px" id="toc-item-oracleJdbcQuick"><a href="#oracleJdbcQuick"><strong>3.6</strong><span>Oracle JDBC JSON Provider</span></a></div>
         
-        <div class="toc-item" style="margin-left:10px" id="toc-item-yamlQuick"><a href="#yamlQuick"><strong>3.7</strong><span>YAML</span></a></div>
+        <div class="toc-item" style="margin-left:10px" id="toc-item-csvQuick"><a href="#csvQuick"><strong>3.7</strong><span>CSV</span></a></div>
         
-        <div class="toc-item" style="margin-left:10px" id="toc-item-toonQuick"><a href="#toonQuick"><strong>3.8</strong><span>TOON</span></a></div>
+        <div class="toc-item" style="margin-left:10px" id="toc-item-yamlQuick"><a href="#yamlQuick"><strong>3.8</strong><span>YAML</span></a></div>
         
-        <div class="toc-item" style="margin-left:10px" id="toc-item-tomlQuick"><a href="#tomlQuick"><strong>3.9</strong><span>TOML</span></a></div>
+        <div class="toc-item" style="margin-left:10px" id="toc-item-toonQuick"><a href="#toonQuick"><strong>3.9</strong><span>TOON</span></a></div>
         
-        <div class="toc-item" style="margin-left:10px" id="toc-item-propertiesQuick"><a href="#propertiesQuick"><strong>3.10</strong><span>Java Properties</span></a></div>
+        <div class="toc-item" style="margin-left:10px" id="toc-item-tomlQuick"><a href="#tomlQuick"><strong>3.10</strong><span>TOML</span></a></div>
         
-        <div class="toc-item" style="margin-left:10px" id="toc-item-xmlQuick"><a href="#xmlQuick"><strong>3.11</strong><span>XML</span></a></div>
+        <div class="toc-item" style="margin-left:10px" id="toc-item-propertiesQuick"><a href="#propertiesQuick"><strong>3.11</strong><span>Java Properties</span></a></div>
+        
+        <div class="toc-item" style="margin-left:10px" id="toc-item-xmlQuick"><a href="#xmlQuick"><strong>3.12</strong><span>XML</span></a></div>
         
         <div class="toc-item" style="margin-left:0px" id="toc-item-jacksonAnnotations"><a href="#jacksonAnnotations"><strong>4</strong><span>Jackson Annotations</span></a></div>
         
@@ -2558,7 +2560,113 @@ These control token encoding details (for example minimal integer width). They d
 </div>
 </div>
 
-<h2 id="csvQuick"><a class="anchor" href="#csvQuick"></a>3.6 CSV</h2>
+<h2 id="oracleJdbcQuick"><a class="anchor" href="#oracleJdbcQuick"></a>3.6 Oracle JDBC JSON Provider</h2>
+
+<div class='contribute-btn'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-serialization/edit/3.3.x/src/main/docs/guide/quickStart/oracleJdbcQuick.adoc"'>
+        <i class='fa fa-pencil-square-o'></i> Improve this doc
+    </button>
+</div>
+
+
+<div class="paragraph">
+<p>Oracle JDBC can use Micronaut Serialization to bind Java objects to native Oracle <code>JSON</code> columns and read them back. The driver supplies the parser and generator for Oracle&#8217;s binary JSON format (OSON). Micronaut supplies the serializers and deserializers.</p>
+</div>
+<div class="paragraph">
+<p>Add the Oracle JDBC JSON module and an Oracle JDBC Thin driver version 23.6 or later. Enable the Micronaut Serialization annotation processor for your model classes as described in the <a href="#quickStart">Quick Start</a>.</p>
+</div>
+<div class="paragraph">
+<p>        <div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="gradle">implementation(<span class="hljs-string">"io.micronaut.serde:micronaut-serde-oracle-jdbc-json")</span></code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="maven">&lt;dependency&gt;
+    &lt;groupId&gt;io.micronaut.serde&lt;/groupId&gt;
+    &lt;artifactId&gt;micronaut-serde-oracle-jdbc-json&lt;/artifactId&gt;
+&lt;/dependency&gt;</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title"></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="pyronaut">[tool.pyronaut.dependencies]
+runtime = [
+    <span class="hljs-string">"io.micronaut.serde:micronaut-serde-oracle-jdbc-json"</span>,
+]</code></pre>
+</div>
+</div>
+</p>
+</div>
+<div class="paragraph">
+<p>For example, an application can store the following records:</p>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">@Serdeable
+record Book(String title, Edition edition) {
+}
+
+@Serdeable
+record Edition(int number) {
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Set the following connection property before calling <code>DriverManager.getConnection(url, properties)</code>. The driver discovers the <code>micronaut-serde</code> provider through <code>ServiceLoader</code> and uses Micronaut&#8217;s standalone serialization configuration.</p>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">properties.setProperty("oracle.jdbc.provider.json", "micronaut-serde");</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>For an application with custom serializer beans or serialization settings, configure the connection properties with the <a href="../api/io/micronaut/serde/oracle/jdbc/json/OracleJdbcJsonProviderConfiguration.html">OracleJdbcJsonProviderConfiguration</a> bean from its application context. For a connection pool, supply these properties when configuring the pool and keep the context running for the pool&#8217;s lifetime.</p>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">context.getBean(OracleJdbcJsonProviderConfiguration.class).configure(properties);</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Given an insert statement with one <code>JSON</code> parameter and a query that selects the same column, use the standard JDBC object methods:</p>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">var book = new Book("Dune", new Edition(2));
+try (var insert = connection.prepareStatement(insertSql)) {
+    insert.setObject(1, book, OracleType.JSON);
+    insert.executeUpdate();
+}
+try (var query = connection.prepareStatement(selectSql);
+     var rows = query.executeQuery()) {
+    assertTrue(rows.next());
+    assertEquals(book, rows.getObject(1, Book.class));
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The JDBC read method accepts a Java <code>Class</code>. To retain element type information for a collection, put the collection on a typed property such as <code>List&lt;Book&gt; books</code> in a serializable record. Applications that need a parameterized top-level target can use <a href="../api/io/micronaut/serde/oracle/jdbc/json/OracleJdbcJsonBinaryObjectMapper.html">OracleJdbcJsonBinaryObjectMapper</a> directly with a Micronaut <code>Argument</code>.</p>
+</div>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+With Oracle JDBC Thin 23.26.4, <code>getObject(column, Book.class)</code> can throw a <code>NullPointerException</code> when the entire <code>JSON</code> column is SQL <code>NULL</code>.
+If you only need rows with books, use <code>WHERE payload IS NOT NULL</code>.
+To keep rows with missing books, check <code>payload IS NULL</code> in the query and call the typed getter only when a value is present.
+</td>
+</tr>
+</table>
+</div>
+
+<h2 id="csvQuick"><a class="anchor" href="#csvQuick"></a>3.7 CSV</h2>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-serialization/edit/3.3.x/src/main/docs/guide/quickStart/csvQuick.adoc"'>
@@ -2982,7 +3090,7 @@ public class PersonController {
 </div>
 </div>
 
-<h2 id="yamlQuick"><a class="anchor" href="#yamlQuick"></a>3.7 YAML</h2>
+<h2 id="yamlQuick"><a class="anchor" href="#yamlQuick"></a>3.8 YAML</h2>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-serialization/edit/3.3.x/src/main/docs/guide/quickStart/yamlQuick.adoc"'>
@@ -4333,7 +4441,7 @@ class YamlBookController:
 </div>
 </div>
 
-<h2 id="toonQuick"><a class="anchor" href="#toonQuick"></a>3.8 TOON</h2>
+<h2 id="toonQuick"><a class="anchor" href="#toonQuick"></a>3.9 TOON</h2>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-serialization/edit/3.3.x/src/main/docs/guide/quickStart/toonQuick.adoc"'>
@@ -4721,7 +4829,7 @@ indent = 2</code></pre>
 </div>
 </div>
 
-<h2 id="tomlQuick"><a class="anchor" href="#tomlQuick"></a>3.9 TOML</h2>
+<h2 id="tomlQuick"><a class="anchor" href="#tomlQuick"></a>3.10 TOML</h2>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-serialization/edit/3.3.x/src/main/docs/guide/quickStart/tomlQuick.adoc"'>
@@ -4737,7 +4845,7 @@ indent = 2</code></pre>
 <p>See the <a href="https://micronaut-projects.github.io/micronaut-toml/latest/guide/#tomlQuick">Micronaut TOML serialization documentation</a> for dependency setup, the named TOML <a href="../api/io/micronaut/serde/ObjectMapper.html">ObjectMapper</a> bean, source-backed examples, mapper configuration, and TOML output layout.</p>
 </div>
 
-<h2 id="propertiesQuick"><a class="anchor" href="#propertiesQuick"></a>3.10 Java Properties</h2>
+<h2 id="propertiesQuick"><a class="anchor" href="#propertiesQuick"></a>3.11 Java Properties</h2>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-serialization/edit/3.3.x/src/main/docs/guide/quickStart/propertiesQuick.adoc"'>
@@ -4979,7 +5087,7 @@ Java <code>*.properties</code> documents require keys. Root objects can be writt
 </table>
 </div>
 
-<h2 id="xmlQuick"><a class="anchor" href="#xmlQuick"></a>3.11 XML</h2>
+<h2 id="xmlQuick"><a class="anchor" href="#xmlQuick"></a>3.12 XML</h2>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-serialization/edit/3.3.x/src/main/docs/guide/quickStart/xmlQuick.adoc"'>
