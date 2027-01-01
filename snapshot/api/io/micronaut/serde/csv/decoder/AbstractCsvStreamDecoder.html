@@ -124,7 +124,8 @@ delegate per-row scalar decoding to a child <a href="CsvDecoder.html" title="cla
 
 <p>Subclasses implement format-specific parsing (populating <a href="#currentRow"><code>currentRow</code></a>)
 in <a href="../../Decoder.html#decodeObject(io.micronaut.core.type.Argument)"><code>Decoder.decodeObject(Argument)</code></a>; all primitive <a href="../../Decoder.html" title="interface in io.micronaut.serde"><code>Decoder</code></a> methods are
-delegated to the current row decoder by default.</p></div>
+delegated to the current row decoder by default. A decoder reads one document and is not
+thread-safe.</p></div>
 <dl class="notes">
 <dt>Since:</dt>
 <dd>3.3.0</dd>
@@ -314,7 +315,7 @@ delegated to the current row decoder by default.</p></div>
 <section class="detail" id="currentRow">
 <h3>currentRow</h3>
 <div class="horizontal-scroll">
-<div class="member-signature"><span class="modifiers">protected volatile</span>&nbsp;<span class="return-type">@Nullable <a href="CsvDecoder.html" title="class in io.micronaut.serde.csv.decoder">CsvDecoder</a></span>&nbsp;<span class="element-name">currentRow</span></div>
+<div class="member-signature"><span class="modifiers">protected</span>&nbsp;<span class="return-type">@Nullable <a href="CsvDecoder.html" title="class in io.micronaut.serde.csv.decoder">CsvDecoder</a></span>&nbsp;<span class="element-name">currentRow</span></div>
 </div>
 </section>
 </li>
