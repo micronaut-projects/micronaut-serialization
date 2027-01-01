@@ -485,7 +485,7 @@ final class SpecificObjectDeserializer implements UpdatingDeserializer<Object> {
                     )
                 );
             }
-            Deserializer<Object> deserializer = Objects.requireNonNull(derProperty.deserializer);
+            Deserializer<Object> deserializer = derProperty.requireDeserializer();
             if (derProperty.unresolvedTypeVariableName != null) {
                 deserializer = findTypeVariableDeserializer(decoderContext, objectArgument, derProperty, deserializer);
             }
@@ -565,9 +565,10 @@ final class SpecificObjectDeserializer implements UpdatingDeserializer<Object> {
             } else {
                 Argument<?> argument = Argument.OBJECT_ARGUMENT;
                 try {
-                    if (anySetter.deserializer != null) {
+                    Deserializer<?> valueDeserializer = anySetter.valueDeserializer(deserBean.introspection.getBeanType());
+                    if (valueDeserializer != null) {
                         argument = anySetter.valueType;
-                        value = anySetter.deserializer.deserializeNullable(
+                        value = valueDeserializer.deserializeNullable(
                             decoder,
                             decoderContext,
                             anySetter.valueType
@@ -661,7 +662,7 @@ final class SpecificObjectDeserializer implements UpdatingDeserializer<Object> {
                     return true;
                 }
                 if (property.managedRef == null && !property.merge) {
-                    values[property.index] = property.deserializeValue(Objects.requireNonNull(property.deserializer), decoder, decoderContext);
+                    values[property.index] = property.deserializeValue(property.requireDeserializer(), decoder, decoderContext);
                 } else {
                     buffered[property.index] = decoder.decodeBuffer();
                 }
@@ -1031,7 +1032,7 @@ final class SpecificObjectDeserializer implements UpdatingDeserializer<Object> {
                     value = null;
                 }
             } else {
-                Deserializer<Object> deserializer = Objects.requireNonNull(property.deserializer);
+                Deserializer<Object> deserializer = property.requireDeserializer();
                 if (property.unresolvedTypeVariableName != null) {
                     deserializer = findTypeVariableDeserializer(decoderContext, objectArgument, property, deserializer);
                 }
@@ -1261,7 +1262,7 @@ final class SpecificObjectDeserializer implements UpdatingDeserializer<Object> {
             if (decoder.decodeNull()) {
                 value = null;
             } else {
-                Deserializer<Object> valueDeserializer = wrappedProperty.unwrappedValueDeserializer;
+                Deserializer<Object> valueDeserializer = wrappedProperty.requireUnwrappedValueDeserializer();
                 Argument<Object> valueType = valueDeserializer == null ? Argument.OBJECT_ARGUMENT : Objects.requireNonNull(wrappedProperty.unwrappedValueType);
                 try {
                     value = valueDeserializer == null

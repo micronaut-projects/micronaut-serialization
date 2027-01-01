@@ -24,7 +24,6 @@ import io.micronaut.serde.exceptions.InvalidPropertyFormatException;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
-import java.util.Objects;
 
 /**
  * A simple delegating deserializer.
@@ -55,7 +54,7 @@ final class DelegatingObjectDeserializer implements Deserializer<Object> {
             final DeserBean.DerProperty<Object, Object> creator = creatorParams.getNotConsumed().iterator().next();
             Object result;
             try {
-                Deserializer<Object> deserializer = Objects.requireNonNull(creator.deserializer);
+                Deserializer<Object> deserializer = creator.requireDeserializer();
                 result = deserializer.deserializeNullable(
                     decoder,
                     decoderContext,
