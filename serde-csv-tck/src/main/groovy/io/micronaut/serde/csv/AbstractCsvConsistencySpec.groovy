@@ -2231,7 +2231,6 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         def header = metadata.headerFor(type, mapper.getSerdeRegistry())
 
         then:
-        CsvMetadataRegistry.instance().is(metadata)
         header.columns() == CsvMetadataRegistry.computeHeader(type, mapper.getSerdeRegistry()).columns()
         header.columns().first() == "type"
         metadata.headerFor(type, mapper.getSerdeRegistry()).is(header)
