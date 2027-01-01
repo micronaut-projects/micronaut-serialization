@@ -19,6 +19,7 @@ import io.micronaut.context.ApplicationContext
 import io.micronaut.core.beans.BeanIntrospection
 import io.micronaut.core.type.Argument
 import io.micronaut.inject.qualifiers.Qualifiers
+import io.micronaut.serde.Decoder
 import io.micronaut.serde.ObjectMapper
 import io.micronaut.serde.config.SerdeConfiguration
 import io.micronaut.serde.csv.annotation.CsvFormat
@@ -2175,5 +2176,70 @@ abstract class AbstractCsvConsistencySpec extends Specification {
         def e = thrown(CsvException)
         e.message.contains("'attrs'")
         e.message.contains("columns")
+    }
+
+    void "properties hidden by the view and empty primitive cells keep their initial value"() {
+        given:
+        def publicMapper = (CsvObjectMapper) mapper.cloneWithViewClass(CsvViewBean.CsvViews.Public)
+
+        when:
+        def value = publicMapper.readAll("name,secret,revision\nAlice,changed,\n", CsvViewDefaults).first()
+
+        then:
+        value.name == "Alice"
+        value.secret == "initial"
+        value.revision == 7
+    }
+
+    void "the bean deserializer rejects a decoder that is not a CSV decoder"() {
+        given:
+        def objectDecoder = Stub(Decoder)
+        def decoder = Stub(Decoder) {
+            decodeNull() >> false
+            decodeObject(_) >> objectDecoder
+        }
+        def decoderContext = mapper.getSerdeRegistry().newDecoderContext(null)
+        def deserializer = new CsvBeanDeserializer(CsvBeanPerson, { format, line -> [] }, decoderContext)
+
+        when:
+        deserializer.deserialize(decoder, decoderContext, Argument.of(CsvBeanPerson))
+
+        then:
+        def e = thrown(CsvException)
+        e.message.contains("requires a CSV decoder")
+
+        cleanup:
+        decoderContext.close()
+    }
+
+    void "CsvHeader.forType uses the columns of a type without subtypes"() {
+        expect:
+        CsvHeader.forType(Argument.of(type), mapper.getSerdeRegistry()).columns() == columns
+
+        where:
+        type                 | columns
+        CsvAbsentWithColumns | ["id", "name"]
+        CsvBeanPerson        | ["name", "age"]
+    }
+
+    void "the metadata registry caches the header of a type"() {
+        given:
+        def metadata = context.getBean(CsvMetadataRegistry)
+        def type = Argument.of(CsvHeterogeneousAnimal)
+
+        when:
+        def header = metadata.headerFor(type, mapper.getSerdeRegistry())
+
+        then:
+        CsvMetadataRegistry.instance().is(metadata)
+        header.columns() == CsvMetadataRegistry.computeHeader(type, mapper.getSerdeRegistry()).columns()
+        header.columns().first() == "type"
+        metadata.headerFor(type, mapper.getSerdeRegistry()).is(header)
+    }
+
+    void "missing cells of a short row without a header are null"() {
+        expect:
+        mapper.readAll("1,Alice\n2\n", CsvAbsentShortRow).toList() ==
+            [new CsvAbsentShortRow("1", "Alice"), new CsvAbsentShortRow("2", null)]
     }
 }

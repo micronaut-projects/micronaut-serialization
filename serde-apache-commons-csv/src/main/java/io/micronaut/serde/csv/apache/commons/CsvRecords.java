@@ -57,18 +57,18 @@ public final class CsvRecords {
     }
 
     private static Map<String, @Nullable String> bindByName(Map<String, @Nullable String> byName, List<String> columns) {
-        Map<String, @Nullable String> map = new LinkedHashMap<>(columns.size());
+        Map<String, @Nullable String> map = LinkedHashMap.newLinkedHashMap(columns.size());
         for (String column : columns) {
             map.put(column, byName.get(column));
         }
         return map;
     }
 
-    private static Map<String, @Nullable String> bindByPosition(CSVRecord record, List<String> columns) {
-        int size = record.size();
-        Map<String, @Nullable String> map = new LinkedHashMap<>(columns.size());
+    private static Map<String, @Nullable String> bindByPosition(CSVRecord csvRecord, List<String> columns) {
+        int size = csvRecord.size();
+        Map<String, @Nullable String> map = LinkedHashMap.newLinkedHashMap(columns.size());
         for (int i = 0; i < columns.size(); i++) {
-            map.put(columns.get(i), i < size ? record.get(i) : null);
+            map.put(columns.get(i), i < size ? csvRecord.get(i) : null);
         }
         return map;
     }
