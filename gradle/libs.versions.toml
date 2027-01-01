@@ -48,7 +48,7 @@ jakarta-enterprise-cdi-api = "5.0.0"
 jakarta-json-tck = "2.1.1"
 jakarta-json-bind-tck = "3.0.4"
 jakarta-tck-sigtest = "2.7"
-weld-se = "5.1.7.Final"
+weld-se = "7.0.1.Final"
 
 [libraries]
 # Without a version: they take the KSP version of Micronaut core
