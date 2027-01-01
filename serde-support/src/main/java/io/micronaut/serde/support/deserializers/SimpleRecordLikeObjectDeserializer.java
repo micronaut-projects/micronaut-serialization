@@ -144,7 +144,7 @@ final class SimpleRecordLikeObjectDeserializer implements Deserializer<Object>, 
         Object obj;
         try {
             if (preInstantiateCallback != null) {
-                preInstantiateCallback.preInstantiate(introspection, params);
+                ExplicitNulls.preInstantiate(preInstantiateCallback, introspection, params);
             }
             obj = introspection.instantiate(strictNullable, params);
         } catch (InstantiationException e) {
