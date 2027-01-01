@@ -25,7 +25,8 @@ tasks.register("jakartaJsonTck") {
 if (System.getenv("SONAR_TOKEN") != null) {
     configure<SonarExtension> {
         properties {
-            property("sonar.exclusions", "**/example/**")
+            // risk-tier.py is synced from micronaut-project-template, so its findings are fixed there
+            property("sonar.exclusions", "**/example/**,.github/scripts/risk-tier.py")
             property("sonar.python.coverage.reportPaths", "build/coverage/vulnerability-audit.xml")
             property(
                 "sonar.coverage.exclusions",

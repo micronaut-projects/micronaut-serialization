@@ -61,6 +61,7 @@ abstract class MapDeserializer<K, V, M extends Map<K, @Nullable V>> implements D
         doDeserialize(decoder, decoderContext, mapType, map, false);
     }
 
+    @SuppressWarnings("java:S3776")
     protected final void doDeserialize(Decoder decoder,
                                        DecoderContext decoderContext,
                                        Argument<? super M> mapType,

@@ -222,6 +222,7 @@ public abstract class CsvObjectMapper implements ObjectMapper {
     protected abstract List<@Nullable String> decodeCsvLine(CsvFormatConfig format, String line) throws IOException;
 
     @Override
+    @SuppressWarnings("java:S2095") // The tree decoder owns no resources.
     public <T> @Nullable T readValueFromTree(JsonNode tree, Argument<T> type) throws IOException {
         JsonNodeDecoder decoder = JsonNodeDecoder.create(tree, streamLimits, coercionPolicy);
         // A tree has no cells: it is written by the serializers of the registry, so it is read by
@@ -502,6 +503,7 @@ public abstract class CsvObjectMapper implements ObjectMapper {
         );
     }
 
+    @SuppressWarnings("java:S3776")
     private <T> void writeValuesInternal(Iterable<? extends T> values,
                                          Argument<T> elementType,
                                          @Nullable CsvHeader header,

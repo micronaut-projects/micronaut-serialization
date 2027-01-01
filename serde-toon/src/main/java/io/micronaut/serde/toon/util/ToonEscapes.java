@@ -201,6 +201,7 @@ public final class ToonEscapes {
      * @return The unescaped string value
      * @throws SerdeException If the token contains an invalid or unterminated escape sequence
      */
+    @SuppressWarnings("java:S3776")
     public static String unquote(String quoted) throws SerdeException {
         String inner = quoted.substring(1, quoted.length() - 1);
         StringBuilder sb = new StringBuilder(inner.length());

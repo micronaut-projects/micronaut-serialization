@@ -53,11 +53,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @Named(CsvObjectMapper.CSV_MAPPER_NAME)
 public class JacksonCsvObjectMapper extends CsvObjectMapper {
 
-    /**
-     * Reused buffer for inline line encoding to avoid a fresh {@link ByteArrayOutputStream}
-     * allocation per inline cell.
-     */
-    private static final ThreadLocal<ByteArrayOutputStream> LINE_BUFFER = ThreadLocal.withInitial(() -> new ByteArrayOutputStream(256));
+    private static final int LINE_CAPACITY = 256;
 
     /**
      * Cached inline line schemas per format, bound to this mapper bean's lifetime instead of
@@ -116,8 +112,7 @@ public class JacksonCsvObjectMapper extends CsvObjectMapper {
     protected String encodeCsvLine(CsvFormatConfig format, List<@Nullable String> cells) {
         CsvSchema schema = lineSchema(format);
         CsvFactory factory = lineWriteFactory(format);
-        ByteArrayOutputStream baos = LINE_BUFFER.get();
-        baos.reset();
+        ByteArrayOutputStream baos = new ByteArrayOutputStream(LINE_CAPACITY);
         try (CsvGenerator gen = (CsvGenerator) factory.createGenerator(
                 JacksonCsvFormats.writeContext(schema, factory), baos)) {
             gen.writeStartArray();

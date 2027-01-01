@@ -248,6 +248,7 @@ public final class CsvBeanSerializer implements Serializer<Object> {
      * @param customMember The member of {@link SerdeConfig} that has the selected serde
      * @return The argument of the type to convert as
      */
+    @SuppressWarnings("java:S1452")
     static Argument<?> declaredAs(Argument<?> arg, String member, String customMember) {
         if (arg.getAnnotationMetadata().classValue(SerdeConfig.class, customMember).isPresent()) {
             return arg;
@@ -323,6 +324,7 @@ public final class CsvBeanSerializer implements Serializer<Object> {
      * @param argument The argument the property is serialized as
      * @param views    The views the property is restricted to
      */
+    @SuppressWarnings("java:S6218") // Never compared or used as a key.
     private record ColumnProperty(BeanProperty<?, ?> property, Argument<?> argument, Class<?> @Nullable [] views) {
 
         boolean isWritable(Serializer.EncoderContext context) {

@@ -66,6 +66,7 @@ final class WrappedObjectDeserializer implements Deserializer<Object> {
         return deserialize(decoder, context, type, true);
     }
 
+    @SuppressWarnings("java:S3776")
     private @Nullable Object deserialize(Decoder decoder,
                                          DecoderContext context,
                                          Argument<? super Object> type,

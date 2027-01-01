@@ -56,6 +56,7 @@ record DeserBeanSubtypeInfo<T>(
      * @param discriminatorValue The discriminator value
      * @return The {@link DeserBean}
      */
+    @SuppressWarnings("java:S1452")
     DeserBean<? extends T> findDeserBean(@Nullable String discriminatorValue) throws SerdeException {
         SubtypeDef<T> subtypeDef;
         if (discriminatorValue == null) {
@@ -82,6 +83,7 @@ record DeserBeanSubtypeInfo<T>(
     }
 
     @Nullable
+    @SuppressWarnings("java:S3776")
     static <T> DeserBeanSubtypeInfo<T> create(@Nullable SubtypeInfo subtypeInfo,
                                               BeanIntrospection<T> introspection,
                                               Deserializer.DecoderContext decoderContext,

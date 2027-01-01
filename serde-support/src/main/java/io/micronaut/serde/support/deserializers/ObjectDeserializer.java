@@ -115,6 +115,7 @@ public class ObjectDeserializer implements CustomizableDeserializer<Object>, Des
         return !subtypeInfo.subtypes().isEmpty() || subtypeInfo.defaultType() != null;
     }
 
+    @SuppressWarnings("java:S3776")
     private Deserializer<Object> createSubtypeDeserializer(DecoderContext context,
                                                            DeserializationConfiguration deserializationConfiguration,
                                                            DeserBean<? super Object> deserBean,

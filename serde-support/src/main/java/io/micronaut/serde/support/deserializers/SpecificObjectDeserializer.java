@@ -110,6 +110,7 @@ final class SpecificObjectDeserializer implements UpdatingDeserializer<Object> {
         return new SerdeException("Unsupported deserialize into immutable [" + type + "]");
     }
 
+    @SuppressWarnings("java:S3776")
     private @Nullable Object deserialize(Decoder decoder, DecoderContext decoderContext, Argument<? super Object> type, BeanDeserializer beanDeserializer) throws IOException {
         KeysAwareDecoder objectDecoder = KeysAwareDecoder.of(decoder.decodeObject(type));
 
@@ -176,6 +177,7 @@ final class SpecificObjectDeserializer implements UpdatingDeserializer<Object> {
         return instance;
     }
 
+    @SuppressWarnings("java:S3776")
     private @Nullable Object deserializeAwaitForExternalProperties(Decoder decoder,
                                                                    DecoderContext decoderContext,
                                                                    Argument<? super Object> type,
@@ -668,6 +670,7 @@ final class SpecificObjectDeserializer implements UpdatingDeserializer<Object> {
             return false;
         }
 
+        @SuppressWarnings("java:S3776")
         void injectProperties(Argument<? super Object> objectArgument,
                               Object instance,
                               DecoderContext decoderContext,
@@ -777,6 +780,7 @@ final class SpecificObjectDeserializer implements UpdatingDeserializer<Object> {
             }
         }
 
+        @SuppressWarnings("java:S3776")
         boolean tryConsumeAndSet(int keyIndex,
                                  Decoder decoder,
                                  DecoderContext decoderContext,
@@ -808,6 +812,7 @@ final class SpecificObjectDeserializer implements UpdatingDeserializer<Object> {
             return false;
         }
 
+        @SuppressWarnings("java:S3776")
         boolean tryConsumeUnknownAndSet(String propertyName,
                                         Decoder decoder,
                                         DecoderContext decoderContext,
@@ -867,6 +872,7 @@ final class SpecificObjectDeserializer implements UpdatingDeserializer<Object> {
             return false;
         }
 
+        @SuppressWarnings("java:S3776")
         void finalizeProperties(DecoderContext decoderContext,
                                 Argument<? super Object> objectArgument,
                                 Object instance,

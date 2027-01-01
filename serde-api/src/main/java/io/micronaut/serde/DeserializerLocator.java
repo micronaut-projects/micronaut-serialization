@@ -45,6 +45,7 @@ public interface DeserializerLocator {
      * @return The deserializer
      * @throws io.micronaut.serde.exceptions.SerdeException if no deserializer is found
      */
+    @SuppressWarnings("java:S1452")
     <T> Deserializer<? extends T> findDeserializer(Argument<? extends T> type)
             throws SerdeException;
 
@@ -55,6 +56,7 @@ public interface DeserializerLocator {
      * @return The deserializer
      * @throws io.micronaut.serde.exceptions.SerdeException if no deserializer is found
      */
+    @SuppressWarnings("java:S1452")
     default <T> Deserializer<? extends T> findDeserializer(Class<? extends T> type)
             throws SerdeException {
         return findDeserializer(Argument.of(type));

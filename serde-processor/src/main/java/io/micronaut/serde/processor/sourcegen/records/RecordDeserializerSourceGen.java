@@ -1002,7 +1002,7 @@ public final class RecordDeserializerSourceGen {
         );
     }
 
-    @SuppressWarnings("java:S107")
+    @SuppressWarnings({"java:S107", "java:S3776"})
     private StatementDef deserializeComponentDirect(VariableDef.This aThis,
                                                    ClassTypeDef deserializerClassTypeDef,
                                                    VariableDef objectDecoder,

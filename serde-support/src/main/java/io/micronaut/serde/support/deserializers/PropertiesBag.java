@@ -176,6 +176,7 @@ final class PropertiesBag<T> {
         return Keys.UNKNOWN_KEY;
     }
 
+    @SuppressWarnings("java:S3776")
     private KeyIndex buildKeyIndex(List<String> allKeys) {
         int keyCount = beanIntrospection.getBeanProperties().size();
         if (nameToPropertiesMapping != null) {

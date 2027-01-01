@@ -27,13 +27,15 @@ import io.micronaut.serde.support.util.SubtypeInfo;
 import jakarta.inject.Singleton;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Micronaut DI-managed registry for CSV metadata caches.
@@ -48,7 +50,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @Internal
 public class CsvMetadataRegistry {
 
-    private static volatile @Nullable CsvMetadataRegistry current;
+    private static final AtomicReference<@Nullable CsvMetadataRegistry> CURRENT = new AtomicReference<>();
 
     // Cache keyed by registry identity + element type to prevent cross-registry header reuse.
     // WeakHashMap keys allow SerdeRegistry instances to be garbage collected when their context
@@ -57,7 +59,7 @@ public class CsvMetadataRegistry {
         Collections.synchronizedMap(new WeakHashMap<>());
 
     public CsvMetadataRegistry() {
-        current = this;
+        CURRENT.set(this);
     }
 
     /**
@@ -67,7 +69,7 @@ public class CsvMetadataRegistry {
      * @return the current registry instance, or {@code null} if not yet initialised
      */
     public static @Nullable CsvMetadataRegistry instance() {
-        return current;
+        return CURRENT.get();
     }
 
     /**
@@ -106,44 +108,40 @@ public class CsvMetadataRegistry {
             subtypes = List.of();
         }
         if (subtypes.isEmpty()) {
-            List<String> cols = CsvIntrospection.columnsFor(rawType);
-            if (cols.isEmpty()) {
-                cols = CsvIntrospection.propertyNamesFor(rawType);
-            }
+            List<String> cols = columnsOrPropertyNames(rawType);
             return new CsvHeader(cols.isEmpty() ? List.of(rawType.getSimpleName().toLowerCase()) : cols, CsvFormat.Header.PRESENT);
         }
-        List<String> union = new ArrayList<>();
+        Set<String> union = new LinkedHashSet<>();
         // First, collect discriminator column from parent/subtype metadata
-        String discriminatorColumn = null;
-        BeanIntrospection<?> parentIntrospection = null;
-        try {
-            parentIntrospection = BeanIntrospector.SHARED.findIntrospection(rawType).orElse(null);
-            if (parentIntrospection != null) {
-                SubtypeInfo info = SubtypeInfo.createForType(parentIntrospection.getAnnotationMetadata());
-                if (info != null) {
-                    discriminatorColumn = info.discriminatorName();
-                }
-            }
-        } catch (Exception ignored) {
-        }
+        String discriminatorColumn = discriminatorColumn(rawType);
         // Add discriminator column first if present
         if (discriminatorColumn != null) {
             union.add(discriminatorColumn);
         }
         for (BeanIntrospection<?> subtype : subtypes) {
-            List<String> cols = CsvIntrospection.columnsFor(subtype.getBeanType());
-            if (cols.isEmpty()) {
-                cols = CsvIntrospection.propertyNamesFor(subtype.getBeanType());
-            }
-            for (String col : cols) {
-                if (!union.contains(col)) {
-                    union.add(col);
-                }
-            }
+            union.addAll(columnsOrPropertyNames(subtype.getBeanType()));
         }
         if (union.isEmpty()) {
             union.add(rawType.getSimpleName().toLowerCase());
         }
-        return new CsvHeader(union, CsvFormat.Header.PRESENT);
+        return new CsvHeader(List.copyOf(union), CsvFormat.Header.PRESENT);
+    }
+
+    private static @Nullable String discriminatorColumn(Class<?> rawType) {
+        try {
+            BeanIntrospection<?> introspection = BeanIntrospector.SHARED.findIntrospection(rawType).orElse(null);
+            if (introspection != null) {
+                SubtypeInfo info = SubtypeInfo.createForType(introspection.getAnnotationMetadata());
+                return info == null ? null : info.discriminatorName();
+            }
+        } catch (Exception ignored) {
+            // The header is then resolved without a discriminator
+        }
+        return null;
+    }
+
+    private static List<String> columnsOrPropertyNames(Class<?> type) {
+        List<String> columns = CsvIntrospection.columnsFor(type);
+        return columns.isEmpty() ? CsvIntrospection.propertyNamesFor(type) : columns;
     }
 }

@@ -58,10 +58,7 @@ public final class CsvFormats {
      */
     private static final ConcurrentHashMap<FormatKey, CSVFormat> FORMAT_CACHE = new ConcurrentHashMap<>();
 
-    /**
-     * Reused StringWriter for inline line encoding to avoid allocation per inline cell.
-     */
-    private static final ThreadLocal<StringWriter> LINE_WRITER = ThreadLocal.withInitial(() -> new StringWriter(256));
+    private static final int LINE_CAPACITY = 256;
 
     private CsvFormats() {
     }
@@ -75,9 +72,7 @@ public final class CsvFormats {
      * @throws CsvException If the record cannot be encoded
      */
     public static String encodeLine(CsvFormatConfig config, Iterable<? extends @Nullable String> values) throws CsvException {
-        StringWriter writer = LINE_WRITER.get();
-        // Reset and ensure capacity
-        writer.getBuffer().setLength(0);
+        StringWriter writer = new StringWriter(LINE_CAPACITY);
         CSVFormat printerFormat = format(config, false);
         try (CSVPrinter printer = new CSVPrinter(writer, printerFormat)) {
             printer.printRecord(values);

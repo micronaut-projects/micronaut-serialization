@@ -155,6 +155,7 @@ public final class KeysSupport {
         private final StringIntMap keyToIndex;
         private volatile Object[][] contributedKeys;
 
+        @SuppressWarnings("java:S2637") // False positive: assigned from the constructor argument.
         private DefaultKeys(List<String> keys,
                             @Nullable List<KeyDescriptor> descriptors,
                             boolean caseInsensitive,

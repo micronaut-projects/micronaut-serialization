@@ -37,6 +37,7 @@ public sealed interface CollectionItemReferencePath extends ReferencePath permit
     /**
      * @return The collection argument
      */
+    @SuppressWarnings("java:S1452")
     Argument<?> collectionArgument();
 
     /**

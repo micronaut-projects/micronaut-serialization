@@ -69,6 +69,7 @@ final class DeserBeanKey {
         return hashCode;
     }
 
+    @SuppressWarnings("java:S1452")
     public Argument<?> getType() {
         return type;
     }

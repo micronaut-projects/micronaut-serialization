@@ -45,6 +45,7 @@ import java.util.Objects;
 /**
  * Apache Commons CSV implementation of {@link AbstractCsvStreamDecoder}. Parses a CSV
  * input stream into {@link CSVRecord} rows and exposes them as decoder token events.
+ * An instance reads one document and is not thread-safe.
  */
 @Internal
 public class CommonsCsvDecoder extends AbstractCsvStreamDecoder {
@@ -56,11 +57,11 @@ public class CommonsCsvDecoder extends AbstractCsvStreamDecoder {
     @Nullable
     private final CsvLineDecoder lineDecoder;
     @Nullable
-    private volatile CSVParser parser;
+    private CSVParser parser;
     @Nullable
-    private volatile CsvFormatConfig parserConfig;
+    private CsvFormatConfig parserConfig;
     @Nullable
-    private volatile Iterator<CSVRecord> recordIterator;
+    private Iterator<CSVRecord> recordIterator;
     private final Charset charset;
     @Nullable
     private Argument<?> formatType;
@@ -130,29 +131,17 @@ public class CommonsCsvDecoder extends AbstractCsvStreamDecoder {
             }
             return;
         }
-        synchronized (this) {
-            p = parser;
-            cfg = parserConfig;
-            if (p != null) {
-                if (cfg != config && !Objects.equals(cfg, config)) {
-                    throw new IllegalStateException("Cannot change CSV format mid-stream. " +
-                        "One CommonsCsvDecoder instance supports only one CsvFormatConfig. " +
-                        "Create a new decoder for each format.");
-                }
-                return;
+        try {
+            CSVFormat csvFormat = CsvFormats.from(config);
+            if (inputStream != null) {
+                parser = csvFormat.parse(new InputStreamReader(inputStream, charset));
+            } else {
+                parser = csvFormat.parse(reader);
             }
-            try {
-                CSVFormat format = CsvFormats.from(config);
-                if (inputStream != null) {
-                    parser = format.parse(new InputStreamReader(inputStream, charset));
-                } else {
-                    parser = format.parse(reader);
-                }
-                recordIterator = parser.iterator();
-                parserConfig = config;
-            } catch (IOException e) {
-                throw new RuntimeException("Failed to parse CSV", e);
-            }
+            recordIterator = parser.iterator();
+            parserConfig = config;
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to parse CSV", e);
         }
     }
 

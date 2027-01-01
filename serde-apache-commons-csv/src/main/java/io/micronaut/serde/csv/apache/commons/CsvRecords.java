@@ -45,28 +45,30 @@ public final class CsvRecords {
      * @return The record map
      */
     public static Map<String, @Nullable String> toMap(CSVRecord record, List<String> columns) {
-        Map<String, @Nullable String> map;
-        if (columns.isEmpty()) {
-            map = record.toMap();
-        } else {
-            Map<String, String> byName = record.toMap();
-            if (!byName.isEmpty()) {
-                // Record has header names: bind by name so column order in the file does not matter.
-                map = new LinkedHashMap<>(columns.size());
-                for (String column : columns) {
-                    map.put(column, byName.get(column));
-                }
-            } else {
-                // No header in the file: bind positionally.
-                int size = record.size();
-                map = new LinkedHashMap<>(columns.size());
-                for (int i = 0; i < columns.size(); i++) {
-                    map.put(columns.get(i), i < size ? record.get(i) : null);
-                }
-            }
+        Map<String, @Nullable String> map = record.toMap();
+        if (!columns.isEmpty()) {
+            // Bind by name when the record has header names, so column order in the file does not matter.
+            map = map.isEmpty() ? bindByPosition(record, columns) : bindByName(map, columns);
         }
         if (map.isEmpty()) {
             throw new IllegalStateException(EMPTY_MAP_MESSAGE);
+        }
+        return map;
+    }
+
+    private static Map<String, @Nullable String> bindByName(Map<String, @Nullable String> byName, List<String> columns) {
+        Map<String, @Nullable String> map = new LinkedHashMap<>(columns.size());
+        for (String column : columns) {
+            map.put(column, byName.get(column));
+        }
+        return map;
+    }
+
+    private static Map<String, @Nullable String> bindByPosition(CSVRecord record, List<String> columns) {
+        int size = record.size();
+        Map<String, @Nullable String> map = new LinkedHashMap<>(columns.size());
+        for (int i = 0; i < columns.size(); i++) {
+            map.put(columns.get(i), i < size ? record.get(i) : null);
         }
         return map;
     }

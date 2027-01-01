@@ -85,6 +85,7 @@ public class PropertiesTreeAdapter {
         return buildSourceObjectNode(values.entrySet());
     }
 
+    @SuppressWarnings("java:S3776")
     private JsonNode buildSourceObjectNode(Set<? extends Map.Entry<? extends CharSequence, Object>> source) throws IOException {
         var rootNode = new ObjectBuilder();
         for (Map.Entry<? extends CharSequence, ? super Object> entry : source) {
