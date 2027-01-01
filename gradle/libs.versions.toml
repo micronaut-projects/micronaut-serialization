@@ -44,7 +44,7 @@ protobuf-java = "4.37.1"
 jtoon = "2.0.4"
 
 # Dependencies used only by Jakarta TCK verification tasks.
-jakarta-enterprise-cdi-api = "4.1.0"
+jakarta-enterprise-cdi-api = "5.0.0"
 jakarta-json-tck = "2.1.1"
 jakarta-json-bind-tck = "3.0.4"
 jakarta-tck-sigtest = "2.7"
