@@ -35,6 +35,9 @@ dependencies {
     testImplementation(mnTest.micronaut.test.spock)
     testImplementation(mnReactor.micronaut.reactor)
     testImplementation(libs.oracle.jdbc.driver)
+    testImplementation(platform(mnTest.boms.testcontainers))
+    testImplementation(libs.testcontainers.oracle.free)
+    testImplementation(libs.testcontainers.junit.jupiter)
     testRuntimeOnly(mnTest.junit.jupiter.engine)
 }
 
