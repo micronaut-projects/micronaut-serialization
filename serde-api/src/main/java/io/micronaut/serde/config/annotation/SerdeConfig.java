@@ -62,6 +62,14 @@ public @interface SerdeConfig {
     String ID_REFERENCE = "idReference";
 
     /**
+     * Internal marker for a constructor parameter that declares a default value and accepts {@code null}, so that an
+     * explicit {@code null} is told apart from a missing value. The introspection reports every parameter with a
+     * default value as nullable.
+     */
+    @Internal
+    String NULLABLE_WITH_DEFAULT = "nullableWithDefault";
+
+    /**
      * The meta annotation for property.
      */
     String META_ANNOTATION_PROPERTY = "Property";

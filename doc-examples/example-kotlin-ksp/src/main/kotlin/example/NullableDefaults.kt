@@ -21,7 +21,7 @@ data class NullableDefaultsWithProperty(
     var other: String? = "other"
 }
 
-// The constructor parameter is not a property, so nothing tells that it does not accept null
+// The constructor parameter is not a property
 @Serdeable
 class ParameterDefault(text: String = "default") {
     val length: Int = text.length
@@ -38,4 +38,16 @@ data class UnwrappedDefaults(
 data class NestedDefaults(
     val first: String? = "first",
     val second: String? = "second"
+)
+
+// The property accepts null, its constructor parameter does not
+@Serdeable
+class NullablePropertyOfNonNullParameter(text: String = "default") {
+    val text: String? = text
+}
+
+@Serdeable
+data class GenericDefaults<T>(
+    val fallback: T,
+    val value: T? = fallback
 )

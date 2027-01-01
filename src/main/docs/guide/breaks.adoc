@@ -4,9 +4,9 @@ This section documents breaking changes between Micronaut Serialization versions
 
 ==== Explicit Null for a Parameter with a Default Value
 
-A `null` in the input is now passed to a nullable constructor parameter that declares a default value, such as `val name: String? = "unknown"` in Kotlin. Previously the parameter took its default value, as if the property were missing. This matches the Kotlin module of Jackson. A missing property still takes the default value, and so does a `null` for a parameter whose property is not nullable, such as `val name: String = "unknown"`.
+A `null` in the input is now passed to a nullable constructor parameter that declares a default value, such as `val name: String? = "unknown"` in Kotlin. Previously the parameter took its default value, as if the property were missing. This matches the Kotlin module of Jackson. A missing property still takes the default value, and so does a `null` for a parameter that is not nullable, such as `val name: String = "unknown"`.
 
-Kotlin types have to be processed with KSP and compiled with Micronaut 5.3.3 or later. Types compiled with an earlier version keep the previous behavior until they are recompiled.
+Kotlin types have to be processed with KSP. Types compiled with an earlier version keep the previous behavior until they are recompiled.
 
 ==== Date and Time Shapes
 

@@ -3,6 +3,7 @@ package example
 import io.micronaut.context.annotation.Property
 import io.micronaut.context.annotation.Requires
 import io.micronaut.core.beans.BeanIntrospection
+import io.micronaut.core.type.Argument
 import io.micronaut.json.JsonMapper
 import io.micronaut.serde.support.deserializers.SerdeDeserializationPreInstantiateCallback
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest
@@ -37,6 +38,7 @@ class NullableDefaultsTest(private val jsonMapper: JsonMapper) {
         assertEquals(NullableDefaults(), read<NullableDefaults>("""{"nonNullText": null, "nonNullNumber": null}"""))
         assertEquals(NullableDefaultsWithProperty(), read<NullableDefaultsWithProperty>("""{"nonNullText": null}"""))
         assertEquals(7, read<ParameterDefault>("""{"text": null}""").length)
+        assertEquals("default", read<NullablePropertyOfNonNullParameter>("""{"text": null}""").text)
     }
 
     @Test
@@ -49,6 +51,13 @@ class NullableDefaultsTest(private val jsonMapper: JsonMapper) {
             UnwrappedDefaults("a", null),
             read<UnwrappedDefaults>("""{"name": "a", "first": null, "second": null}""")
         )
+    }
+
+    @Test
+    fun genericParameterKeepsExplicitNull() {
+        val type = Argument.of(GenericDefaults::class.java, String::class.java)
+        assertEquals(GenericDefaults("x", "x"), jsonMapper.readValue("""{"fallback": "x"}""", type))
+        assertEquals(GenericDefaults("x", null), jsonMapper.readValue("""{"fallback": "x", "value": null}""", type))
     }
 
     private inline fun <reified T : Any> read(json: String): T = jsonMapper.readValue(json, T::class.java)!!
