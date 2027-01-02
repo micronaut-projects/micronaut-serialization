@@ -52,6 +52,13 @@ import io.micronaut.serde.support.watch.ProviderPrototypeOwner
 import io.micronaut.serde.support.watch.RuntimeRegistryHolder
 import io.micronaut.serde.support.watch.SupplierHolder
 import io.micronaut.serde.support.watch.WatchedGenre
+import io.micronaut.serde.support.watch.WatchedLabel
+import io.micronaut.serde.support.watch.WatchedLabelFormat
+import io.micronaut.serde.support.watch.WatchedOuter
+import io.micronaut.serde.support.watch.WatchedStage
+import io.micronaut.serde.support.watch.WatchedStages
+import io.micronaut.serde.support.watch.WatchedTitle
+import io.micronaut.serde.support.watch.WatchedTitles
 import io.micronaut.serde.support.watch.WatchedImportedGenre
 import io.micronaut.serde.support.watch.WatchedValue
 import io.micronaut.serde.support.watch.WrappedConsumer
@@ -723,6 +730,201 @@ class SerdeRegistryWatchSpec extends Specification {
 
         cleanup:
         WatchedLabelled.redefine('v1-')
+        context.close()
+    }
+
+    void "a method body redefined in a class that the value method of an enum calls rebuilds the registry"() {
+        given:
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true, 'serde.watch.holder': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        Argument<WatchedTitle> type = Argument.of(WatchedTitle)
+        MapperHolder holder = context.getBean(MapperHolder)
+
+        expect: 'the value method leaves the value to a helper class, and the mapper is warmed'
+        new String(holder.mapper.writeValueAsBytes(WatchedTitle.DRAFT)) == '"v1-draft"'
+        holder.mapper.readValue('"v1-draft"', type) == WatchedTitle.DRAFT
+
+        when: 'only the helper class is redefined in place'
+        WatchedTitles.redefine('v2-')
+        context.publishEvent(classChange([] as Set, [new ClassChange(WatchedTitles.name, ClassChange.Kind.MODIFIED)], ReloadStrategy.RELOAD))
+        MapperHolder recreated = context.getBean(MapperHolder)
+
+        then: 'the enum is found by the class it refers to, and the new mapper reads back what the new body writes'
+        !recreated.is(holder)
+        new String(recreated.mapper.writeValueAsBytes(WatchedTitle.FINAL)) == '"v2-final"'
+        recreated.mapper.readValue('"v2-final"', type) == WatchedTitle.FINAL
+
+        cleanup:
+        WatchedTitles.redefine('v1-')
+        context.close()
+    }
+
+    void "a method body redefined in a class that the constant bodies of an enum call in their value method rebuilds the registry"() {
+        given:
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true, 'serde.watch.holder': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        Argument<WatchedStage> type = Argument.of(WatchedStage)
+        MapperHolder holder = context.getBean(MapperHolder)
+
+        expect: 'the constants override the value method, which leaves the value to a helper the enum does not name'
+        new String(holder.mapper.writeValueAsBytes(WatchedStage.OPEN)) == '"v1-open"'
+        holder.mapper.readValue('"v1-open"', type) == WatchedStage.OPEN
+
+        when: 'only the helper class is redefined in place'
+        WatchedStages.redefine('v2-')
+        context.publishEvent(classChange([] as Set, [new ClassChange(WatchedStages.name, ClassChange.Kind.MODIFIED)], ReloadStrategy.RELOAD))
+        MapperHolder recreated = context.getBean(MapperHolder)
+
+        then: 'the enum is found by the class its constant bodies refer to'
+        !recreated.is(holder)
+        new String(recreated.mapper.writeValueAsBytes(WatchedStage.CLOSED)) == '"v2-closed"'
+        recreated.mapper.readValue('"v2-closed"', type) == WatchedStage.CLOSED
+
+        cleanup:
+        WatchedStages.redefine('v1-')
+        context.close()
+    }
+
+    void "a class change rebuilds the registry when a child-first loader defines a value enum whose class file its parent also has"() {
+        given:
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        SerdeRegistry registry = context.getBean(SerdeRegistry)
+        // defines the enum itself, while the class file it exposes, through its parent first, may be another version
+        ClassLoader generation = new ChildFirstLoader(WatchedLabel.classLoader, WatchedLabel.simpleName)
+
+        when: 'a class that the enum the parent has does not name is redefined in place'
+        context.publishEvent(new ClassChangeEvent(SerdeRegistryWatchSpec, [] as Set, generation,
+            [new ClassChange('abelFormat', ClassChange.Kind.MODIFIED)], ReloadStrategy.RELOAD))
+
+        then: 'what the enum the child defined names is unknown'
+        !context.getBean(SerdeRegistry).is(registry)
+
+        cleanup:
+        context.close()
+    }
+
+    void "a class change rebuilds the registry when the class file of a value enum cannot be read, since what it names is unknown"() {
+        given:
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        SerdeRegistry registry = context.getBean(SerdeRegistry)
+        String marker = WatchedTitle.simpleName
+        // a parent that does not have the class file either, so that the child is not taken to shadow one of it
+        ClassLoader parent = new ClassLoader(WatchedTitle.classLoader) {
+            @Override
+            URL getResource(String name) {
+                return name.contains(marker) && name.endsWith('.class') ? null : super.getResource(name)
+            }
+        }
+        ClassLoader generation = new ChildFirstLoader(parent, WatchedTitle.classLoader, marker) {
+            @Override
+            URL getResource(String name) {
+                // defines the enum, from the bytes of its source, without exposing its class file
+                return name.contains(marker) && name.endsWith('.class') ? null : super.getResource(name)
+            }
+        }
+
+        when: 'a class the enum does not name is redefined in place'
+        context.publishEvent(new ClassChangeEvent(SerdeRegistryWatchSpec, [] as Set, generation,
+            [new ClassChange(WatchedTitle.package.name + '.WatchedUnrelated', ClassChange.Kind.MODIFIED)], ReloadStrategy.RELOAD))
+
+        then:
+        !context.getBean(SerdeRegistry).is(registry)
+
+        cleanup:
+        context.close()
+    }
+
+    void "a class redefined is matched by its whole name in the class file of a value enum: #changed"() {
+        given:
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        SerdeRegistry registry = context.getBean(SerdeRegistry)
+
+        expect: 'the enum holds a literal that reads like the descriptor of a class, and uses a class with an L in its name'
+        new String(context.getBean(ObjectMapper).writeValueAsBytes(WatchedLabel.PLAIN)) == '"PLAIN"'
+
+        when: 'the class is redefined in place'
+        context.publishEvent(classChange([] as Set, [new ClassChange(className, ClassChange.Kind.MODIFIED)], ReloadStrategy.RELOAD))
+
+        then:
+        !context.getBean(SerdeRegistry).is(registry) == rebuilt
+
+        cleanup:
+        context.close()
+
+        where:
+        changed                                                    | className                                         | rebuilt
+        'a class the enum uses, which rebuilds the registry'       | WatchedLabelFormat.name                           | true
+        'a class only a string literal names'                      | WatchedLabel.package.name + '.WatchedLabelText'   | false
+        'a class whose name ends the name of a used one after an L' | 'abelFormat'                                     | false
+    }
+
+    void "a class redefined whose name only starts the name of a value enum leaves the registry as it is"() {
+        given:
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        SerdeRegistry registry = context.getBean(SerdeRegistry)
+
+        when: 'the name of every value enum of the package starts with it'
+        context.publishEvent(classChange([] as Set,
+            [new ClassChange(WatchedTitle.package.name + '.Watched', ClassChange.Kind.MODIFIED)], ReloadStrategy.RELOAD))
+
+        then:
+        context.getBean(SerdeRegistry).is(registry)
+
+        cleanup:
+        context.close()
+    }
+
+    void "a class redefined beside a nested value enum, in the class enclosing both, leaves the registry as it is"() {
+        given:
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        SerdeRegistry registry = context.getBean(SerdeRegistry)
+
+        when: 'the enum does not refer to the class beside it'
+        context.publishEvent(classChange([] as Set,
+            [new ClassChange(WatchedOuter.Service.name, ClassChange.Kind.MODIFIED)], ReloadStrategy.RELOAD))
+
+        then:
+        context.getBean(SerdeRegistry).is(registry)
+
+        cleanup:
+        context.close()
+    }
+
+    void "a generated class redefined in the package of a value enum, whose name starts with a dollar sign, leaves the registry as it is"() {
+        given:
+        ApplicationContext context = ApplicationContext.builder()
+            .properties('micronaut.dev.enabled': true, 'serde.watch.holder': true)
+            .beanDependencyTrackingEnabled(true)
+            .start()
+        MapperHolder holder = context.getBean(MapperHolder)
+        String definition = WatchedTitle.package.name + '.$WatchedService$Definition'
+
+        when: 'the name has no enclosing class, only a package before its first dollar sign'
+        context.publishEvent(classChange([] as Set, [new ClassChange(definition, ClassChange.Kind.MODIFIED)], ReloadStrategy.RELOAD))
+
+        then: 'the package is not matched as a class every enum of it names'
+        context.getBean(MapperHolder).is(holder)
+
+        cleanup:
         context.close()
     }
 
