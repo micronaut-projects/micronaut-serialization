@@ -113,7 +113,6 @@ public final class BeanSerializerSourceGen {
         Serializer.class,
         Serializer.EncoderContext.class,
         Argument.class,
-        boolean.class,
         int.class
     );
     private static final Method KEYS_CREATE_METHOD = ReflectionUtils.getRequiredMethod(Keys.class, "create", String[].class);
@@ -316,7 +315,6 @@ public final class BeanSerializerSourceGen {
                             aThis,
                             propertyContext,
                             argumentExpression,
-                            SerdeWholeFloatsSourceGen.setsFeature(wholeFloats),
                             ExpressionDef.constant(scalars)
                         );
                 } else if (isIndirectlyRecursiveProperty(recursion, beanSerdeShape, propertyName)) {
@@ -348,7 +346,6 @@ public final class BeanSerializerSourceGen {
                         aThis,
                         context,
                         type,
-                        SerdeWholeFloatsSourceGen.setsFeature(wholeFloats),
                         ExpressionDef.constant(scalars)
                     )
                     .cast(TypeDef.parameterized(Serializer.class, beanTypeDef))

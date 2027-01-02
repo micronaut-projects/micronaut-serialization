@@ -113,7 +113,6 @@ public final class RecordSerializerSourceGen {
         Serializer.class,
         Serializer.EncoderContext.class,
         Argument.class,
-        boolean.class,
         int.class
     );
     private static final Method KEYS_CREATE_METHOD = ReflectionUtils.getRequiredMethod(Keys.class, "create", String[].class);
@@ -304,7 +303,6 @@ public final class RecordSerializerSourceGen {
                             aThis,
                             propertyContext,
                             argumentExpression,
-                            SerdeWholeFloatsSourceGen.setsFeature(wholeFloats),
                             ExpressionDef.constant(scalars)
                         );
                 } else if (isIndirectlyRecursiveComponent(recursion, recordSerdeShape, componentName)) {
@@ -338,7 +336,6 @@ public final class RecordSerializerSourceGen {
                         aThis,
                         context,
                         type,
-                        SerdeWholeFloatsSourceGen.setsFeature(wholeFloats),
                         ExpressionDef.constant(scalars)
                     )
                     .cast(TypeDef.parameterized(Serializer.class, recordTypeDef))

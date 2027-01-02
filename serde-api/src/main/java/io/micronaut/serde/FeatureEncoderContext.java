@@ -24,8 +24,10 @@ import io.micronaut.serde.config.naming.PropertyNamingStrategy;
 import io.micronaut.serde.exceptions.SerdeException;
 import io.micronaut.serde.reference.PropertyReference;
 import io.micronaut.serde.reference.SerializationReference;
+import io.micronaut.serde.util.BuiltInScalarSerializerLookup;
 import io.micronaut.serde.util.DocumentContextTracker;
 import io.micronaut.serde.util.DocumentSerdes;
+import io.micronaut.serde.util.GeneratedSerdeWholeFloatsUtil;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
@@ -38,7 +40,7 @@ import java.util.Set;
  * @since 3.0
  */
 @Internal
-final class FeatureEncoderContext implements Serializer.EncoderContext, DocumentSerdes.Delegating, DocumentContextTracker {
+final class FeatureEncoderContext implements Serializer.EncoderContext, DocumentSerdes.Delegating, DocumentContextTracker, BuiltInScalarSerializerLookup {
     private final Serializer.EncoderContext delegate;
     private final Set<SerializationConfiguration.Feature> features;
 
@@ -121,5 +123,11 @@ final class FeatureEncoderContext implements Serializer.EncoderContext, Document
     @Override
     public int documentBindings() {
         return DocumentContextTracker.documentBindings(delegate);
+    }
+
+    @Override
+    public boolean hasBuiltInScalarSerializers(int scalars) {
+        // The features do not change which serializer is selected for a type
+        return GeneratedSerdeWholeFloatsUtil.hasBuiltInSerializers(delegate, scalars);
     }
 }

@@ -174,19 +174,6 @@ public final class SerdeWholeFloatsSourceGen {
     }
 
     /**
-     * Whether the bean sets the feature, for the runtime fallback. The runtime serializer wrote such a bean before
-     * the generated serializers knew the feature, as it wrote any other bean while the feature is on in its
-     * context, which the fallback reads itself. In both cases the serializers registered for the scalar types
-     * that the generated serializer writes itself have to be the built-in ones, see {@link #scalar(ClassElement)}.
-     *
-     * @param mode The mode of the bean
-     * @return The generated expression
-     */
-    public static ExpressionDef setsFeature(Mode mode) {
-        return mode == Mode.CONTEXT ? ExpressionDef.falseValue() : ExpressionDef.trueValue();
-    }
-
-    /**
      * The scalar type of a property that a generated serializer writes itself, with a method of the encoder and
      * without a property serializer, as the runtime fallback takes it.
      *
