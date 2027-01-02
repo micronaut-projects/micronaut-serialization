@@ -41,6 +41,9 @@ NOTE: The third callout has no Python counterpart: the `@dataclass` generates th
 NOTE: The third callout has no Scala counterpart: the constructor of a case class is the creator, so there is nothing to annotate with `@JsonbCreator`.
 --
 
+[.lang-typescript]
+NOTE: The third callout has no TypeScript counterpart: a class has one constructor, which is the creator, so there is nothing to annotate with `@JsonbCreator`.
+
 Once you have a type that can be serialized and deserialized you can use the api:serde.ObjectMapper[] interface to do so:
 
 snippet::example.BookTest[project-base="doc-examples/example-jsonb"]

@@ -4,6 +4,9 @@ For example consider the following type:
 
 snippet::example.Product[project-base="doc-examples/example", source="main"]
 
+[.lang-typescript]
+NOTE: `@Introspected` lets Java see the properties of a TypeScript class, so a mixin needs it too. It does not make the class serializable.
+
 There are no serialization annotations present on this type and an attempt to serialize this type will result in an error.
 
 To resolve this you can add ann:serde.annotation.SerdeImport[] to a central location in your project (typically the `Application` class):
@@ -21,6 +24,14 @@ To resolve this you can add ann:serde.annotation.SerdeImport[] to a central loca
 [source,scala]
 ----
 @SerdeImport(value = classOf[Product])
+----
+--
+
+[.lang-typescript]
+--
+[source,typescript]
+----
+@SerdeImport(Product)
 ----
 --
 

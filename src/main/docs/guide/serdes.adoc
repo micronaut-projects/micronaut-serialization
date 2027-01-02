@@ -4,6 +4,9 @@ For example given the following class:
 
 snippet::example.Point[project-base="doc-examples/example", source="main"]
 
+[.lang-typescript]
+NOTE: `@Introspected` lets a data class such as `Place` below have properties of this type. It does not make the class serializable.
+
 A custom serde (a combined serializer and deserializer) can be implemented as follows:
 
 snippet::example.PointSerde[project-base="doc-examples/example", source="main"]
@@ -19,6 +22,9 @@ snippet::example.PointSerde[project-base="doc-examples/example", source="main"]
 --
 In Scala, `Using.resource` takes the place of `try-with-resources`.
 --
+
+[.lang-typescript]
+NOTE: TypeScript has no `try-with-resources`: call `finishStructure()` at the end of the array instead, as above.
 
 You can now serialize and deserialize classes of type `Point`:
 

@@ -28,5 +28,8 @@ dependencies {
 <4> Reads and writes `Option`, Scala collections and enums.
 --
 
+[.lang-typescript]
+NOTE: For TypeScript, put `micronaut-serde-processor` on the classpath of the TypeScript compile tool instead, see https://docs.micronaut.io/latest/guide/#tsBuilding[Building an Application].
+
 You should then choose a combination of Annotation-based programming model and runtime implementation that you desire.
 

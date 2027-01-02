@@ -22,13 +22,11 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 import io.micronaut.core.annotation.Experimental;
-import io.micronaut.core.annotation.Internal;
 import io.micronaut.serde.config.annotation.SerdeConfig;
 
 /**
  * Annotation to allow external classes to be enabled for serialization / deserialization.
  */
-@Internal
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @Repeatable(SerdeImport.Repeated.class)
