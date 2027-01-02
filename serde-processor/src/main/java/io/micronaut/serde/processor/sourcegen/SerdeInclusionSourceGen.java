@@ -297,7 +297,7 @@ public final class SerdeInclusionSourceGen {
      * @return The generated condition
      */
     public static ExpressionDef.ConditionExpressionDef shouldSerializeValue(VariableDef.This aThis,
-                                                                           VariableDef.MethodParameter context,
+                                                                           VariableDef context,
                                                                            ExpressionDef serializer,
                                                                            ExpressionDef propertyValue) {
         return inclusionCheck(aThis, INCLUSION_UTIL_TYPE.invokeStatic(
@@ -322,7 +322,7 @@ public final class SerdeInclusionSourceGen {
      */
     public static ExpressionDef.@Nullable ConditionExpressionDef shouldSerializeValue(VariableDef.This aThis,
                                                                                      SerdeConfig.@Nullable SerInclude include,
-                                                                                     VariableDef.MethodParameter context,
+                                                                                     VariableDef context,
                                                                                      ExpressionDef serializer,
                                                                                      ExpressionDef propertyValue) {
         if (include == null) {

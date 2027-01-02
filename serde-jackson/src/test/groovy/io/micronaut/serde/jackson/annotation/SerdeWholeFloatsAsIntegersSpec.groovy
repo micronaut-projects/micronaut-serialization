@@ -501,17 +501,23 @@ record Test(String name, double value, Double boxed, float single, Float boxedSi
         def context = ApplicationContext.run(ON)
         def mapper = context.getBean(io.micronaut.json.JsonMapper)
         String generated = generatedTestSource('io.micronaut.serde.jackson.features.SerdeWholeFloatsBeanSerializer')
+        // An object and the elements of a list are written by code of their own
+        String[] writers = generated.split('public void serializeElements\\(')
 
         expect:
         writeJson(mapper, new WholeFloatsBean('a', 900d, 900d, 900f, 900f, [900d])) ==
             '{"name":"a","value":900,"boxed":900,"single":900,"boxedSingle":900,"list":[900]}'
         generated.contains('private final boolean wholeFloats;')
+        generated.count('GeneratedSerdeWholeFloatsUtil.enabled(') == 1
         generated.contains('this.wholeFloats = GeneratedSerdeWholeFloatsUtil.enabled(context);')
-        generated.count('if (this.wholeFloats) {') == 4
-        generated.count('GeneratedSerdeWholeFloatsUtil.encodeDouble(encoder, ') == 2
-        generated.count('GeneratedSerdeWholeFloatsUtil.encodeFloat(encoder, ') == 2
-        generated.count('encoder.encodeDouble(') == 2
-        generated.count('encoder.encodeFloat(') == 2
+        writers.length == 2
+        writers.every {
+            it.count('if (this.wholeFloats) {') == 4 &&
+                it.count('GeneratedSerdeWholeFloatsUtil.encodeDouble(encoder, ') == 2 &&
+                it.count('GeneratedSerdeWholeFloatsUtil.encodeFloat(encoder, ') == 2 &&
+                it.count('encoder.encodeDouble(') == 2 &&
+                it.count('encoder.encodeFloat(') == 2
+        }
         // The bean does not set the feature, and the serializer writes a String, two doubles and two floats itself
         generated.contains('GeneratedSerdeFallbackUtil.withWholeFloatsRuntimeObjectFallback(this, context, type, false, ' +
             (GeneratedSerdeWholeFloatsUtil.STRING | GeneratedSerdeWholeFloatsUtil.DOUBLE | GeneratedSerdeWholeFloatsUtil.FLOAT) + ')')

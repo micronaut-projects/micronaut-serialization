@@ -54,19 +54,26 @@ public abstract class JacksonEncoder extends LimitingStream implements KeysAware
     private SerializableString @Nullable [] currentSerializableValues;
     // Whether constant values can be written pre-encoded: the pre-encoded form only has the standard JSON escapes
     private final boolean preEncodedValues;
+    // Whether the name of a key is known to be written as its pre-encoded form is: that is so for JSON with the default
+    // quote character, which a generator does not tell, and the standard escapes
+    private final boolean namesAsKeys;
 
     private JacksonEncoder(JacksonEncoder parent, RemainingLimits remainingLimits) {
         super(remainingLimits);
         this.generator = parent.generator;
         this.parent = parent;
         this.preEncodedValues = parent.preEncodedValues;
+        this.namesAsKeys = parent.namesAsKeys;
     }
 
-    private JacksonEncoder(JsonGenerator generator, RemainingLimits remainingLimits) {
+    private JacksonEncoder(JsonGenerator generator, RemainingLimits remainingLimits, boolean defaultQuote) {
         super(remainingLimits);
         this.generator = generator;
         this.parent = null;
-        this.preEncodedValues = !(generator instanceof JsonGeneratorBase jsonGenerator) || hasStandardEscaping(jsonGenerator);
+        boolean json = generator instanceof JsonGeneratorBase;
+        boolean standardEscaping = generator instanceof JsonGeneratorBase jsonGenerator && hasStandardEscaping(jsonGenerator);
+        this.namesAsKeys = defaultQuote && standardEscaping;
+        this.preEncodedValues = !json || standardEscaping;
     }
 
     /**
@@ -100,7 +107,19 @@ public abstract class JacksonEncoder extends LimitingStream implements KeysAware
      */
     @Internal
     public static Encoder create(JsonGenerator generator, RemainingLimits remainingLimits) {
-        return new ReuseChildEncoder(generator, remainingLimits);
+        return new ReuseChildEncoder(generator, remainingLimits, false);
+    }
+
+    /**
+     * Create a new encoder for a generator that is known to have the default quote character, as one of a factory that
+     * is built without another. The keys are then written by their names where that gives the same.
+     *
+     * @param generator       The jackson-core generator to write to
+     * @param remainingLimits The maximum nesting depth
+     * @return The encoder
+     */
+    static Encoder createWithDefaultQuote(JsonGenerator generator, RemainingLimits remainingLimits) {
+        return new ReuseChildEncoder(generator, remainingLimits, true);
     }
 
     void checkChild() {
@@ -165,6 +184,11 @@ public abstract class JacksonEncoder extends LimitingStream implements KeysAware
     @Override
     public final void encodeKey(String key) throws IOException {
         generator.writeName(key);
+    }
+
+    @Override
+    public final boolean requiresKeys() {
+        return !namesAsKeys;
     }
 
     @Override
@@ -293,7 +317,7 @@ public abstract class JacksonEncoder extends LimitingStream implements KeysAware
 
     private static final class OuterEncoder extends JacksonEncoder {
         OuterEncoder(JsonGenerator generator, RemainingLimits remainingLimits) {
-            super(generator, remainingLimits);
+            super(generator, remainingLimits, false);
         }
 
         @Override
@@ -306,8 +330,8 @@ public abstract class JacksonEncoder extends LimitingStream implements KeysAware
         private long type = 0;
         private int depth = 0;
 
-        ReuseChildEncoder(JsonGenerator generator, RemainingLimits remainingLimits) {
-            super(generator, remainingLimits);
+        ReuseChildEncoder(JsonGenerator generator, RemainingLimits remainingLimits, boolean defaultQuote) {
+            super(generator, remainingLimits, defaultQuote);
         }
 
         @Override

@@ -137,6 +137,27 @@ class XmlObjectMapperRegressionSpec extends Specification {
         'runtime'   | RuntimeXmlKeysRecord | false
     }
 
+    @Unroll
+    def "the elements of a list of #type.simpleName use the XML key metadata"() {
+        given:
+        def values = [['Bob', 7, ['a', 'b']], ['Eve', 8, []]]
+        Closure<String> xml = { Class<?> element ->
+            def list = values.collect { element.getDeclaredConstructor(String, int, List).newInstance(*it) }
+            xmlMapper.writeValueAsString(Argument.listOf(element), [list[0], null, list[1]])
+        }
+
+        expect:
+        xml(type) == xml(runtimeType)
+        xml(type).contains(' id="7"><name>Bob</name><item>a</item><item>b</item>')
+        selectedSerdeIsGenerated(type, true)
+        selectedSerdeIsGenerated(runtimeType, false)
+
+        where:
+        type          | runtimeType
+        XmlKeysBean   | RuntimeXmlKeysBean
+        XmlKeysRecord | RuntimeXmlKeysRecord
+    }
+
     def "source-generated XML key metadata references SerdeConfig constants"() {
         expect:
         generatedXmlSerdeSources().each { source ->
