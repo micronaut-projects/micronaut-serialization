@@ -19,6 +19,7 @@ import io.micronaut.context.annotation.BootstrapContextCompatible;
 import io.micronaut.context.annotation.Primary;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.io.buffer.ByteBuffer;
+import io.micronaut.core.io.buffer.ReadBuffer;
 import io.micronaut.core.type.Argument;
 import io.micronaut.jackson.core.parser.JacksonCoreParserFactory;
 import io.micronaut.jackson.core.parser.JacksonCoreProcessor;
@@ -314,6 +315,35 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
     public <T> @Nullable T readValue(byte[] byteArray, Argument<T> type) throws IOException {
         try (JsonParser parser = jsonFactory.createParser(byteArray)) {
             return readValue(parser, type);
+        } catch (StreamReadException pe) {
+            throw new JsonSyntaxException(pe);
+        }
+    }
+
+    @Override
+    public <T> @Nullable T readValue(ReadBuffer readBuffer, Argument<T> type) throws IOException {
+        if (jsonFactory.isEnabled(StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION)) {
+            // the location of an exception keeps the array it was read from, and the memory of the buffer may hold
+            // other data by the time the location is printed
+            return readValue(readBuffer.toArray(), type);
+        }
+        try {
+            ReadResult<T> direct = readBuffer.useFastHeapBuffer(buffer -> {
+                try (JsonParser parser = jsonFactory.createParser(buffer.array(),
+                    buffer.arrayOffset() + buffer.position(), buffer.remaining())) {
+                    return new ReadResult<>(readValue(parser, type));
+                } catch (IOException e) {
+                    throw new ReadBufferException(e);
+                }
+            });
+            if (direct != null) {
+                return direct.value();
+            }
+            try (InputStream stream = readBuffer.toInputStream()) {
+                return readValue(stream, type);
+            }
+        } catch (ReadBufferException e) {
+            throw e.exception;
         } catch (StreamReadException pe) {
             throw new JsonSyntaxException(pe);
         }
@@ -798,6 +828,28 @@ public final class JacksonJsonMapper implements JacksonObjectMapper {
         @Override
         public void close() {
             parser.close();
+        }
+    }
+
+    /**
+     * The value read from a buffer, which can be {@code null}.
+     *
+     * @param value The value
+     * @param <T>   The type of the value
+     */
+    private record ReadResult<T>(@Nullable T value) {
+    }
+
+    /**
+     * Carries a checked exception out of the callback of a {@link ReadBuffer}. A type of its own, so that the unchecked
+     * exceptions of a deserializer are not unwrapped.
+     */
+    private static final class ReadBufferException extends RuntimeException {
+        private final transient IOException exception;
+
+        ReadBufferException(IOException exception) {
+            super(exception);
+            this.exception = exception;
         }
     }
 
